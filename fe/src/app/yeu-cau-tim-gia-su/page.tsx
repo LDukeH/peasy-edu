@@ -5,11 +5,34 @@ import Link from "next/link";
 import { CheckCircle2 } from "lucide-react";
 import { PublicNavbar } from "@/components/layout/public-navbar";
 import { PublicFooter } from "@/components/layout/public-footer";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClasses } from "@/components/ui/button";
+import { normalizePhone } from "@/lib/yeu-cau/data";
+import { taoYeuCau, timHoSoTheoSdt, useMockState, type YeuCauForm } from "@/lib/yeu-cau/store";
 
 const INPUT_CLS =
   "w-full rounded-[8px] border border-[#bac7d6] bg-white px-3 py-2.5 text-sm leading-[22px] text-[#172b4d] focus:outline-none focus:border-[#116f7c]";
 const LABEL_CLS = "text-xs leading-[18px] text-[#52677d]";
+
+/** "Thứ 3, 5 · 18:30–20:00" → ["Thứ 3 18:30–20:00", "Thứ 5 18:30–20:00"]. */
+function parseLich(text: string): string[] {
+  const m = text.match(/^\s*Thứ\s*([\d,\s]+?)\s*[·-]\s*(.+?)\s*$/i);
+  if (!m) return [];
+  return m[1].split(",").map((d) => d.trim()).filter(Boolean).map((d) => `Thứ ${d} ${m[2]}`);
+}
+
+/** "230.000–300.000 ₫" → { min: 230000, max: 300000 }. */
+function parseNganSach(text: string): { min: number | null; max: number | null } {
+  const nums = (text.match(/\d[\d.]*/g) ?? []).map((n) => Number(n.replace(/\./g, ""))).filter((n) => n > 0);
+  if (nums.length === 0) return { min: null, max: null };
+  if (nums.length === 1) return { min: null, max: nums[0] };
+  return { min: Math.min(...nums), max: Math.max(...nums) };
+}
+
+/** "03/11/2026" → "2026-11-03". */
+function parseNgay(text: string): string {
+  const m = text.match(/^\s*(\d{1,2})\/(\d{1,2})\/(\d{4})\s*$/);
+  return m ? `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}` : "";
+}
 
 export default function YeuCauTimGiaSuPage() {
   const [formData, setFormData] = useState({
@@ -34,11 +57,59 @@ export default function YeuCauTimGiaSuPage() {
     agreePrivacy: true,
   });
 
-  const [isSubmitted, setIsSubmitted] = useState(false);
+  const [submittedCode, setSubmittedCode] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState("");
+  const mock = useMockState();
+  const isSubmitted = submittedCode !== null;
+
+  // Tóm tắt bên phải: suy ra từ dữ liệu đang nhập thay vì gắn cứng.
+  const grade = formData.gradeSchool.match(/Lớp\s*(\d+)/i)?.[1] ?? "";
+  const areaParts = formData.area.split(",").map((x) => x.trim()).filter(Boolean);
+  const district = areaParts.length >= 2 ? areaParts[areaParts.length - 2] : (areaParts[0] ?? "");
+  const minutes = formData.sessionDuration.match(/(\d+)\s*phút/i)?.[1] ?? "90";
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setIsSubmitted(true);
+    setSubmitError("");
+    if (normalizePhone(formData.phone).length < 9) {
+      setSubmitError("Số điện thoại chưa hợp lệ.");
+      return;
+    }
+    const [lopText, ...truongParts] = formData.gradeSchool.split("·").map((x) => x.trim());
+    const ngan = parseNganSach(formData.budgetPerSession);
+    const form: YeuCauForm = {
+      truong: truongParts.join(" · "),
+      lop: grade ? `Lớp ${grade}` : (lopText ?? ""),
+      mon: formData.subject,
+      mucTieu: formData.goal.trim(),
+      mucHienTai: "",
+      khuVuc: formData.area.trim(),
+      hinhThuc: formData.mode === "home" ? "TAI_NHA" : "ONLINE",
+      hinhThucLop: formData.classType === "1on1" ? "1_KEM_1" : "NHOM",
+      khungGio: parseLich(formData.preferredSchedule),
+      batDau: parseNgay(formData.expectedStartDate),
+      soBuoi: formData.sessionDuration,
+      nganSachMin: ngan.min,
+      nganSachMax: ngan.max,
+      diaChi: formData.detailedAddress.trim(),
+    };
+    // Phụ huynh đã có hồ sơ (trùng SĐT) thì gắn yêu cầu vào hồ sơ đó, không tạo hồ sơ mới.
+    const existing = timHoSoTheoSdt(formData.phone, mock);
+    // → BE: POST /requests/submit (khách chưa đăng nhập; BE tự tạo/gắn hồ sơ theo SĐT)
+    const res = taoYeuCau({
+      nguon: "GIA_DINH",
+      phuHuynhMa: existing?.ma,
+      phuHuynhMoi: existing ? undefined : { hoTen: formData.parentName, soDienThoai: formData.phone, email: formData.email },
+      hocVien: formData.studentName,
+      kenh: "Website",
+      form,
+      nguoiTao: formData.parentName,
+    });
+    if (!res.ok) {
+      setSubmitError("Không gửi được yêu cầu. Vui lòng kiểm tra lại thông tin.");
+      return;
+    }
+    setSubmittedCode(res.record.ma);
   };
 
   return (
@@ -263,6 +334,7 @@ export default function YeuCauTimGiaSuPage() {
                     <label className={LABEL_CLS}>Kênh liên hệ ưu tiên *</label>
                     <input
                       type="text"
+                      required
                       value={formData.preferredContact}
                       onChange={(e) =>
                         setFormData({
@@ -295,6 +367,7 @@ export default function YeuCauTimGiaSuPage() {
                     <label className={LABEL_CLS}>Lịch mong muốn *</label>
                     <input
                       type="text"
+                      required
                       value={formData.preferredSchedule}
                       onChange={(e) =>
                         setFormData({
@@ -326,6 +399,7 @@ export default function YeuCauTimGiaSuPage() {
                     <label className={LABEL_CLS}>Ngân sách / buổi *</label>
                     <input
                       type="text"
+                      required
                       value={formData.budgetPerSession}
                       onChange={(e) =>
                         setFormData({
@@ -374,7 +448,7 @@ export default function YeuCauTimGiaSuPage() {
                   </span>
                 </label>
 
-                <Button type="submit" variant="primary">
+                <Button type="submit" variant="primary" disabled={isSubmitted}>
                   Gửi nhu cầu &amp; tiếp tục tạo tài khoản →
                 </Button>
 
@@ -382,9 +456,17 @@ export default function YeuCauTimGiaSuPage() {
                   <div className="w-full p-4 bg-[#ecfdf3] text-[#166534] rounded-[8px] text-xs font-medium flex items-center gap-2">
                     <CheckCircle2 className="h-4 w-4 shrink-0" />
                     <span>
-                      Yêu cầu tìm gia sư đã được gửi thành công! Điều phối viên sẽ liên hệ với bạn trong vòng 24 giờ.
+                      Yêu cầu {submittedCode} đã được gửi thành công! Điều phối viên sẽ liên hệ với bạn trong vòng 24 giờ.
                     </span>
                   </div>
+                )}
+                {isSubmitted && (
+                  <Link href="/register" className={buttonClasses("outline")}>
+                    Tạo tài khoản để theo dõi yêu cầu →
+                  </Link>
+                )}
+                {submitError && (
+                  <p role="alert" className="w-full rounded-[8px] bg-[#fdeeee] p-3 text-xs text-[#9f2424]">{submitError}</p>
                 )}
 
                 <p className="text-sm leading-[22px] text-[#33465c]">
@@ -406,17 +488,17 @@ export default function YeuCauTimGiaSuPage() {
                 <div className="text-sm leading-[22px] text-[#33465c] space-y-5">
                   <div>
                     <p>Học viên</p>
-                    <p>{formData.studentName} · {formData.subject} 8</p>
+                    <p>{formData.studentName} · {formData.subject}{grade ? ` ${grade}` : ""}</p>
                   </div>
                   <div>
                     <p>Địa điểm</p>
                     <p>
-                      {formData.mode === "home" ? "Tại nhà" : "Trực tuyến"} · Bình Thạnh
+                      {formData.mode === "home" ? "Tại nhà" : "Trực tuyến"}{district ? ` · ${district}` : ""}
                     </p>
                   </div>
                   <div>
                     <p>Ngân sách</p>
-                    <p>{formData.budgetPerSession} / 90 phút</p>
+                    <p>{formData.budgetPerSession} / {minutes} phút</p>
                   </div>
                   <div>
                     <p>Mã yêu cầu</p>
