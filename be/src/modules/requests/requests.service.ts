@@ -826,6 +826,10 @@ export class RequestsService {
         where: {
           id,
           trangThai: { in: [...TRANG_THAI_DUOC_SUA_NHU_CAU] },
+          ...(nc !== undefined && {
+            hinhThuc: hienTai.hinhThuc,
+            diaChi: hienTai.diaChi,
+          }),
         },
         data: duLieuDb,
       });

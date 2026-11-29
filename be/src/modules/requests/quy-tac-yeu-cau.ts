@@ -47,6 +47,11 @@ export function kiemTraMonHocVaTT29(
       'Cấp Tiểu học chỉ được đăng ký nhóm môn năng khiếu – kỹ năng theo Thông tư 29/2024',
     );
   }
+  if (coTieuHoc && !monHoc.capHocApDung.includes(CapHoc.TIEU_HOC)) {
+    throw new BadRequestException(
+      'Môn học không áp dụng cho cấp Tiểu học',
+    );
+  }
 
   if (!monHoc.capHocApDung.includes(capHocYeuCau)) {
     throw new BadRequestException(

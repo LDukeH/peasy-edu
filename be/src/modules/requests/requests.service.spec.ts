@@ -483,6 +483,31 @@ describe('RequestsService', () => {
       expect(ketQua.diaChi).toBe('Quận 1, TP.HCM');
       expect(tx.nhatKyThayDoi.createMany).toHaveBeenCalled();
     });
+
+    it('chống race cross-field: đổi ONLINE → TAI_NHA (dùng diaChi cũ) khóa thêm điều kiện diaChi trong updateMany', async () => {
+      prisma.yeuCau.findUnique.mockResolvedValue({
+        ...banGhiYc,
+        hinhThuc: HinhThucHoc.ONLINE,
+        diaChi: 'Quận 1, TP.HCM',
+      });
+      tx.yeuCau.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(
+        service.update(
+          1,
+          { nhuCau: { hinhThuc: HinhThucHoc.TAI_NHA } },
+          dieuPhoiUser,
+        ),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(tx.yeuCau.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            id: 1,
+            diaChi: 'Quận 1, TP.HCM',
+          }),
+        }),
+      );
+    });
   });
 
   describe('updateStatus', () => {

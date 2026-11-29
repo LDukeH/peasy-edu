@@ -7,7 +7,9 @@ import {
 import type { Prisma } from '@prisma/client';
 import type { AuthUser } from '../../common/auth/auth-user.js';
 import { hocVienCuaMinh } from '../../common/auth/ownership.service.js';
+import { CapHoc, NhomMon } from '../../common/enums/mon-hoc.enum.js';
 import { VaiTro } from '../../common/enums/tai-khoan.enum.js';
+import { TrangThaiYeuCau } from '../../common/enums/yeu-cau.enum.js';
 import { maTiepTheo, thuLaiKhiTrungMa } from '../../common/ma-nghiep-vu.js';
 import { ngaySangDate } from '../../common/ngay-gio.js';
 import { taoBanGhiNhatKy, timTruongThayDoi } from '../../common/nhat-ky.js';
@@ -245,7 +247,26 @@ export class StudentsService {
       return toStudentDetailDto(hienTai);
     }
 
+    const doiSangTieuHoc =
+      dto.capHoc === CapHoc.TIEU_HOC && hienTai.capHoc !== CapHoc.TIEU_HOC;
+
     const capNhat = await this.prisma.$transaction(async (tx) => {
+      if (doiSangTieuHoc) {
+        const yeuCauViPhamTT29 = await tx.yeuCau.count({
+          where: {
+            hocVien: { some: { hocVienId: id } },
+            trangThai: {
+              notIn: [TrangThaiYeuCau.HUY, TrangThaiYeuCau.THANH_CONG],
+            },
+            monHoc: { nhom: { not: NhomMon.NANG_KHIEU_KY_NANG } },
+          },
+        });
+        if (yeuCauViPhamTT29 > 0) {
+          throw new BadRequestException(
+            'Không thể chuyển học viên sang cấp Tiểu học khi đang có yêu cầu môn ngoài nhóm năng khiếu – kỹ năng (TT 29/2024)',
+          );
+        }
+      }
       const hv = await tx.hocVien.update({
         where: { id },
         data: duLieuMoi as Prisma.HocVienUpdateInput,

@@ -64,6 +64,20 @@ describe('quy-tac-yeu-cau', () => {
       ).not.toThrow();
     });
 
+    it('chặn học viên TIEU_HOC khi môn NANG_KHIEU_KY_NANG không có TIEU_HOC trong capHocApDung → 400', () => {
+      expect(() =>
+        kiemTraMonHocVaTT29(
+          {
+            dangSuDung: true,
+            nhom: NhomMon.NANG_KHIEU_KY_NANG,
+            capHocApDung: [CapHoc.THCS, CapHoc.THPT],
+          },
+          CapHoc.THCS,
+          [CapHoc.TIEU_HOC],
+        ),
+      ).toThrow(BadRequestException);
+    });
+
     it('chặn môn không áp dụng cho cấp học yêu cầu → 400', () => {
       expect(() =>
         kiemTraMonHocVaTT29(monToan, CapHoc.DAI_HOC, [CapHoc.DAI_HOC]),

@@ -218,25 +218,24 @@ export class ParentsService {
       );
     }
 
-    if (dto.diaChi === null && hienTai.nguoiThanhToan) {
-      const conYeuCauTaiNha = await this.prisma.yeuCau.count({
-        where: {
-          nguoiThanhToanId: hienTai.nguoiThanhToan.id,
-          hinhThuc: HinhThucHoc.TAI_NHA,
-          trangThai: {
-            notIn: [TrangThaiYeuCau.HUY, TrangThaiYeuCau.THANH_CONG],
-          },
-        },
-      });
-      if (conYeuCauTaiNha > 0) {
-        throw new BadRequestException(
-          'Không thể xóa địa chỉ khi còn yêu cầu học tại nhà đang xử lý',
-        );
-      }
-    }
-
     try {
       const capNhat = await this.prisma.$transaction(async (tx) => {
+        if (dto.diaChi === null && hienTai.nguoiThanhToan) {
+          const conYeuCauTaiNha = await tx.yeuCau.count({
+            where: {
+              nguoiThanhToanId: hienTai.nguoiThanhToan.id,
+              hinhThuc: HinhThucHoc.TAI_NHA,
+              trangThai: {
+                notIn: [TrangThaiYeuCau.HUY, TrangThaiYeuCau.THANH_CONG],
+              },
+            },
+          });
+          if (conYeuCauTaiNha > 0) {
+            throw new BadRequestException(
+              'Không thể xóa địa chỉ khi còn yêu cầu học tại nhà đang xử lý',
+            );
+          }
+        }
         if (doiSdt && hienTai.taiKhoanId !== null) {
           await tx.taiKhoan.update({
             where: { id: hienTai.taiKhoanId },

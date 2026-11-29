@@ -59,6 +59,9 @@ describe('ParentsService', () => {
       create: vi.fn(),
       createMany: vi.fn(),
     },
+    yeuCau: {
+      count: vi.fn(),
+    },
   };
   const prisma = {
     $transaction: vi.fn(),
@@ -86,6 +89,7 @@ describe('ParentsService', () => {
     prisma.phuHuynh.findFirst.mockResolvedValue(null);
     prisma.taiKhoan.findFirst.mockResolvedValue(null);
     prisma.yeuCau.count.mockResolvedValue(0);
+    tx.yeuCau.count.mockResolvedValue(0);
     tx.phuHuynh.findFirst.mockResolvedValue(null);
   });
 
@@ -237,13 +241,19 @@ describe('ParentsService', () => {
       ).rejects.toBeInstanceOf(ConflictException);
     });
 
-    it('xóa địa chỉ (null) khi còn yêu cầu TAI_NHA đang mở → 400', async () => {
+    it('xóa địa chỉ (null) khi còn yêu cầu TAI_NHA đang mở (kiểm tra trong transaction) → 400; hết yêu cầu mở → 200', async () => {
       prisma.phuHuynh.findUnique.mockResolvedValue(banGhiPh);
-      prisma.yeuCau.count.mockResolvedValue(1);
+      tx.yeuCau.count.mockResolvedValue(1);
 
       await expect(
         service.update(1, { diaChi: null }, phuHuynhUser),
       ).rejects.toBeInstanceOf(BadRequestException);
+      expect(tx.phuHuynh.update).not.toHaveBeenCalled();
+
+      tx.yeuCau.count.mockResolvedValue(0);
+      tx.phuHuynh.update.mockResolvedValue({ ...banGhiPh, diaChi: null });
+      const ketQua = await service.update(1, { diaChi: null }, phuHuynhUser);
+      expect(ketQua.diaChi).toBeNull();
     });
 
     it('body rỗng hoặc không đổi giá trị → trả 200 và không ghi nhật ký', async () => {

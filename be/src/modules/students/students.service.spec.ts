@@ -254,5 +254,15 @@ describe('StudentsService', () => {
       expect(tx.hocVien.update).not.toHaveBeenCalled();
       expect(tx.nhatKyThayDoi.createMany).not.toHaveBeenCalled();
     });
+
+    it('chặn lách TT 29: đổi capHoc sang TIEU_HOC khi HV đang có yêu cầu mở môn ngoài NANG_KHIEU_KY_NANG → 400', async () => {
+      prisma.hocVien.findUnique.mockResolvedValue(banGhiHv);
+      (tx as Record<string, unknown>).yeuCau = { count: vi.fn().mockResolvedValue(1) };
+
+      await expect(
+        service.update(1, { capHoc: CapHoc.TIEU_HOC }, dieuPhoiUser),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(tx.hocVien.update).not.toHaveBeenCalled();
+    });
   });
 });
