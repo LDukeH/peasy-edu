@@ -39,10 +39,10 @@ const COORDINATOR_GROUPS: NavGroup[] = [
     items: [
       { label: "Tổng quan", href: "/dieu-phoi", icon: LayoutDashboard },
       { label: "Hồ sơ gia sư", href: null, icon: FileText },
-      { label: "Yêu cầu", href: null, icon: Inbox, badge: "12" },
+      { label: "Yêu cầu", href: "/dieu-phoi/yeu-cau", icon: Inbox, badge: "12" },
       { label: "Ghép gia sư", href: null, icon: Link2 },
       { label: "Gia sư", href: null, icon: GraduationCap },
-      { label: "Gia đình", href: null, icon: Users },
+      { label: "Gia đình", href: "/dieu-phoi/ho-so", icon: Users },
     ],
   },
   {
@@ -96,7 +96,12 @@ export function Sidebar() {
                 </p>
                 <div className="flex flex-col gap-1">
                   {group.items.map((item) => {
-                    const active = item.href ? pathname === item.href : false;
+                    const active = item.href
+                      ? item.href === "/dieu-phoi"
+                        ? pathname === item.href
+                        : pathname === item.href ||
+                          pathname.startsWith(`${item.href}/`)
+                      : false;
                     const Icon = item.icon;
                     const cls = cn(
                       "flex h-[44px] items-center gap-3 rounded-[8px] pl-[14px] pr-3 text-sm transition-colors",
