@@ -1782,16 +1782,6 @@
                 }
               }
             }
-          },
-          "501": {
-            "description": "Chưa cài đặt – logic thuộc task BE Phụ huynh, Học viên và Yêu cầu",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
           }
         },
         "security": [
@@ -1885,16 +1875,6 @@
                 }
               }
             }
-          },
-          "501": {
-            "description": "Chưa cài đặt – logic thuộc task BE Phụ huynh, Học viên và Yêu cầu",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
           }
         },
         "security": [
@@ -1946,16 +1926,6 @@
           },
           "404": {
             "description": "Bản ghi hoặc ID tham chiếu không tồn tại khi được phép tra cứu; PH có CuaMinh có thể nhận 403 trước handler.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
-          "501": {
-            "description": "Chưa cài đặt – logic thuộc task BE Phụ huynh, Học viên và Yêu cầu",
             "content": {
               "application/json": {
                 "schema": {
@@ -2035,16 +2005,6 @@
           },
           "404": {
             "description": "Bản ghi hoặc ID tham chiếu không tồn tại khi được phép tra cứu; PH có CuaMinh có thể nhận 403 trước handler.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
-          "501": {
-            "description": "Chưa cài đặt – logic thuộc task BE Phụ huynh, Học viên và Yêu cầu",
             "content": {
               "application/json": {
                 "schema": {
@@ -2149,16 +2109,6 @@
                 }
               }
             }
-          },
-          "501": {
-            "description": "Chưa cài đặt – logic thuộc task BE Phụ huynh, Học viên và Yêu cầu",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
           }
         },
         "security": [
@@ -2174,7 +2124,7 @@
     },
     "/api/students": {
       "post": {
-        "description": "PH thêm con phải chỉ định phuHuynhId sở hữu; không tự thêm hồ sơ tự đại diện. DIEU_PHOI có thể nhập người thành niên tự đại diện với quan hệ Bản thân, không có PH. Không cấp tài khoản qua API này. Dưới 18 tuổi cần PH và đồng thuận hợp lệ; ngày sinh không ở tương lai. Mã HVxxxxx do server sinh; các kiểm tra tuổi, đồng thuận và quan hệ thuộc task logic.",
+        "description": "PH thêm con phải chỉ định phuHuynhId sở hữu; không tự thêm hồ sơ tự đại diện. DIEU_PHOI có thể nhập người thành niên tự đại diện với quan hệ Bản thân, không có PH. Không cấp tài khoản qua API này. Dưới 18 tuổi cần PH và đồng thuận hợp lệ; ngày sinh không ở tương lai. Mã HVxxxxx do server sinh.",
         "operationId": "students_create",
         "parameters": [],
         "requestBody": {
@@ -2230,16 +2180,6 @@
           },
           "404": {
             "description": "Bản ghi hoặc ID tham chiếu không tồn tại khi được phép tra cứu; PH có CuaMinh có thể nhận 403 trước handler.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
-          "501": {
-            "description": "Chưa cài đặt – logic thuộc task BE Phụ huynh, Học viên và Yêu cầu",
             "content": {
               "application/json": {
                 "schema": {
@@ -2358,16 +2298,6 @@
                 }
               }
             }
-          },
-          "501": {
-            "description": "Chưa cài đặt – logic thuộc task BE Phụ huynh, Học viên và Yêu cầu",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
           }
         },
         "security": [
@@ -2447,16 +2377,6 @@
                 }
               }
             }
-          },
-          "501": {
-            "description": "Chưa cài đặt – logic thuộc task BE Phụ huynh, Học viên và Yêu cầu",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
           }
         },
         "security": [
@@ -2470,7 +2390,7 @@
         ]
       },
       "patch": {
-        "description": "Không đổi ngày sinh, giới tính, quan hệ, người đại diện hoặc tài khoản. PH chỉ sửa con/bản thân. Thay đổi cấp/lớp, học lực, liên hệ và địa chỉ được ghi nhật ký ở task logic.",
+        "description": "Không đổi ngày sinh, giới tính, quan hệ, người đại diện hoặc tài khoản. PH chỉ sửa con/bản thân. Thay đổi cấp/lớp, học lực, liên hệ và địa chỉ được ghi nhật ký.",
         "operationId": "students_update",
         "parameters": [
           {
@@ -2544,16 +2464,6 @@
                 }
               }
             }
-          },
-          "501": {
-            "description": "Chưa cài đặt – logic thuộc task BE Phụ huynh, Học viên và Yêu cầu",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
           }
         },
         "security": [
@@ -2569,7 +2479,7 @@
     },
     "/api/requests/submit": {
       "post": {
-        "description": "Hai nhánh PHU_HUYNH và BAN_THAN (từ đủ 18 tuổi). Tạo nguyên tử hồ sơ, tài khoản quyền PHU_HUYNH và YC MOI; không tự đăng nhập, không trả token/cookie. SĐT là tên đăng nhập. Trùng tài khoản hoặc hồ sơ PH trả 409, yêu cầu đăng nhập hoặc liên hệ trung tâm; không tự ghép theo SĐT. Mỗi YC một môn, 1–4 HV cùng người thanh toán và địa điểm; BAN_THAN chỉ một HV và không tạo PH giả. Kênh WEBSITE, server chọn NV DIEU_PHOI hoạt động có id nhỏ nhất; không có NV trả 409 và không tạo dở dữ liệu. Ghi thời điểm/đồng thuận PH; BAN_THAN ghi sự kiện đồng thuận vào NhatKyThayDoi hiện có. Các hành vi tạo/tuổi/đồng thuận/phân công và giới hạn tần suất thuộc task logic sau.",
+        "description": "Hai nhánh PHU_HUYNH và BAN_THAN (từ đủ 18 tuổi). Tạo nguyên tử hồ sơ, tài khoản quyền PHU_HUYNH và YC MOI; không tự đăng nhập, không trả token/cookie. SĐT là tên đăng nhập. Trùng tài khoản hoặc hồ sơ PH trả 409, yêu cầu đăng nhập hoặc liên hệ trung tâm; không tự ghép theo SĐT. Mỗi YC một môn, 1–4 HV cùng người thanh toán và địa điểm; BAN_THAN chỉ một HV và không tạo PH giả. Kênh WEBSITE, server chọn NV DIEU_PHOI hoạt động có id nhỏ nhất; không có NV trả 409 và không tạo dở dữ liệu. Ghi thời điểm/đồng thuận PH; BAN_THAN ghi sự kiện đồng thuận vào NhatKyThayDoi hiện có.",
         "operationId": "requests_submit",
         "parameters": [],
         "requestBody": {
@@ -2594,7 +2504,7 @@
             }
           },
           "400": {
-            "description": "Dữ liệu DTO, query hoặc ID không hợp lệ. Nhu cầu: môn phải tồn tại, đang dùng và áp dụng đúng cấp (tiểu học chỉ nhóm năng khiếu/kỹ năng); địa chỉ bắt buộc khi tại nhà; kết thúc sau bắt đầu cùng ngày, khung giờ không chồng nhau. Quan hệ người thanh toán/học viên và tuổi/đồng thuận phải hợp lệ. Các kiểm tra cần dữ liệu do task logic thực hiện.",
+            "description": "Dữ liệu DTO, query hoặc ID không hợp lệ. Nhu cầu: môn phải tồn tại, đang dùng và áp dụng đúng cấp (tiểu học chỉ nhóm năng khiếu/kỹ năng); địa chỉ bắt buộc khi tại nhà; kết thúc sau bắt đầu cùng ngày, khung giờ không chồng nhau. Quan hệ người thanh toán/học viên và tuổi/đồng thuận phải hợp lệ.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2614,17 +2524,7 @@
             }
           },
           "429": {
-            "description": "Gửi form quá nhiều lần, vui lòng chờ; giới hạn thực thi ở task logic sau.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
-          "501": {
-            "description": "Chưa cài đặt – logic thuộc task BE Phụ huynh, Học viên và Yêu cầu",
+            "description": "Gửi form quá nhiều lần, vui lòng chờ.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2642,7 +2542,7 @@
     },
     "/api/requests": {
       "post": {
-        "description": "Người thanh toán trỏ đúng một PH hoặc HV tự đại diện; tất cả 1–4 hocVienIds không trùng, cùng người thanh toán. Tự đại diện chỉ chọn chính mình. PH chỉ dùng hồ sơ sở hữu; gửi NV/kênh tiếp nhận trả 403. PH được server gán kênh WEBSITE và NV DIEU_PHOI hoạt động id nhỏ nhất; không có NV trả 409. NV nhập hộ phải ghi kênh, có thể chọn NV hợp lệ hoặc mặc định chính mình. Server sinh YCxxxxx, ngày tiếp nhận và trạng thái MOI. Không tự cấp tài khoản; bảo đảm NguoiThanhToan đã được tạo ở task logic.",
+        "description": "Người thanh toán trỏ đúng một PH hoặc HV tự đại diện; tất cả 1–4 hocVienIds không trùng, cùng người thanh toán. Tự đại diện chỉ chọn chính mình. PH chỉ dùng hồ sơ sở hữu; gửi NV/kênh tiếp nhận trả 403. PH được server gán kênh WEBSITE và NV DIEU_PHOI hoạt động id nhỏ nhất; không có NV trả 409. NV nhập hộ phải ghi kênh, có thể chọn NV hợp lệ hoặc mặc định chính mình. Server sinh YCxxxxx, ngày tiếp nhận và trạng thái MOI.",
         "operationId": "requests_create",
         "parameters": [],
         "requestBody": {
@@ -2708,16 +2608,6 @@
           },
           "409": {
             "description": "Trùng SĐT/tài khoản/hồ sơ PH, không có NV tiếp nhận, nguồn/trạng thái hiện tại không cho phép thao tác hoặc chuyển trạng thái không hợp lệ (kể cả lặp cùng trạng thái).",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
-          "501": {
-            "description": "Chưa cài đặt – logic thuộc task BE Phụ huynh, Học viên và Yêu cầu",
             "content": {
               "application/json": {
                 "schema": {
@@ -2856,16 +2746,6 @@
                 }
               }
             }
-          },
-          "501": {
-            "description": "Chưa cài đặt – logic thuộc task BE Phụ huynh, Học viên và Yêu cầu",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
           }
         },
         "security": [
@@ -2945,16 +2825,6 @@
                 }
               }
             }
-          },
-          "501": {
-            "description": "Chưa cài đặt – logic thuộc task BE Phụ huynh, Học viên và Yêu cầu",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
           }
         },
         "security": [
@@ -3004,7 +2874,7 @@
             }
           },
           "400": {
-            "description": "Dữ liệu DTO, query hoặc ID không hợp lệ. Nhu cầu: môn phải tồn tại, đang dùng và áp dụng đúng cấp (tiểu học chỉ nhóm năng khiếu/kỹ năng); địa chỉ bắt buộc khi tại nhà; kết thúc sau bắt đầu cùng ngày, khung giờ không chồng nhau. Quan hệ người thanh toán/học viên và tuổi/đồng thuận phải hợp lệ. Các kiểm tra cần dữ liệu do task logic thực hiện.",
+            "description": "Dữ liệu DTO, query hoặc ID không hợp lệ. Nhu cầu: môn phải tồn tại, đang dùng và áp dụng đúng cấp (tiểu học chỉ nhóm năng khiếu/kỹ năng); địa chỉ bắt buộc khi tại nhà; kết thúc sau bắt đầu cùng ngày, khung giờ không chồng nhau.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3052,16 +2922,6 @@
                 }
               }
             }
-          },
-          "501": {
-            "description": "Chưa cài đặt – logic thuộc task BE Phụ huynh, Học viên và Yêu cầu",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
           }
         },
         "security": [
@@ -3077,7 +2937,7 @@
     },
     "/api/requests/{id}/status": {
       "patch": {
-        "description": "DIEU_PHOI: MOI → DA_TU_VAN → DANG_TIM_GS; DIEU_PHOI hoặc PH sở hữu: từ bất kỳ trạng thái nào trong ba trạng thái đầu → HUY, bắt buộc lý do. PH chuyển tiến trả 403. Đích chỉ DA_TU_VAN/DANG_TIM_GS/HUY; enum sai hoặc lý do không hợp lệ trả 400. Nhảy bước, chuyển ngược, lặp chính trạng thái, mở lại HUY hoặc nguồn DA_DE_XUAT/DANG_HOC_THU/THANH_CONG/HUY trả 409. Chuyển giai đoạn ghép/học thử thuộc task sau. Auth/quyền sở hữu kiểm tra trước chuyển trạng thái; thay đổi được ghi nhật ký ở task logic.",
+        "description": "DIEU_PHOI: MOI → DA_TU_VAN → DANG_TIM_GS; DIEU_PHOI hoặc PH sở hữu: từ bất kỳ trạng thái nào trong ba trạng thái đầu → HUY, bắt buộc lý do. PH chuyển tiến trả 403. Đích chỉ DA_TU_VAN/DANG_TIM_GS/HUY; enum sai hoặc lý do không hợp lệ trả 400. Nhảy bước, chuyển ngược, lặp chính trạng thái, mở lại HUY hoặc nguồn DA_DE_XUAT/DANG_HOC_THU/THANH_CONG/HUY trả 409. Auth/quyền sở hữu kiểm tra trước chuyển trạng thái; thay đổi được ghi nhật ký.",
         "operationId": "requests_updateStatus",
         "parameters": [
           {
@@ -3154,16 +3014,6 @@
           },
           "409": {
             "description": "Trùng SĐT/tài khoản/hồ sơ PH, không có NV tiếp nhận, nguồn/trạng thái hiện tại không cho phép thao tác hoặc chuyển trạng thái không hợp lệ (kể cả lặp cùng trạng thái).",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
-          "501": {
-            "description": "Chưa cài đặt – logic thuộc task BE Phụ huynh, Học viên và Yêu cầu",
             "content": {
               "application/json": {
                 "schema": {

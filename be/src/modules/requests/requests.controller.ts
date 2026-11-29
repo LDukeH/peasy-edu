@@ -2,12 +2,12 @@ import {
   Body,
   Controller,
   Get,
-  NotImplementedException,
   Param,
   ParseIntPipe,
   Patch,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
@@ -19,11 +19,11 @@ import {
   ApiOkResponse,
   ApiOperation,
   ApiParam,
-  ApiResponse,
   ApiTags,
   ApiTooManyRequestsResponse,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import type { AuthUser } from '../../common/auth/auth-user.js';
 import {
   CuaMinh,
@@ -33,33 +33,47 @@ import {
 } from '../../common/auth/auth.decorators.js';
 import { ErrorResponseDto } from '../../common/dto/error-response.dto.js';
 import { VaiTro } from '../../common/enums/tai-khoan.enum.js';
+import { CreateRequestDto } from './dto/create-request.dto.js';
+import { ListRequestsQueryDto } from './dto/list-requests-query.dto.js';
+import { RequestListResponseDto } from './dto/request-list-response.dto.js';
+import { RequestDetailDto } from './dto/request.dto.js';
 import {
   SubmitRequestDto,
   SubmitRequestResultDto,
 } from './dto/submit-request.dto.js';
-import { CreateRequestDto } from './dto/create-request.dto.js';
-import { UpdateRequestDto } from './dto/update-request.dto.js';
 import { UpdateRequestStatusDto } from './dto/update-request-status.dto.js';
-import { ListRequestsQueryDto } from './dto/list-requests-query.dto.js';
-import { RequestDetailDto } from './dto/request.dto.js';
-import { RequestListResponseDto } from './dto/request-list-response.dto.js';
-const CHUA_CAI_DAT =
-  'Chưa cài đặt – logic thuộc task BE Phụ huynh, Học viên và Yêu cầu';
+import { UpdateRequestDto } from './dto/update-request.dto.js';
+import {
+  RequestSubmitThrottlerGuard,
+  SUBMIT_REQUEST_KHOANG_THOI_GIAN_MS,
+  SUBMIT_REQUEST_SO_LAN_TOI_DA,
+} from './request-submit-throttler.guard.js';
+import { RequestsService } from './requests.service.js';
+
 @ApiTags('Requests')
 @Controller('requests')
 export class RequestsController {
+  constructor(private readonly requests: RequestsService) {}
+
   @Post('submit')
   @Public()
+  @UseGuards(RequestSubmitThrottlerGuard)
+  @Throttle({
+    default: {
+      limit: SUBMIT_REQUEST_SO_LAN_TOI_DA,
+      ttl: SUBMIT_REQUEST_KHOANG_THOI_GIAN_MS,
+    },
+  })
   @ApiOperation({
     summary: 'Gửi yêu cầu tìm gia sư lần đầu (công khai)',
     description:
-      'Hai nhánh PHU_HUYNH và BAN_THAN (từ đủ 18 tuổi). Tạo nguyên tử hồ sơ, tài khoản quyền PHU_HUYNH và YC MOI; không tự đăng nhập, không trả token/cookie. SĐT là tên đăng nhập. Trùng tài khoản hoặc hồ sơ PH trả 409, yêu cầu đăng nhập hoặc liên hệ trung tâm; không tự ghép theo SĐT. Mỗi YC một môn, 1–4 HV cùng người thanh toán và địa điểm; BAN_THAN chỉ một HV và không tạo PH giả. Kênh WEBSITE, server chọn NV DIEU_PHOI hoạt động có id nhỏ nhất; không có NV trả 409 và không tạo dở dữ liệu. Ghi thời điểm/đồng thuận PH; BAN_THAN ghi sự kiện đồng thuận vào NhatKyThayDoi hiện có. Các hành vi tạo/tuổi/đồng thuận/phân công và giới hạn tần suất thuộc task logic sau.',
+      'Hai nhánh PHU_HUYNH và BAN_THAN (từ đủ 18 tuổi). Tạo nguyên tử hồ sơ, tài khoản quyền PHU_HUYNH và YC MOI; không tự đăng nhập, không trả token/cookie. SĐT là tên đăng nhập. Trùng tài khoản hoặc hồ sơ PH trả 409, yêu cầu đăng nhập hoặc liên hệ trung tâm; không tự ghép theo SĐT. Mỗi YC một môn, 1–4 HV cùng người thanh toán và địa điểm; BAN_THAN chỉ một HV và không tạo PH giả. Kênh WEBSITE, server chọn NV DIEU_PHOI hoạt động có id nhỏ nhất; không có NV trả 409 và không tạo dở dữ liệu. Ghi thời điểm/đồng thuận PH; BAN_THAN ghi sự kiện đồng thuận vào NhatKyThayDoi hiện có.',
   })
   @ApiCreatedResponse({ type: SubmitRequestResultDto })
   @ApiBadRequestResponse({
     type: ErrorResponseDto,
     description:
-      'Dữ liệu DTO, query hoặc ID không hợp lệ. Nhu cầu: môn phải tồn tại, đang dùng và áp dụng đúng cấp (tiểu học chỉ nhóm năng khiếu/kỹ năng); địa chỉ bắt buộc khi tại nhà; kết thúc sau bắt đầu cùng ngày, khung giờ không chồng nhau. Quan hệ người thanh toán/học viên và tuổi/đồng thuận phải hợp lệ. Các kiểm tra cần dữ liệu do task logic thực hiện.',
+      'Dữ liệu DTO, query hoặc ID không hợp lệ. Nhu cầu: môn phải tồn tại, đang dùng và áp dụng đúng cấp (tiểu học chỉ nhóm năng khiếu/kỹ năng); địa chỉ bắt buộc khi tại nhà; kết thúc sau bắt đầu cùng ngày, khung giờ không chồng nhau. Quan hệ người thanh toán/học viên và tuổi/đồng thuận phải hợp lệ.',
   })
   @ApiConflictResponse({
     type: ErrorResponseDto,
@@ -68,16 +82,10 @@ export class RequestsController {
   })
   @ApiTooManyRequestsResponse({
     type: ErrorResponseDto,
-    description:
-      'Gửi form quá nhiều lần, vui lòng chờ; giới hạn thực thi ở task logic sau.',
+    description: 'Gửi form quá nhiều lần, vui lòng chờ.',
   })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: CHUA_CAI_DAT,
-  })
-  submit(@Body() _dto: SubmitRequestDto): SubmitRequestResultDto {
-    throw new NotImplementedException(CHUA_CAI_DAT);
+  submit(@Body() dto: SubmitRequestDto): Promise<SubmitRequestResultDto> {
+    return this.requests.submit(dto);
   }
 
   @Post()
@@ -86,7 +94,7 @@ export class RequestsController {
   @ApiOperation({
     summary: 'Tạo yêu cầu từ hồ sơ có sẵn',
     description:
-      'Người thanh toán trỏ đúng một PH hoặc HV tự đại diện; tất cả 1–4 hocVienIds không trùng, cùng người thanh toán. Tự đại diện chỉ chọn chính mình. PH chỉ dùng hồ sơ sở hữu; gửi NV/kênh tiếp nhận trả 403. PH được server gán kênh WEBSITE và NV DIEU_PHOI hoạt động id nhỏ nhất; không có NV trả 409. NV nhập hộ phải ghi kênh, có thể chọn NV hợp lệ hoặc mặc định chính mình. Server sinh YCxxxxx, ngày tiếp nhận và trạng thái MOI. Không tự cấp tài khoản; bảo đảm NguoiThanhToan đã được tạo ở task logic.',
+      'Người thanh toán trỏ đúng một PH hoặc HV tự đại diện; tất cả 1–4 hocVienIds không trùng, cùng người thanh toán. Tự đại diện chỉ chọn chính mình. PH chỉ dùng hồ sơ sở hữu; gửi NV/kênh tiếp nhận trả 403. PH được server gán kênh WEBSITE và NV DIEU_PHOI hoạt động id nhỏ nhất; không có NV trả 409. NV nhập hộ phải ghi kênh, có thể chọn NV hợp lệ hoặc mặc định chính mình. Server sinh YCxxxxx, ngày tiếp nhận và trạng thái MOI.',
   })
   @ApiCreatedResponse({ type: RequestDetailDto })
   @ApiBadRequestResponse({
@@ -113,16 +121,11 @@ export class RequestsController {
     description:
       'Trùng SĐT/tài khoản/hồ sơ PH, không có NV tiếp nhận, nguồn/trạng thái hiện tại không cho phép thao tác hoặc chuyển trạng thái không hợp lệ (kể cả lặp cùng trạng thái).',
   })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: CHUA_CAI_DAT,
-  })
   create(
-    @Body() _dto: CreateRequestDto,
-    @CurrentUser() _user: AuthUser,
-  ): RequestDetailDto {
-    throw new NotImplementedException(CHUA_CAI_DAT);
+    @Body() dto: CreateRequestDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<RequestDetailDto> {
+    return this.requests.create(dto, user);
   }
 
   @Get()
@@ -147,16 +150,11 @@ export class RequestsController {
     description:
       'Sai vai trò hoặc không có quyền sở hữu; PH trên route có CuaMinh nhận 403 cả khi ID không tồn tại để tránh dò dữ liệu.',
   })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: CHUA_CAI_DAT,
-  })
   findAll(
-    @Query() _query: ListRequestsQueryDto,
-    @CurrentUser() _user: AuthUser,
-  ): RequestListResponseDto {
-    throw new NotImplementedException(CHUA_CAI_DAT);
+    @Query() query: ListRequestsQueryDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<RequestListResponseDto> {
+    return this.requests.findAll(query, user);
   }
 
   @Get(':id')
@@ -193,13 +191,8 @@ export class RequestsController {
     description:
       'Bản ghi hoặc ID tham chiếu không tồn tại khi được phép tra cứu; PH có CuaMinh có thể nhận 403 trước handler.',
   })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: CHUA_CAI_DAT,
-  })
-  findOne(@Param('id', ParseIntPipe) _id: number): RequestDetailDto {
-    throw new NotImplementedException(CHUA_CAI_DAT);
+  findOne(@Param('id', ParseIntPipe) id: number): Promise<RequestDetailDto> {
+    return this.requests.findOne(id);
   }
 
   @Patch(':id')
@@ -220,7 +213,7 @@ export class RequestsController {
   @ApiBadRequestResponse({
     type: ErrorResponseDto,
     description:
-      'Dữ liệu DTO, query hoặc ID không hợp lệ. Nhu cầu: môn phải tồn tại, đang dùng và áp dụng đúng cấp (tiểu học chỉ nhóm năng khiếu/kỹ năng); địa chỉ bắt buộc khi tại nhà; kết thúc sau bắt đầu cùng ngày, khung giờ không chồng nhau. Quan hệ người thanh toán/học viên và tuổi/đồng thuận phải hợp lệ. Các kiểm tra cần dữ liệu do task logic thực hiện.',
+      'Dữ liệu DTO, query hoặc ID không hợp lệ. Nhu cầu: môn phải tồn tại, đang dùng và áp dụng đúng cấp (tiểu học chỉ nhóm năng khiếu/kỹ năng); địa chỉ bắt buộc khi tại nhà; kết thúc sau bắt đầu cùng ngày, khung giờ không chồng nhau.',
   })
   @ApiUnauthorizedResponse({
     type: ErrorResponseDto,
@@ -241,17 +234,12 @@ export class RequestsController {
     description:
       'Trùng SĐT/tài khoản/hồ sơ PH, không có NV tiếp nhận, nguồn/trạng thái hiện tại không cho phép thao tác hoặc chuyển trạng thái không hợp lệ (kể cả lặp cùng trạng thái).',
   })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: CHUA_CAI_DAT,
-  })
   update(
-    @Param('id', ParseIntPipe) _id: number,
-    @Body() _dto: UpdateRequestDto,
-    @CurrentUser() _user: AuthUser,
-  ): RequestDetailDto {
-    throw new NotImplementedException(CHUA_CAI_DAT);
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateRequestDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<RequestDetailDto> {
+    return this.requests.update(id, dto, user);
   }
 
   @Patch(':id/status')
@@ -267,7 +255,7 @@ export class RequestsController {
   @ApiOperation({
     summary: 'Cập nhật trạng thái yêu cầu giai đoạn đầu',
     description:
-      'DIEU_PHOI: MOI → DA_TU_VAN → DANG_TIM_GS; DIEU_PHOI hoặc PH sở hữu: từ bất kỳ trạng thái nào trong ba trạng thái đầu → HUY, bắt buộc lý do. PH chuyển tiến trả 403. Đích chỉ DA_TU_VAN/DANG_TIM_GS/HUY; enum sai hoặc lý do không hợp lệ trả 400. Nhảy bước, chuyển ngược, lặp chính trạng thái, mở lại HUY hoặc nguồn DA_DE_XUAT/DANG_HOC_THU/THANH_CONG/HUY trả 409. Chuyển giai đoạn ghép/học thử thuộc task sau. Auth/quyền sở hữu kiểm tra trước chuyển trạng thái; thay đổi được ghi nhật ký ở task logic.',
+      'DIEU_PHOI: MOI → DA_TU_VAN → DANG_TIM_GS; DIEU_PHOI hoặc PH sở hữu: từ bất kỳ trạng thái nào trong ba trạng thái đầu → HUY, bắt buộc lý do. PH chuyển tiến trả 403. Đích chỉ DA_TU_VAN/DANG_TIM_GS/HUY; enum sai hoặc lý do không hợp lệ trả 400. Nhảy bước, chuyển ngược, lặp chính trạng thái, mở lại HUY hoặc nguồn DA_DE_XUAT/DANG_HOC_THU/THANH_CONG/HUY trả 409. Auth/quyền sở hữu kiểm tra trước chuyển trạng thái; thay đổi được ghi nhật ký.',
   })
   @ApiOkResponse({ type: RequestDetailDto })
   @ApiBadRequestResponse({
@@ -294,16 +282,11 @@ export class RequestsController {
     description:
       'Trùng SĐT/tài khoản/hồ sơ PH, không có NV tiếp nhận, nguồn/trạng thái hiện tại không cho phép thao tác hoặc chuyển trạng thái không hợp lệ (kể cả lặp cùng trạng thái).',
   })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: CHUA_CAI_DAT,
-  })
   updateStatus(
-    @Param('id', ParseIntPipe) _id: number,
-    @Body() _dto: UpdateRequestStatusDto,
-    @CurrentUser() _user: AuthUser,
-  ): RequestDetailDto {
-    throw new NotImplementedException(CHUA_CAI_DAT);
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateRequestStatusDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<RequestDetailDto> {
+    return this.requests.updateStatus(id, dto, user);
   }
 }
