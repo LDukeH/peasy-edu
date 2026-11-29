@@ -1,6 +1,9 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { buttonClasses } from "@/components/ui/button";
 
 const NOTIFICATIONS = [
   {
@@ -20,14 +23,27 @@ const NOTIFICATIONS = [
   },
 ];
 
+const ROUTE_CRUMBS: Array<{ prefix?: string; test?: RegExp; section: string; current: string }> = [
+  { test: /^\/dieu-phoi\/yeu-cau\/[^/]+\/ghep-gia-su/, section: "Điều phối", current: "Ghép gia sư" },
+  { prefix: "/dieu-phoi/yeu-cau/tao", section: "Điều phối", current: "Tạo yêu cầu thay phụ huynh" },
+  { prefix: "/dieu-phoi/yeu-cau", section: "Điều phối", current: "Yêu cầu" },
+  { prefix: "/dieu-phoi/ho-so/", section: "Học viên", current: "Chi tiết học viên" },
+  { prefix: "/dieu-phoi/ho-so", section: "Gia đình", current: "Hồ sơ phụ huynh và học viên" },
+  { prefix: "/gia-dinh/yeu-cau", section: "Gia đình", current: "Yêu cầu gia sư" },
+];
+
 export function DashboardHeader({
-  section = "Điều phối",
-  current = "Tổng quan",
+  section,
+  current,
 }: {
   section?: string;
   current?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const pathname = usePathname();
+  const crumb = ROUTE_CRUMBS.find((c) => (c.test ? c.test.test(pathname) : pathname.startsWith(c.prefix ?? "\0")));
+  section = section ?? crumb?.section ?? "Điều phối";
+  current = current ?? crumb?.current ?? "Tổng quan";
 
   return (
     <header className="relative h-[72px] shrink-0 border-b border-[#dce4eb] bg-white px-8 flex items-center justify-between">
@@ -37,6 +53,12 @@ export function DashboardHeader({
         <span className="font-semibold text-[#172b4d]">{current}</span>
       </p>
 
+      <div className="flex items-center gap-3">
+        {pathname === "/dieu-phoi/yeu-cau" && (
+          <Link href="/dieu-phoi/yeu-cau/tao" className={buttonClasses("default")}>
+            + Tạo yêu cầu
+          </Link>
+        )}
       <div className="relative">
         <button
           type="button"
@@ -77,6 +99,7 @@ export function DashboardHeader({
             </div>
           </div>
         )}
+      </div>
       </div>
     </header>
   );

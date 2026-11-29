@@ -2,7 +2,6 @@ import {
   Body,
   Controller,
   Get,
-  NotImplementedException,
   Param,
   ParseIntPipe,
   Patch,
@@ -19,7 +18,6 @@ import {
   ApiOkResponse,
   ApiOperation,
   ApiParam,
-  ApiResponse,
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
@@ -32,15 +30,17 @@ import {
 import { ErrorResponseDto } from '../../common/dto/error-response.dto.js';
 import { VaiTro } from '../../common/enums/tai-khoan.enum.js';
 import { CreateParentDto } from './dto/create-parent.dto.js';
-import { UpdateParentDto } from './dto/update-parent.dto.js';
 import { ListParentsQueryDto } from './dto/list-parents-query.dto.js';
-import { ParentDetailDto } from './dto/parent.dto.js';
 import { ParentListResponseDto } from './dto/parent-list-response.dto.js';
-const CHUA_CAI_DAT =
-  'Chưa cài đặt – logic thuộc task BE Phụ huynh, Học viên và Yêu cầu';
+import { ParentDetailDto } from './dto/parent.dto.js';
+import { UpdateParentDto } from './dto/update-parent.dto.js';
+import { ParentsService } from './parents.service.js';
+
 @ApiTags('Parents')
 @Controller('parents')
 export class ParentsController {
+  constructor(private readonly parents: ParentsService) {}
+
   @Post()
   @Roles(VaiTro.DIEU_PHOI)
   @ApiCookieAuth()
@@ -67,16 +67,11 @@ export class ParentsController {
     type: ErrorResponseDto,
     description: 'Số điện thoại hoặc tên đăng nhập đã được sử dụng.',
   })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: CHUA_CAI_DAT,
-  })
   create(
-    @Body() _dto: CreateParentDto,
-    @CurrentUser() _user: AuthUser,
-  ): ParentDetailDto {
-    throw new NotImplementedException(CHUA_CAI_DAT);
+    @Body() dto: CreateParentDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<ParentDetailDto> {
+    return this.parents.create(dto, user);
   }
 
   @Get()
@@ -101,13 +96,8 @@ export class ParentsController {
     description:
       'Sai vai trò hoặc không có quyền sở hữu; PH trên route có CuaMinh nhận 403 cả khi ID không tồn tại để tránh dò dữ liệu.',
   })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: CHUA_CAI_DAT,
-  })
-  findAll(@Query() _query: ListParentsQueryDto): ParentListResponseDto {
-    throw new NotImplementedException(CHUA_CAI_DAT);
+  findAll(@Query() query: ListParentsQueryDto): Promise<ParentListResponseDto> {
+    return this.parents.findAll(query);
   }
 
   @Get('me')
@@ -133,13 +123,8 @@ export class ParentsController {
     description:
       'Bản ghi hoặc ID tham chiếu không tồn tại khi được phép tra cứu; PH có CuaMinh có thể nhận 403 trước handler.',
   })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: CHUA_CAI_DAT,
-  })
-  findMe(@CurrentUser() _user: AuthUser): ParentDetailDto {
-    throw new NotImplementedException(CHUA_CAI_DAT);
+  findMe(@CurrentUser() user: AuthUser): Promise<ParentDetailDto> {
+    return this.parents.findMe(user);
   }
 
   @Get(':id')
@@ -175,13 +160,8 @@ export class ParentsController {
     description:
       'Bản ghi hoặc ID tham chiếu không tồn tại khi được phép tra cứu; PH có CuaMinh có thể nhận 403 trước handler.',
   })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: CHUA_CAI_DAT,
-  })
-  findOne(@Param('id', ParseIntPipe) _id: number): ParentDetailDto {
-    throw new NotImplementedException(CHUA_CAI_DAT);
+  findOne(@Param('id', ParseIntPipe) id: number): Promise<ParentDetailDto> {
+    return this.parents.findOne(id);
   }
 
   @Patch(':id')
@@ -222,16 +202,11 @@ export class ParentsController {
     type: ErrorResponseDto,
     description: 'Số điện thoại hoặc tên đăng nhập đã được sử dụng.',
   })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: CHUA_CAI_DAT,
-  })
   update(
-    @Param('id', ParseIntPipe) _id: number,
-    @Body() _dto: UpdateParentDto,
-    @CurrentUser() _user: AuthUser,
-  ): ParentDetailDto {
-    throw new NotImplementedException(CHUA_CAI_DAT);
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateParentDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<ParentDetailDto> {
+    return this.parents.update(id, dto, user);
   }
 }

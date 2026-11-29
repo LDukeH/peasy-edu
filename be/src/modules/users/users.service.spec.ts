@@ -140,6 +140,31 @@ describe('UsersService', () => {
         new ConflictException('Tên đăng nhập đã tồn tại'),
       );
     }, 10_000);
+
+    it('tạo tài khoản phụ huynh thì tạo kèm NguoiThanhToan', async () => {
+      prisma.taiKhoan.create.mockResolvedValue(phuHuynh);
+
+      await service.create({
+        tenDangNhap: '0901234567',
+        matKhau: 'MatKhau@123',
+        hoTen: 'Nguyễn Văn An',
+        soDienThoai: '0901234567',
+        vaiTro: VaiTro.PHU_HUYNH,
+      });
+
+      expect(prisma.taiKhoan.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            phuHuynh: {
+              create: expect.objectContaining({
+                ma: 'PH00001',
+                nguoiThanhToan: { create: {} },
+              }),
+            },
+          }),
+        }),
+      );
+    }, 10_000);
   });
 
   describe('update', () => {

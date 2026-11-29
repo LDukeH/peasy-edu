@@ -107,7 +107,7 @@ export default function DieuPhoiOverviewPage() {
 
         <div className="flex items-center gap-3">
           <Badge variant="neutral">Thứ Ba, 24/11/2026</Badge>
-          <Link href="/yeu-cau-tim-gia-su">
+          <Link href="/dieu-phoi/yeu-cau/tao">
             <Button variant="primary">+ Tạo yêu cầu</Button>
           </Link>
         </div>

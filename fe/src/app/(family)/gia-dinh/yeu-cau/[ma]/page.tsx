@@ -1,0 +1,20 @@
+import { Suspense } from "react";
+import { DaGuiYeuCauTheoMa } from "@/components/yeu-cau/da-gui-yeu-cau";
+
+// Dự án bật Cache Components: khai báo sẵn mã đã biết; các mã tạo mới được dựng khi truy cập.
+export function generateStaticParams() {
+  return [{ ma: "YC01024" }];
+}
+
+async function Content({ params }: { params: Promise<{ ma: string }> }) {
+  const { ma } = await params;
+  return <DaGuiYeuCauTheoMa key={ma} ma={ma} />;
+}
+
+export default function GiaDinhXemYeuCauPage({ params }: { params: Promise<{ ma: string }> }) {
+  return (
+    <Suspense fallback={null}>
+      <Content params={params} />
+    </Suspense>
+  );
+}

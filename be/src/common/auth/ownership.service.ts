@@ -16,11 +16,11 @@ export type TaiNguyenCuaMinh =
   | 'BANG_THU_LAO';
 
 /** Học viên của phụ huynh đang đăng nhập, hoặc chính học viên dùng tài khoản riêng. */
-const hocVienCuaMinh = (taiKhoanId: number): Prisma.HocVienWhereInput => ({
+export const hocVienCuaMinh = (taiKhoanId: number): Prisma.HocVienWhereInput => ({
   OR: [{ taiKhoanId }, { phuHuynh: { taiKhoanId } }],
 });
 
-const nguoiThanhToanCuaMinh = (
+export const nguoiThanhToanCuaMinh = (
   taiKhoanId: number,
 ): Prisma.NguoiThanhToanWhereInput => ({
   OR: [
