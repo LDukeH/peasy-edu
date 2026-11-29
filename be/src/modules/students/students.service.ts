@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -7,12 +8,14 @@ import {
 import type { Prisma } from '@prisma/client';
 import type { AuthUser } from '../../common/auth/auth-user.js';
 import { hocVienCuaMinh } from '../../common/auth/ownership.service.js';
+import { chuanHoaEmail } from '../../common/chuan-hoa.js';
 import { CapHoc, NhomMon } from '../../common/enums/mon-hoc.enum.js';
 import { VaiTro } from '../../common/enums/tai-khoan.enum.js';
 import { TrangThaiYeuCau } from '../../common/enums/yeu-cau.enum.js';
 import { maTiepTheo, thuLaiKhiTrungMa } from '../../common/ma-nghiep-vu.js';
 import { ngaySangDate } from '../../common/ngay-gio.js';
 import { taoBanGhiNhatKy, timTruongThayDoi } from '../../common/nhat-ky.js';
+import { maLoiPrisma, truongBiTrung } from '../../common/prisma-errors.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { CreateStudentDto } from './dto/create-student.dto.js';
 import type { ListStudentsQueryDto } from './dto/list-students-query.dto.js';
@@ -42,12 +45,14 @@ const TRUONG_SUA_DUOC = [
   'diaChi',
 ] as const;
 
-function chuanHoaEmail(
-  email: string | null | undefined,
-): string | null | undefined {
-  if (email === undefined) return undefined;
-  if (email === null) return null;
-  return email.trim().toLowerCase();
+function chuyenLoiTrung(error: unknown): unknown {
+  if (maLoiPrisma(error) !== 'P2002') return error;
+  if (truongBiTrung(error).includes('tenDangNhap')) {
+    return new ConflictException(
+      'Số điện thoại đã là tên đăng nhập của tài khoản khác',
+    );
+  }
+  return new ConflictException('Dữ liệu học viên đã tồn tại');
 }
 
 @Injectable()
@@ -250,44 +255,96 @@ export class StudentsService {
     const doiSangTieuHoc =
       dto.capHoc === CapHoc.TIEU_HOC && hienTai.capHoc !== CapHoc.TIEU_HOC;
 
-    const capNhat = await this.prisma.$transaction(async (tx) => {
-      if (doiSangTieuHoc) {
-        const yeuCauViPhamTT29 = await tx.yeuCau.count({
-          where: {
-            hocVien: { some: { hocVienId: id } },
-            trangThai: {
-              notIn: [TrangThaiYeuCau.HUY, TrangThaiYeuCau.THANH_CONG],
-            },
-            monHoc: { nhom: { not: NhomMon.NANG_KHIEU_KY_NANG } },
-          },
-        });
-        if (yeuCauViPhamTT29 > 0) {
-          throw new BadRequestException(
-            'Không thể chuyển học viên sang cấp Tiểu học khi đang có yêu cầu môn ngoài nhóm năng khiếu – kỹ năng (TT 29/2024)',
-          );
-        }
-      }
-      const hv = await tx.hocVien.update({
-        where: { id },
-        data: duLieuMoi as Prisma.HocVienUpdateInput,
-        include: HOC_VIEN_CHI_TIET_INCLUDE,
-      });
-      await tx.nhatKyThayDoi.createMany({
-        data: thayDoi.map((muc) =>
-          taoBanGhiNhatKy({
-            taiKhoanId: user.id,
-            hanhDong: 'CAP_NHAT_HO_SO',
-            loaiDoiTuong: LOAI_DOI_TUONG_HOC_VIEN,
-            maBanGhi: hv.ma,
-            truong: muc.truong,
-            giaTriCu: muc.giaTriCu,
-            giaTriMoi: muc.giaTriMoi,
-          }),
-        ),
-      });
-      return hv;
-    });
+    // Học viên tự đại diện đăng nhập bằng SĐT (TaiKhoan.tenDangNhap) → đổi SĐT
+    // thì đồng bộ tenDangNhap trong cùng transaction, nhất quán với PATCH /parents/:id.
+    const taiKhoanIdCanDongBo =
+      hienTai.taiKhoanId !== null &&
+      typeof dto.soDienThoai === 'string' &&
+      dto.soDienThoai !== hienTai.soDienThoai
+        ? hienTai.taiKhoanId
+        : null;
+    if (taiKhoanIdCanDongBo !== null) {
+      await this.kiemTraTrungSdtDangNhap(
+        dto.soDienThoai as string,
+        taiKhoanIdCanDongBo,
+      );
+    }
 
-    return toStudentDetailDto(capNhat);
+    try {
+      const capNhat = await this.prisma.$transaction(async (tx) => {
+        if (doiSangTieuHoc) {
+          const yeuCauViPhamTT29 = await tx.yeuCau.count({
+            where: {
+              hocVien: { some: { hocVienId: id } },
+              trangThai: {
+                notIn: [TrangThaiYeuCau.HUY, TrangThaiYeuCau.THANH_CONG],
+              },
+              monHoc: { nhom: { not: NhomMon.NANG_KHIEU_KY_NANG } },
+            },
+          });
+          if (yeuCauViPhamTT29 > 0) {
+            throw new BadRequestException(
+              'Không thể chuyển học viên sang cấp Tiểu học khi đang có yêu cầu môn ngoài nhóm năng khiếu – kỹ năng (TT 29/2024)',
+            );
+          }
+        }
+        if (taiKhoanIdCanDongBo !== null) {
+          await tx.taiKhoan.update({
+            where: { id: taiKhoanIdCanDongBo },
+            data: { tenDangNhap: dto.soDienThoai as string },
+          });
+        }
+        const hv = await tx.hocVien.update({
+          where: { id },
+          data: duLieuMoi as Prisma.HocVienUpdateInput,
+          include: HOC_VIEN_CHI_TIET_INCLUDE,
+        });
+        await tx.nhatKyThayDoi.createMany({
+          data: thayDoi.map((muc) =>
+            taoBanGhiNhatKy({
+              taiKhoanId: user.id,
+              hanhDong: 'CAP_NHAT_HO_SO',
+              loaiDoiTuong: LOAI_DOI_TUONG_HOC_VIEN,
+              maBanGhi: hv.ma,
+              truong: muc.truong,
+              giaTriCu: muc.giaTriCu,
+              giaTriMoi: muc.giaTriMoi,
+            }),
+          ),
+        });
+        return hv;
+      });
+      return toStudentDetailDto(capNhat);
+    } catch (error) {
+      throw chuyenLoiTrung(error);
+    }
+  }
+
+  /**
+   * SĐT mới của học viên tự đại diện sẽ thành tên đăng nhập (vai trò PHU_HUYNH)
+   * nên không được trùng tài khoản khác hay SĐT hồ sơ phụ huynh (cùng quy tắc submit).
+   */
+  private async kiemTraTrungSdtDangNhap(
+    soDienThoai: string,
+    boQuaTaiKhoanId: number,
+  ): Promise<void> {
+    const [trungTk, trungPh] = await Promise.all([
+      this.prisma.taiKhoan.findFirst({
+        where: { tenDangNhap: soDienThoai, id: { not: boQuaTaiKhoanId } },
+        select: { id: true },
+      }),
+      this.prisma.phuHuynh.findFirst({
+        where: { soDienThoai },
+        select: { id: true },
+      }),
+    ]);
+    if (trungTk) {
+      throw new ConflictException(
+        'Số điện thoại đã là tên đăng nhập của tài khoản khác',
+      );
+    }
+    if (trungPh) {
+      throw new ConflictException('Số điện thoại phụ huynh đã được sử dụng');
+    }
   }
 }

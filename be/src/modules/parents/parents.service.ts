@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import type { AuthUser } from '../../common/auth/auth-user.js';
+import { chuanHoaEmail } from '../../common/chuan-hoa.js';
 import { TrangThaiTaiKhoan } from '../../common/enums/tai-khoan.enum.js';
 import { HinhThucHoc, TrangThaiYeuCau } from '../../common/enums/yeu-cau.enum.js';
 import { maTiepTheo, thuLaiKhiTrungMa } from '../../common/ma-nghiep-vu.js';
@@ -33,12 +34,6 @@ const TRUONG_SUA_DUOC = [
   'zalo',
   'diaChi',
 ] as const;
-
-function chuanHoaEmail(email: string | null | undefined): string | null | undefined {
-  if (email === undefined) return undefined;
-  if (email === null) return null;
-  return email.trim().toLowerCase();
-}
 
 function chuyenLoiTrung(error: unknown): unknown {
   if (maLoiPrisma(error) !== 'P2002') return error;

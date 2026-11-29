@@ -10,6 +10,7 @@ import {
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
+  ApiConflictResponse,
   ApiCookieAuth,
   ApiCreatedResponse,
   ApiForbiddenResponse,
@@ -153,7 +154,7 @@ export class StudentsController {
   @ApiOperation({
     summary: 'Sửa hồ sơ học viên',
     description:
-      'Không đổi ngày sinh, giới tính, quan hệ, người đại diện hoặc tài khoản. PH chỉ sửa con/bản thân. Thay đổi cấp/lớp, học lực, liên hệ và địa chỉ được ghi nhật ký.',
+      'Không đổi ngày sinh, giới tính, quan hệ, người đại diện hoặc tài khoản. PH chỉ sửa con/bản thân. Thay đổi cấp/lớp, học lực, liên hệ và địa chỉ được ghi nhật ký. Học viên tự đại diện có tài khoản (BAN_THAN): đổi SĐT đồng bộ luôn tên đăng nhập (giống PATCH /parents/:id), không được xóa SĐT (400); SĐT trùng tài khoản khác hoặc SĐT phụ huynh trả 409.',
   })
   @ApiOkResponse({ type: StudentDetailDto })
   @ApiBadRequestResponse({
@@ -173,6 +174,11 @@ export class StudentsController {
     type: ErrorResponseDto,
     description:
       'Bản ghi hoặc ID tham chiếu không tồn tại khi được phép tra cứu; PH có CuaMinh có thể nhận 403 trước handler.',
+  })
+  @ApiConflictResponse({
+    type: ErrorResponseDto,
+    description:
+      'Học viên tự đại diện đổi sang SĐT đã là tên đăng nhập của tài khoản khác hoặc SĐT hồ sơ phụ huynh.',
   })
   update(
     @Param('id', ParseIntPipe) id: number,

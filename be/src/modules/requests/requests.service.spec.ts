@@ -508,6 +508,29 @@ describe('RequestsService', () => {
         }),
       );
     });
+
+    it('chống race cross-field môn – cấp học: khóa monHocId + capHoc hiện tại; count = 0 → 409 thông báo tải lại', async () => {
+      prisma.yeuCau.findUnique.mockResolvedValue(banGhiYc);
+      tx.yeuCau.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(
+        service.update(1, { nhuCau: { khoiLop: '9' } }, dieuPhoiUser),
+      ).rejects.toThrow(
+        'Dữ liệu hoặc trạng thái yêu cầu vừa thay đổi, vui lòng tải lại và thử lại',
+      );
+      expect(tx.yeuCau.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            id: 1,
+            monHocId: banGhiYc.monHocId,
+            capHoc: banGhiYc.capHoc,
+            hinhThuc: banGhiYc.hinhThuc,
+            diaChi: banGhiYc.diaChi,
+          }),
+        }),
+      );
+      expect(tx.nhatKyThayDoi.createMany).not.toHaveBeenCalled();
+    });
   });
 
   describe('updateStatus', () => {

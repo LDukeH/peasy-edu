@@ -5,12 +5,14 @@ import { SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { AppModule } from './app.module.js';
+import { docTrustProxyHops } from './common/trust-proxy.js';
 import { createSwaggerDocument } from './swagger.config.js';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
-  app.set('trust proxy', 1);
+  // Số hop proxy đứng trước BE (vd. Vercel rewrites → Render = 2); xem be/.env.example
+  app.set('trust proxy', docTrustProxyHops(process.env.TRUST_PROXY_HOPS));
   app.setGlobalPrefix('api');
 
   const frontendUrls = (process.env.FRONTEND_URL ?? '')
