@@ -38,10 +38,10 @@ const COORDINATOR_GROUPS: NavGroup[] = [
     title: "ĐIỀU PHỐI",
     items: [
       { label: "Tổng quan", href: "/dieu-phoi", icon: LayoutDashboard },
-      { label: "Hồ sơ gia sư", href: null, icon: FileText },
+      { label: "Hồ sơ gia sư", href: "/dieu-phoi/gia-su", icon: FileText },
       { label: "Yêu cầu", href: null, icon: Inbox, badge: "12" },
       { label: "Ghép gia sư", href: null, icon: Link2 },
-      { label: "Gia sư", href: null, icon: GraduationCap },
+      { label: "Gia sư", href: "/dieu-phoi/gia-su?tab=DANG_HOAT_DONG", icon: GraduationCap },
       { label: "Gia đình", href: null, icon: Users },
     ],
   },
@@ -96,7 +96,12 @@ export function Sidebar() {
                 </p>
                 <div className="flex flex-col gap-1">
                   {group.items.map((item) => {
-                    const active = item.href ? pathname === item.href : false;
+                    const baseHref = item.href?.split("?")[0] ?? null;
+                    const active = baseHref
+                      ? baseHref === "/dieu-phoi"
+                        ? pathname === "/dieu-phoi"
+                        : item.href === "/dieu-phoi/gia-su" && pathname.startsWith("/dieu-phoi/gia-su")
+                      : false;
                     const Icon = item.icon;
                     const cls = cn(
                       "flex h-[44px] items-center gap-3 rounded-[8px] pl-[14px] pr-3 text-sm transition-colors",
