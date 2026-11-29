@@ -1,4 +1,9 @@
 import { Module } from '@nestjs/common';
 import { ParentsController } from './parents.controller.js';
-@Module({ controllers: [ParentsController] })
+import { ParentsService } from './parents.service.js';
+
+@Module({
+  controllers: [ParentsController],
+  providers: [ParentsService],
+})
 export class ParentsModule {}
