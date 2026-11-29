@@ -2,7 +2,6 @@ import {
   Body,
   Controller,
   Get,
-  NotImplementedException,
   Param,
   ParseIntPipe,
   Patch,
@@ -18,7 +17,6 @@ import {
   ApiOkResponse,
   ApiOperation,
   ApiParam,
-  ApiResponse,
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
@@ -31,22 +29,24 @@ import {
 import { ErrorResponseDto } from '../../common/dto/error-response.dto.js';
 import { VaiTro } from '../../common/enums/tai-khoan.enum.js';
 import { CreateStudentDto } from './dto/create-student.dto.js';
-import { UpdateStudentDto } from './dto/update-student.dto.js';
 import { ListStudentsQueryDto } from './dto/list-students-query.dto.js';
-import { StudentDetailDto } from './dto/student.dto.js';
 import { StudentListResponseDto } from './dto/student-list-response.dto.js';
-const CHUA_CAI_DAT =
-  'Chưa cài đặt – logic thuộc task BE Phụ huynh, Học viên và Yêu cầu';
+import { StudentDetailDto } from './dto/student.dto.js';
+import { UpdateStudentDto } from './dto/update-student.dto.js';
+import { StudentsService } from './students.service.js';
+
 @ApiTags('Students')
 @Controller('students')
 export class StudentsController {
+  constructor(private readonly students: StudentsService) {}
+
   @Post()
   @Roles(VaiTro.DIEU_PHOI, VaiTro.PHU_HUYNH)
   @ApiCookieAuth()
   @ApiOperation({
     summary: 'Tạo hồ sơ học viên',
     description:
-      'PH thêm con phải chỉ định phuHuynhId sở hữu; không tự thêm hồ sơ tự đại diện. DIEU_PHOI có thể nhập người thành niên tự đại diện với quan hệ Bản thân, không có PH. Không cấp tài khoản qua API này. Dưới 18 tuổi cần PH và đồng thuận hợp lệ; ngày sinh không ở tương lai. Mã HVxxxxx do server sinh; các kiểm tra tuổi, đồng thuận và quan hệ thuộc task logic.',
+      'PH thêm con phải chỉ định phuHuynhId sở hữu; không tự thêm hồ sơ tự đại diện. DIEU_PHOI có thể nhập người thành niên tự đại diện với quan hệ Bản thân, không có PH. Không cấp tài khoản qua API này. Dưới 18 tuổi cần PH và đồng thuận hợp lệ; ngày sinh không ở tương lai. Mã HVxxxxx do server sinh.',
   })
   @ApiCreatedResponse({ type: StudentDetailDto })
   @ApiBadRequestResponse({
@@ -67,16 +67,11 @@ export class StudentsController {
     description:
       'Bản ghi hoặc ID tham chiếu không tồn tại khi được phép tra cứu; PH có CuaMinh có thể nhận 403 trước handler.',
   })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: CHUA_CAI_DAT,
-  })
   create(
-    @Body() _dto: CreateStudentDto,
-    @CurrentUser() _user: AuthUser,
-  ): StudentDetailDto {
-    throw new NotImplementedException(CHUA_CAI_DAT);
+    @Body() dto: CreateStudentDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<StudentDetailDto> {
+    return this.students.create(dto, user);
   }
 
   @Get()
@@ -101,16 +96,11 @@ export class StudentsController {
     description:
       'Sai vai trò hoặc không có quyền sở hữu; PH trên route có CuaMinh nhận 403 cả khi ID không tồn tại để tránh dò dữ liệu.',
   })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: CHUA_CAI_DAT,
-  })
   findAll(
-    @Query() _query: ListStudentsQueryDto,
-    @CurrentUser() _user: AuthUser,
-  ): StudentListResponseDto {
-    throw new NotImplementedException(CHUA_CAI_DAT);
+    @Query() query: ListStudentsQueryDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<StudentListResponseDto> {
+    return this.students.findAll(query, user);
   }
 
   @Get(':id')
@@ -146,13 +136,8 @@ export class StudentsController {
     description:
       'Bản ghi hoặc ID tham chiếu không tồn tại khi được phép tra cứu; PH có CuaMinh có thể nhận 403 trước handler.',
   })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: CHUA_CAI_DAT,
-  })
-  findOne(@Param('id', ParseIntPipe) _id: number): StudentDetailDto {
-    throw new NotImplementedException(CHUA_CAI_DAT);
+  findOne(@Param('id', ParseIntPipe) id: number): Promise<StudentDetailDto> {
+    return this.students.findOne(id);
   }
 
   @Patch(':id')
@@ -168,7 +153,7 @@ export class StudentsController {
   @ApiOperation({
     summary: 'Sửa hồ sơ học viên',
     description:
-      'Không đổi ngày sinh, giới tính, quan hệ, người đại diện hoặc tài khoản. PH chỉ sửa con/bản thân. Thay đổi cấp/lớp, học lực, liên hệ và địa chỉ được ghi nhật ký ở task logic.',
+      'Không đổi ngày sinh, giới tính, quan hệ, người đại diện hoặc tài khoản. PH chỉ sửa con/bản thân. Thay đổi cấp/lớp, học lực, liên hệ và địa chỉ được ghi nhật ký.',
   })
   @ApiOkResponse({ type: StudentDetailDto })
   @ApiBadRequestResponse({
@@ -189,16 +174,11 @@ export class StudentsController {
     description:
       'Bản ghi hoặc ID tham chiếu không tồn tại khi được phép tra cứu; PH có CuaMinh có thể nhận 403 trước handler.',
   })
-  @ApiResponse({
-    status: 501,
-    type: ErrorResponseDto,
-    description: CHUA_CAI_DAT,
-  })
   update(
-    @Param('id', ParseIntPipe) _id: number,
-    @Body() _dto: UpdateStudentDto,
-    @CurrentUser() _user: AuthUser,
-  ): StudentDetailDto {
-    throw new NotImplementedException(CHUA_CAI_DAT);
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateStudentDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<StudentDetailDto> {
+    return this.students.update(id, dto, user);
   }
 }

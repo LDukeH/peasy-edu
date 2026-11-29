@@ -194,6 +194,7 @@ export class UsersService {
             hoTen: dto.hoTen,
             soDienThoai,
             email: dto.email ?? null,
+            nguoiThanhToan: { create: {} },
           },
         },
       };

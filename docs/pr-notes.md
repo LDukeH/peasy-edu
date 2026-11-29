@@ -50,6 +50,15 @@ Tài liệu tập trung các **lưu ý giao cắt giữa các thành viên** đ�
   - `taiKhoanNganHang` luôn trả số đã che (`******6789`); muốn đổi thì gửi đủ `nganHang`, `soTaiKhoan`, `chuTaiKhoan`.
   - `PUT /subjects`, `PUT /availability` thay toàn bộ danh sách; lịch rảnh trả về đã sắp theo `thu` rồi `gioBatDau`.
 
+#### `W2-FE` — Tích hợp Hồ sơ PH–HV & Yêu cầu tìm gia sư *(FE phụ trách luồng PH/YC)*
+- [ ] **Chạy lại `npm run gen:api` và xử lý phản hồi mới từ `W2-BE2`** *(từ nhánh `feat/w2-be-parents-students-requests`)*:
+  - `openapi.json` đã gỡ `501 Not Implemented` trên 15 operation của `Parents`, `Students`, `Requests` (không đổi cấu trúc DTO).
+  - `POST /api/requests/submit`: áp dụng rate limit **2 lớp** (`5 lần / 10 phút` theo SĐT đúng nhánh `loaiDangKy` **và** `20 lần / 10 phút` theo IP) → xử lý `429`. `monHocId` không tồn tại trả `400` (còn ở `POST /api/requests` và `PATCH /api/requests/:id` trả `404`).
+  - **TT 29/2024:** Chặn `400` khi cấp học yêu cầu **hoặc bất kỳ học viên nào trong yêu cầu** là `TIEU_HOC` mà chọn môn ngoài nhóm `NANG_KHIEU_KY_NANG` (hoặc không có `TIEU_HOC` trong `capHocApDung`), kể cả khi `PATCH /api/students/:id` đổi `capHoc` sang `TIEU_HOC` lúc HV đang có yêu cầu mở môn văn hóa.
+  - `PATCH /api/parents/:id`: đổi SĐT tự đồng bộ `tenDangNhap` (trùng → `409`); gửi `diaChi: null` khi còn yêu cầu `TAI_NHA` đang mở → `400`.
+  - `PATCH /api/students/:id`: HV tự đại diện có `taiKhoanId` không được gửi `soDienThoai: null` (`400`); đổi SĐT ở API này **không** đổi `tenDangNhap` (giữ nguyên contract).
+  - `PATCH /api/requests/:id` và `PATCH /api/requests/:id/status`: có optimistic locking — nếu trạng thái/nhu cầu vừa bị thay đổi đồng thời sẽ trả `409` → cần tải lại dữ liệu.
+
 ---
 
 ### ⚙️ BE
@@ -58,10 +67,10 @@ Tài liệu tập trung các **lưu ý giao cắt giữa các thành viên** đ�
 - [x] **Tái sử dụng Enum `GioiTinh`** *(từ PR #10)*: Import `GioiTinh` (`NAM`, `NU`) từ `be/src/common/enums/gia-su.enum.ts` cho Học viên để tránh sinh 2 schema trùng tên trong `openapi.json`.
 
 - [x] **Contract W2-C2**: 15 operation trên 9 path `/api/parents`, `/api/students`, `/api/requests`; controller hiện chỉ ném `501 Not Implemented`, không có service/business logic/Prisma mới.
-- [ ] **BE logic — Hai luồng tạo YC**: Public `POST /requests/submit` nhận `{ dangKy, nhuCau }`; discriminator `dangKy.loaiDangKy` là `PHU_HUYNH` hoặc `BAN_THAN`. Tạo nguyên tử tài khoản/hồ sơ/YC MOI, không tự đăng nhập. SĐT trùng tài khoản hoặc hồ sơ PH trả 409, không tự ghép dữ liệu. Private `POST /requests` dùng `nguoiThanhToanId`, 1–4 `hocVienIds` và `nhuCau`; mọi HV cùng một người thanh toán. BAN_THAN từ đủ 18 tuổi, tài khoản quyền PHU_HUYNH gắn HV, chỉ học cho bản thân, không tạo hồ sơ PH giả.
-- [ ] **BE logic — Quyền sở hữu & metadata**: QUAN_LY chỉ xem, DIEU_PHOI thao tác, PH chỉ dữ liệu mình/con; list/create phải kiểm tra theo tài khoản, không tin ID body/query. PH chỉ hủy YC, không chuyển tiến; PH gửi kênh/NV phụ trách trong create trả 403. Guard hiện có trả 403 cho PH cả khi ID không tồn tại; NV/QL có thể nhận 404. Thời điểm, mã, tài khoản do server quản lý. Không expose ghi chú PH nội bộ qua response chung.
-- [ ] **BE logic — Tiếp nhận công khai**: Kênh WEBSITE, tự gán DIEU_PHOI đang hoạt động có id nhỏ nhất; không có người nhận trả 409, không tạo dở dữ liệu. PH consent ghi thời điểm ở hồ sơ; BAN_THAN ghi sự kiện đồng ý vào NhatKyThayDoi hiện có. Kiểm tra tuổi/đồng thuận, payer XOR, quan hệ HV, môn đang sử dụng/đúng cấp, địa chỉ tại nhà và giờ/chồng giờ thuộc task logic sau.
-- [ ] **BE logic & FE — Trạng thái**: Read/filter đủ 7 giá trị Prisma; update chỉ nhận DA_TU_VAN/DANG_TIM_GS/HUY. Điều phối chuyển MOI → DA_TU_VAN → DANG_TIM_GS; PH sở hữu/điều phối hủy từ ba trạng thái đầu, bắt buộc lý do. Nhảy bước/quay ngược/lặp cùng trạng thái/mở lại HUY hoặc nguồn giai đoạn sau trả 409. Đích sai hoặc lý do sai trả 400; PH chuyển tiến trả 403. Sửa nhu cầu chỉ ở ba trạng thái đầu.
+- [x] **BE logic — Hai luồng tạo YC** *(xử lý ở `feat/w2-be-parents-students-requests`)*: Public `POST /requests/submit` nhận `{ dangKy, nhuCau }`; discriminator `dangKy.loaiDangKy` là `PHU_HUYNH` hoặc `BAN_THAN`. Tạo nguyên tử tài khoản/hồ sơ/YC MOI, không tự đăng nhập. SĐT trùng tài khoản hoặc hồ sơ PH trả 409, không tự ghép dữ liệu. Private `POST /requests` dùng `nguoiThanhToanId`, 1–4 `hocVienIds` và `nhuCau`; mọi HV cùng một người thanh toán. BAN_THAN từ đủ 18 tuổi, tài khoản quyền PHU_HUYNH gắn HV, chỉ học cho bản thân, không tạo hồ sơ PH giả.
+- [x] **BE logic — Quyền sở hữu & metadata** *(xử lý ở `feat/w2-be-parents-students-requests`)*: QUAN_LY chỉ xem, DIEU_PHOI thao tác, PH chỉ dữ liệu mình/con; list/create kiểm tra theo tài khoản qua `hocVienCuaMinh`/`nguoiThanhToanCuaMinh`, không tin ID body/query. PH chỉ hủy YC, không chuyển tiến; PH gửi kênh/NV phụ trách trong create trả 403. Guard hiện có trả 403 cho PH cả khi ID không tồn tại; NV/QL có thể nhận 404. Thời điểm, mã, tài khoản do server quản lý. Không expose ghi chú PH nội bộ qua response chung.
+- [x] **BE logic — Tiếp nhận công khai** *(xử lý ở `feat/w2-be-parents-students-requests`)*: Kênh WEBSITE, tự gán DIEU_PHOI đang hoạt động có id nhỏ nhất; không có người nhận trả 409, không tạo dở dữ liệu. PH consent ghi thời điểm ở hồ sơ; BAN_THAN ghi sự kiện đồng ý vào NhatKyThayDoi hiện có. Đã triển khai kiểm tra tuổi/đồng thuận, payer XOR, quan hệ HV, môn đang sử dụng/đúng cấp/TT 29 (kiểm tra cả cấp học HV lẫn nhu cầu), địa chỉ tại nhà, khung giờ không chồng nhau và rate-limit 429 (`RequestSubmitThrottlerGuard`).
+- [x] **BE logic & FE — Trạng thái** *(xử lý ở `feat/w2-be-parents-students-requests`)*: Read/filter đủ 7 giá trị Prisma; update chỉ nhận DA_TU_VAN/DANG_TIM_GS/HUY. Điều phối chuyển MOI → DA_TU_VAN → DANG_TIM_GS; PH sở hữu/điều phối hủy từ ba trạng thái đầu, bắt buộc lý do. Nhảy bước/quay ngược/lặp cùng trạng thái/mở lại HUY hoặc nguồn giai đoạn sau trả 409 (kèm optimistic locking chống race condition và ghi `NhatKyThayDoi`). Đích sai hoặc lý do sai trả 400; PH chuyển tiến trả 403. Sửa nhu cầu chỉ ở ba trạng thái đầu.
 - [x] **FE — Payload PATCH & nullable**: `PATCH /requests/:id` nhận `{ nhuCau?: { ...trường cần sửa }, nhanVienPhuTrachId? }`. Không gửi nhu cầu ở root. Trường bắt buộc không nhận null khi PATCH; trường nullable được phép xóa bằng null. Backend kiểm tra địa chỉ trên dữ liệu sau merge. Date input chỉ YYYY-MM-DD, từ chối timestamp và ngày lịch không tồn tại.
 - [x] **Swagger & Orval**: Đã chạy `openapi:export` và `contract:sync`, sinh được hooks/models/MSW cho 15 operation; union đăng ký giữ literal riêng từng nhánh. Không dùng enumName kế thừa từ base cho literal subtype vì có thể ghi đè schema dùng chung. `fe/src/api/generated/` đang Git-ignore: đầu ra local được xác minh, không commit/force-add và không sửa tay.
 - [x] **Review validation**: Chặn phần tử mảng lồng thay vì object, chọn subtype an toàn trước ValidationPipe, dùng allowlist PickType cho public profiles, đóng schema hai nhánh để không nhận dữ liệu trộn. Optional không nullable từ chối null; mật khẩu phải có nội dung; lý do hủy đếm ký tự Unicode; giới tính response NAM/NU/null đã kiểm bằng Ajv và Orval.
@@ -101,6 +110,7 @@ Tài liệu tập trung các **lưu ý giao cắt giữa các thành viên** đ�
   - Tên biến: `DATA_ENCRYPTION_KEY`, `DATA_HMAC_KEY` (mỗi khóa base64 32 byte, hai khóa khác nhau; lệnh tạo ghi trong `be/.env.example`).
   - DB Supabase dùng chung → tạo **một cặp**, gửi riêng cho cả nhóm (không commit) và đặt cùng cặp đó trên Render nếu Render trỏ cùng DB. Dữ liệu mã hóa bằng khóa khác sẽ không giải mã được; thiếu khóa thì đăng nhập vẫn chạy, API hồ sơ gia sư trả `500`.
   - Có khóa rồi mới chạy `npm run db:seed` (cần cả `SEED_MAT_KHAU_MAU`) → 15 gia sư mẫu, SĐT `0911000001`–`0911000015`. Ảnh seed (`seed/gia-su/GSxxxxx/*.jpg`) chỉ là đường dẫn giả, chưa có tệp trên Storage.
+- [ ] **Lưu ý `NguoiThanhToan` cho dữ liệu seed/cũ của Phụ huynh** *(từ `W2-BE2`)*: `UsersService.create` đã tạo kèm `NguoiThanhToan` cho mọi tài khoản `PHU_HUYNH` mới; riêng bản ghi seed `PH00001` (`0900000003`) trong `be/prisma/seed.ts` và các PH cũ tạo trước PR này nếu chưa có `NguoiThanhToan` sẽ trả `nguoiThanhToanId: null` ở `GET /api/parents/me` và cần bổ sung `NguoiThanhToan` trước khi tạo yêu cầu.
 
 ---
 
@@ -117,6 +127,7 @@ Tài liệu tập trung các **lưu ý giao cắt giữa các thành viên** đ�
 
 - [ ] **Phân quyền hồ sơ gia sư (Bảng 9)** *(từ PR #10)*: `QUAN_LY` chỉ xem; sửa và duyệt/từ chối chỉ `DIEU_PHOI` (và `GIA_SU` tự sửa hồ sơ của mình).
 - [ ] **Backlog — Nộp lại hồ sơ sau khi bị từ chối** *(từ PR #10)*: Chuyển `BI_TU_CHOI → CHO_DUYET` chưa có API trong MVP, để vào backlog.
+- [ ] **Backlog — Đồng ý xử lý DLCN khi đăng ký qua `/api/auth/register`** *(từ `W2-BE2`)*: Tài khoản PH tạo từ `/api/auth/register` hiện có `dongYXuLyDuLieu = null`; `W2-BE2` tạm chỉ chặn `400` khi `dongYXuLyDuLieu === false` để không kẹt luồng tạo HV/YC. Cần bổ sung bước xác nhận đồng ý DLCN ở `/auth/register` hoặc API cập nhật riêng sau MVP.
 
 ---
 
@@ -126,6 +137,7 @@ Tài liệu tập trung các **lưu ý giao cắt giữa các thành viên** đ�
 | :---: | :---: | :--- | :--- | :---: |
 | [#10](https://github.com/LDukeH/peasy-edu/pull/10) | `W2-C1` | `contract/w2-tutors` | Đức (`broccoli2609`) | 2026-11-22 |
 | [#15](https://github.com/LDukeH/peasy-edu/pull/15) | `W2-BE1` | `feat/w2-be-tutors` | Đức (`broccoli2609`) | 2026-11-26 |
+| *(đang mở)* | `W2-BE2` | `feat/w2-be-parents-students-requests` | Tuấn | 2026-11-29 |
 
 ---
 
