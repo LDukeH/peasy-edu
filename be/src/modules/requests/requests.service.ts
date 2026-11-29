@@ -9,6 +9,7 @@ import {
 import type { Prisma } from '@prisma/client';
 import bcrypt from 'bcrypt';
 import type { AuthUser } from '../../common/auth/auth-user.js';
+import { chuanHoaEmail } from '../../common/chuan-hoa.js';
 import {
   hocVienCuaMinh,
   nguoiThanhToanCuaMinh,
@@ -85,14 +86,6 @@ const TRUONG_SUA_YEU_CAU = [
   'ngayMuonBatDau',
   'nhanVienPhuTrachId',
 ] as const;
-
-function chuanHoaEmail(
-  email: string | null | undefined,
-): string | null | undefined {
-  if (email === undefined) return undefined;
-  if (email === null) return null;
-  return email.trim().toLowerCase();
-}
 
 function chuanHoaKhungGio(khungGio: readonly KhungGio[]): Prisma.InputJsonValue {
   return khungGio.map((k) => ({
@@ -826,16 +819,20 @@ export class RequestsService {
         where: {
           id,
           trangThai: { in: [...TRANG_THAI_DUOC_SUA_NHU_CAU] },
+          // Khóa các cặp phụ thuộc chéo đã validate ở trên (hình thức – địa chỉ,
+          // môn – cấp học theo TT 29/2024) để 2 PATCH song song không làm lệch cặp.
           ...(nc !== undefined && {
             hinhThuc: hienTai.hinhThuc,
             diaChi: hienTai.diaChi,
+            monHocId: hienTai.monHocId,
+            capHoc: hienTai.capHoc,
           }),
         },
         data: duLieuDb,
       });
       if (count === 0) {
         throw new ConflictException(
-          'Trạng thái yêu cầu vừa thay đổi, không thể sửa nhu cầu',
+          'Dữ liệu hoặc trạng thái yêu cầu vừa thay đổi, vui lòng tải lại và thử lại',
         );
       }
       await tx.nhatKyThayDoi.createMany({

@@ -1,8 +1,10 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import type { AuthUser } from '../../common/auth/auth-user.js';
 import { GioiTinh } from '../../common/enums/gia-su.enum.js';
 import { CapHoc } from '../../common/enums/mon-hoc.enum.js';
@@ -64,11 +66,18 @@ describe('StudentsService', () => {
       create: vi.fn(),
       createMany: vi.fn(),
     },
+    taiKhoan: {
+      update: vi.fn(),
+    },
   };
   const prisma = {
     $transaction: vi.fn(),
     phuHuynh: {
       findUnique: vi.fn(),
+      findFirst: vi.fn(),
+    },
+    taiKhoan: {
+      findFirst: vi.fn(),
     },
     hocVien: {
       findMany: vi.fn(),
@@ -218,8 +227,10 @@ describe('StudentsService', () => {
       ).rejects.toBeInstanceOf(BadRequestException);
     });
 
-    it('đổi soDienThoai HV tự đại diện cập nhật trên HocVien (không đổi TaiKhoan) và ghi nhật ký', async () => {
+    it('đổi soDienThoai HV tự đại diện đồng bộ TaiKhoan.tenDangNhap trong cùng transaction và ghi nhật ký', async () => {
       prisma.hocVien.findUnique.mockResolvedValue(banGhiHvTuDaiDien);
+      prisma.taiKhoan.findFirst.mockResolvedValue(null);
+      prisma.phuHuynh.findFirst.mockResolvedValue(null);
       tx.hocVien.update.mockResolvedValue({
         ...banGhiHvTuDaiDien,
         soDienThoai: '0977666555',
@@ -232,6 +243,15 @@ describe('StudentsService', () => {
       );
 
       expect(ketQua.soDienThoai).toBe('0977666555');
+      expect(prisma.taiKhoan.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { tenDangNhap: '0977666555', id: { not: 20 } },
+        }),
+      );
+      expect(tx.taiKhoan.update).toHaveBeenCalledWith({
+        where: { id: 20 },
+        data: { tenDangNhap: '0977666555' },
+      });
       expect(tx.nhatKyThayDoi.createMany).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.arrayContaining([
@@ -243,6 +263,56 @@ describe('StudentsService', () => {
           ]),
         }),
       );
+    });
+
+    it('HV tự đại diện đổi sang SĐT đã là tên đăng nhập khác hoặc SĐT phụ huynh → 409, không cập nhật', async () => {
+      prisma.hocVien.findUnique.mockResolvedValue(banGhiHvTuDaiDien);
+      prisma.taiKhoan.findFirst.mockResolvedValue({ id: 99 });
+      prisma.phuHuynh.findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.update(2, { soDienThoai: '0977666555' }, dieuPhoiUser),
+      ).rejects.toBeInstanceOf(ConflictException);
+
+      prisma.taiKhoan.findFirst.mockResolvedValue(null);
+      prisma.phuHuynh.findFirst.mockResolvedValue({ id: 5 });
+      await expect(
+        service.update(2, { soDienThoai: '0977666555' }, dieuPhoiUser),
+      ).rejects.toBeInstanceOf(ConflictException);
+
+      expect(tx.taiKhoan.update).not.toHaveBeenCalled();
+      expect(tx.hocVien.update).not.toHaveBeenCalled();
+    });
+
+    it('race trùng tenDangNhap (P2002) khi đồng bộ SĐT → 409', async () => {
+      prisma.hocVien.findUnique.mockResolvedValue(banGhiHvTuDaiDien);
+      prisma.taiKhoan.findFirst.mockResolvedValue(null);
+      prisma.phuHuynh.findFirst.mockResolvedValue(null);
+      tx.taiKhoan.update.mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+          code: 'P2002',
+          clientVersion: 'test',
+          meta: { target: ['tenDangNhap'] },
+        }),
+      );
+
+      await expect(
+        service.update(2, { soDienThoai: '0977666555' }, dieuPhoiUser),
+      ).rejects.toBeInstanceOf(ConflictException);
+    });
+
+    it('HV do PH đại diện (không có tài khoản) đổi soDienThoai chỉ sửa HocVien, không đụng TaiKhoan', async () => {
+      prisma.hocVien.findUnique.mockResolvedValue(banGhiHv);
+      tx.hocVien.update.mockResolvedValue({
+        ...banGhiHv,
+        soDienThoai: '0977666555',
+      });
+
+      await service.update(1, { soDienThoai: '0977666555' }, phuHuynhUser);
+
+      expect(prisma.taiKhoan.findFirst).not.toHaveBeenCalled();
+      expect(tx.taiKhoan.update).not.toHaveBeenCalled();
+      expect(tx.hocVien.update).toHaveBeenCalled();
     });
 
     it('body rỗng → trả 200 và không ghi nhật ký', async () => {

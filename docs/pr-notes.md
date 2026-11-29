@@ -76,6 +76,13 @@ Tài liệu tập trung các **lưu ý giao cắt giữa các thành viên** đ�
 - [x] **Review validation**: Chặn phần tử mảng lồng thay vì object, chọn subtype an toàn trước ValidationPipe, dùng allowlist PickType cho public profiles, đóng schema hai nhánh để không nhận dữ liệu trộn. Optional không nullable từ chối null; mật khẩu phải có nội dung; lý do hủy đếm ký tự Unicode; giới tính response NAM/NU/null đã kiểm bằng Ajv và Orval.
 - [x] **Kiểm chứng contract**: 279 tests BE pass (179 DTO cases mới); 15 operation/9 path, 291 refs hợp lệ, một schema GioiTinh dùng chung, các paths/schemas cũ giữ nguyên về nội dung. HTTP 400/401/403/404/409/429 dùng ErrorResponseDto hiện có; 429 của submit là contract cho task logic sau, không thêm guard giới hạn tần suất trong W2-C2.
 
+#### `W2-BE2` — Logic Hồ sơ PH-HV & Yêu cầu tìm gia sư (6.1) *(Tuấn)*
+- [x] **Đổi SĐT của học viên tự đại diện (`BAN_THAN`)** *(review PR #19)*: `PATCH /api/students/:id` với HV có tài khoản (`taiKhoanId !== null`) đổi `soDienThoai` thì **đồng bộ luôn `TaiKhoan.tenDangNhap`** trong cùng transaction, nhất quán với `PATCH /api/parents/:id`. SĐT mới trùng tên đăng nhập của tài khoản khác hoặc SĐT hồ sơ PH → `409`; gửi `soDienThoai: null` → `400`.
+  - FE/CSKH: sau khi đổi SĐT, HV đăng nhập bằng **SĐT mới**; HV do PH đại diện (không có tài khoản) đổi SĐT chỉ sửa liên hệ, không ảnh hưởng đăng nhập.
+- [x] **Chống race cross-field khi sửa nhu cầu** *(review PR #19)*: `PATCH /api/requests/:id` khóa thêm `monHocId` + `capHoc` (cùng `hinhThuc` + `diaChi`) khi cập nhật; dữ liệu/trạng thái vừa bị người khác đổi → `409` "Dữ liệu hoặc trạng thái yêu cầu vừa thay đổi, vui lòng tải lại và thử lại" → FE tải lại chi tiết rồi cho sửa tiếp.
+- [x] **Rate-limit theo IP không tin `X-Forwarded-For` do client gửi** *(review PR #19)*: `RequestSubmitThrottlerGuard` dùng `req.ip` theo `trust proxy`; số hop cấu hình qua `TRUST_PROXY_HOPS` (mặc định `1`). Xem mục `W2-NỀN` bên dưới để đặt giá trị trên Render.
+- [x] **Gom helper `chuanHoaEmail`** *(review PR #19)*: chuyển về `be/src/common/chuan-hoa.ts`, dùng chung cho parents/students/requests.
+
 
 #### `W2-BE1` — Logic Hồ sơ Gia sư, Môn dạy, Lịch rảnh & Duyệt *(Đức)*
 - [x] **Khóa mã hóa CCCD & STK ngân hàng** *(từ PR #10)*: Schema lưu `cccdMaHoa`, `cccdHmac`, `taiKhoanNganHangMaHoa` → bổ sung biến môi trường khóa mã hóa vào `be/.env.example` và báo Duy cấu hình trên Render.
@@ -111,6 +118,9 @@ Tài liệu tập trung các **lưu ý giao cắt giữa các thành viên** đ�
   - DB Supabase dùng chung → tạo **một cặp**, gửi riêng cho cả nhóm (không commit) và đặt cùng cặp đó trên Render nếu Render trỏ cùng DB. Dữ liệu mã hóa bằng khóa khác sẽ không giải mã được; thiếu khóa thì đăng nhập vẫn chạy, API hồ sơ gia sư trả `500`.
   - Có khóa rồi mới chạy `npm run db:seed` (cần cả `SEED_MAT_KHAU_MAU`) → 15 gia sư mẫu, SĐT `0911000001`–`0911000015`. Ảnh seed (`seed/gia-su/GSxxxxx/*.jpg`) chỉ là đường dẫn giả, chưa có tệp trên Storage.
 - [ ] **Lưu ý `NguoiThanhToan` cho dữ liệu seed/cũ của Phụ huynh** *(từ `W2-BE2`)*: `UsersService.create` đã tạo kèm `NguoiThanhToan` cho mọi tài khoản `PHU_HUYNH` mới; riêng bản ghi seed `PH00001` (`0900000003`) trong `be/prisma/seed.ts` và các PH cũ tạo trước PR này nếu chưa có `NguoiThanhToan` sẽ trả `nguoiThanhToanId: null` ở `GET /api/parents/me` và cần bổ sung `NguoiThanhToan` trước khi tạo yêu cầu.
+- [ ] **Đặt `TRUST_PROXY_HOPS` trên Render** *(từ PR #19)*: Express lấy `req.ip` từ X-Forwarded-For theo số hop proxy tin cậy. Production FE gọi qua Vercel rewrites → Render nên đặt `TRUST_PROXY_HOPS=2` (để trống = `1` thì `req.ip` là IP máy chủ Vercel, mọi khách chung một hạn mức 20 lần/10 phút của `POST /api/requests/submit`). Không đặt cao hơn số hop thật vì client sẽ giả được IP.
+  - Kiểm chứng sau khi deploy: log tạm `req.ip` / `req.ips` của một request thật để xác nhận đúng IP client.
+  - `StorageUploadThrottlerGuard` (PR #16) vẫn lấy phần tử đầu của X-Forwarded-For → nên chuyển sang `req.ip` cùng lúc đặt biến này.
 
 ---
 
@@ -137,7 +147,7 @@ Tài liệu tập trung các **lưu ý giao cắt giữa các thành viên** đ�
 | :---: | :---: | :--- | :--- | :---: |
 | [#10](https://github.com/LDukeH/peasy-edu/pull/10) | `W2-C1` | `contract/w2-tutors` | Đức (`broccoli2609`) | 2026-11-22 |
 | [#15](https://github.com/LDukeH/peasy-edu/pull/15) | `W2-BE1` | `feat/w2-be-tutors` | Đức (`broccoli2609`) | 2026-11-26 |
-| *(đang mở)* | `W2-BE2` | `feat/w2-be-parents-students-requests` | Tuấn | 2026-11-29 |
+| [#19](https://github.com/LDukeH/peasy-edu/pull/19) | `W2-BE2` | `feat/w2-be-parents-students-requests` | Tuấn (`kdr1416`) | 2026-11-29 |
 
 ---
 

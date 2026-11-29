@@ -33,11 +33,13 @@ function trichSoDienThoaiTheoNhanh(body: unknown): string | null {
     : null;
 }
 
+/**
+ * Dùng `req.ip` do Express tính theo `trust proxy` (TRUST_PROXY_HOPS ở main.ts),
+ * KHÔNG tự lấy phần tử đầu của X-Forwarded-For: phần tử đầu do client tự chèn
+ * được nên đổi mỗi request sẽ bypass lớp giới hạn theo IP.
+ */
 function trichIp(req: Request): string {
-  const xff = req.headers['x-forwarded-for'];
-  const chuoiXff = Array.isArray(xff) ? xff[0] : xff;
-  const ipDauTien = chuoiXff?.split(',')[0]?.trim();
-  return ipDauTien || req.ip || 'unknown';
+  return req.ip || 'unknown';
 }
 
 /**

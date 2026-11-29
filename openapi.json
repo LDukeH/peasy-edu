@@ -2390,7 +2390,7 @@
         ]
       },
       "patch": {
-        "description": "Không đổi ngày sinh, giới tính, quan hệ, người đại diện hoặc tài khoản. PH chỉ sửa con/bản thân. Thay đổi cấp/lớp, học lực, liên hệ và địa chỉ được ghi nhật ký.",
+        "description": "Không đổi ngày sinh, giới tính, quan hệ, người đại diện hoặc tài khoản. PH chỉ sửa con/bản thân. Thay đổi cấp/lớp, học lực, liên hệ và địa chỉ được ghi nhật ký. Học viên tự đại diện có tài khoản (BAN_THAN): đổi SĐT đồng bộ luôn tên đăng nhập (giống PATCH /parents/:id), không được xóa SĐT (400); SĐT trùng tài khoản khác hoặc SĐT phụ huynh trả 409.",
         "operationId": "students_update",
         "parameters": [
           {
@@ -2457,6 +2457,16 @@
           },
           "404": {
             "description": "Bản ghi hoặc ID tham chiếu không tồn tại khi được phép tra cứu; PH có CuaMinh có thể nhận 403 trước handler.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Học viên tự đại diện đổi sang SĐT đã là tên đăng nhập của tài khoản khác hoặc SĐT hồ sơ phụ huynh.",
             "content": {
               "application/json": {
                 "schema": {
