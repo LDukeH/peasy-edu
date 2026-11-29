@@ -6,7 +6,7 @@ import { CheckCircle2 } from "lucide-react";
 import { PublicNavbar } from "@/components/layout/public-navbar";
 import { PublicFooter } from "@/components/layout/public-footer";
 import { Button, buttonClasses } from "@/components/ui/button";
-import { normalizePhone } from "@/lib/yeu-cau/data";
+import { PHONE_ERROR, isValidPhone } from "@/lib/yeu-cau/data";
 import { taoYeuCau, timHoSoTheoSdt, useMockState, type YeuCauForm } from "@/lib/yeu-cau/store";
 
 const INPUT_CLS =
@@ -28,10 +28,14 @@ function parseNganSach(text: string): { min: number | null; max: number | null }
   return { min: Math.min(...nums), max: Math.max(...nums) };
 }
 
-/** "03/11/2026" → "2026-11-03". */
+/** "03/11/2026" → "2026-11-03"; trả "" nếu sai định dạng hoặc ngày không có thật (vd 31/02). */
 function parseNgay(text: string): string {
   const m = text.match(/^\s*(\d{1,2})\/(\d{1,2})\/(\d{4})\s*$/);
-  return m ? `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}` : "";
+  if (!m) return "";
+  const [d, mo, y] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const dt = new Date(y, mo - 1, d);
+  if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) return "";
+  return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
 }
 
 export default function YeuCauTimGiaSuPage() {
@@ -71,12 +75,26 @@ export default function YeuCauTimGiaSuPage() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitError("");
-    if (normalizePhone(formData.phone).length < 9) {
-      setSubmitError("Số điện thoại chưa hợp lệ.");
+    if (!isValidPhone(formData.phone)) {
+      setSubmitError(PHONE_ERROR);
+      return;
+    }
+    const khungGio = parseLich(formData.preferredSchedule);
+    if (khungGio.length === 0) {
+      setSubmitError("Lịch mong muốn chưa đúng định dạng (ví dụ: Thứ 3, 5 · 18:30–20:00).");
+      return;
+    }
+    const batDau = parseNgay(formData.expectedStartDate);
+    if (formData.expectedStartDate.trim() && !batDau) {
+      setSubmitError("Ngày bắt đầu dự kiến chưa đúng định dạng (dd/mm/yyyy, ví dụ: 03/11/2026).");
       return;
     }
     const [lopText, ...truongParts] = formData.gradeSchool.split("·").map((x) => x.trim());
     const ngan = parseNganSach(formData.budgetPerSession);
+    if (ngan.max === null) {
+      setSubmitError("Ngân sách chưa đúng định dạng (ví dụ: 230.000–300.000 ₫).");
+      return;
+    }
     const form: YeuCauForm = {
       truong: truongParts.join(" · "),
       lop: grade ? `Lớp ${grade}` : (lopText ?? ""),
@@ -86,8 +104,8 @@ export default function YeuCauTimGiaSuPage() {
       khuVuc: formData.area.trim(),
       hinhThuc: formData.mode === "home" ? "TAI_NHA" : "ONLINE",
       hinhThucLop: formData.classType === "1on1" ? "1_KEM_1" : "NHOM",
-      khungGio: parseLich(formData.preferredSchedule),
-      batDau: parseNgay(formData.expectedStartDate),
+      khungGio,
+      batDau,
       soBuoi: formData.sessionDuration,
       nganSachMin: ngan.min,
       nganSachMax: ngan.max,

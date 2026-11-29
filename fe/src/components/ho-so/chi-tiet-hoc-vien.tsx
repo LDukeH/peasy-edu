@@ -7,10 +7,11 @@ import { Button, buttonClasses } from "@/components/ui/button";
 import { Field, SelectField } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
 import {
+  PHONE_ERROR,
   TRANG_THAI_HO_SO_LABEL,
   TRANG_THAI_HO_SO_TONE,
   TRANG_THAI_YEU_CAU_LABEL,
-  normalizePhone,
+  isValidPhone,
 } from "@/lib/yeu-cau/data";
 import {
   capNhatHoSo,
@@ -22,7 +23,6 @@ import {
   type HoSoRecord,
 } from "@/lib/yeu-cau/store";
 
-const KENH = ["Giới thiệu", "Website", "Facebook", "Zalo", "Hotline", "Tại trung tâm"];
 const LOP = Array.from({ length: 12 }, (_, i) => `Lớp ${i + 1}`);
 
 function Tile({ label, value }: { label: string; value: string }) {
@@ -67,16 +67,24 @@ function Noi({ rec }: { rec: HoSoRecord }) {
   const yeuCau = mock.yeuCau.filter((y) => y.phuHuynhMa === rec.ma);
 
   const [editHv, setEditHv] = useState(false);
-  const [dHv, setDHv] = useState({ ngaySinh: hv.ngaySinh, lop: hv.lop, truong: hv.truong, hocLucDauVao: hv.hocLucDauVao, quanHe: hv.quanHe });
+  // UpdateStudentDto (W2-C2) chỉ cho sửa họ tên, lớp, trường, học lực; ngày sinh và quan hệ là chỉ đọc.
+  const [dHv, setDHv] = useState({ ten: hv.ten, lop: hv.lop, truong: hv.truong, hocLucDauVao: hv.hocLucDauVao });
+  const [hvErr, setHvErr] = useState("");
   const [editPh, setEditPh] = useState(false);
-  const [dPh, setDPh] = useState({ hoTen: rec.hoTen, soDienThoai: rec.soDienThoai, email: rec.email, kenh: rec.kenh });
+  // UpdateParentDto (W2-C2) không cho sửa kênh biết đến sau khi tạo.
+  const [dPh, setDPh] = useState({ hoTen: rec.hoTen, soDienThoai: rec.soDienThoai, email: rec.email });
   const [phErr, setPhErr] = useState<Partial<Record<string, string>>>({});
 
   const luuHv = () => {
-    // → BE: PATCH /students/:id
+    if (!dHv.ten.trim()) {
+      setHvErr("Nhập họ tên học viên.");
+      return;
+    }
+    setHvErr("");
+    // → BE: PATCH /students/:id { hoTen, capHoc, khoiLop, truong, hocLuc }
     capNhatHoSo(
       rec.ma,
-      (r) => ({ ...r, hocVien: { ...r.hocVien, ...dHv } }),
+      (r) => ({ ...r, hocVienTen: dHv.ten.trim(), hocVien: { ...r.hocVien, ten: dHv.ten.trim(), lop: dHv.lop, truong: dHv.truong, hocLucDauVao: dHv.hocLucDauVao } }),
       `cập nhật thông tin học viên ${hv.ma}.`,
     );
     setEditHv(false);
@@ -85,7 +93,7 @@ function Noi({ rec }: { rec: HoSoRecord }) {
   const luuPh = () => {
     const er: Record<string, string> = {};
     if (!dPh.hoTen.trim()) er.hoTen = "Nhập họ tên phụ huynh.";
-    if (normalizePhone(dPh.soDienThoai).length < 9) er.soDienThoai = "Nhập số điện thoại hợp lệ.";
+    if (!isValidPhone(dPh.soDienThoai)) er.soDienThoai = PHONE_ERROR;
     else {
       const trung = timHoSoTheoSdt(dPh.soDienThoai, mock);
       if (trung && trung.ma !== rec.ma) er.soDienThoai = `SĐT đã thuộc hồ sơ ${trung.ma}.`;
@@ -93,7 +101,7 @@ function Noi({ rec }: { rec: HoSoRecord }) {
     setPhErr(er);
     if (Object.keys(er).length) return;
     // → BE: PATCH /parents/:id
-    capNhatHoSo(rec.ma, (r) => ({ ...r, hoTen: dPh.hoTen.trim(), soDienThoai: dPh.soDienThoai.trim(), email: dPh.email.trim(), kenh: dPh.kenh }), `cập nhật thông tin phụ huynh ${rec.ma}.`);
+    capNhatHoSo(rec.ma, (r) => ({ ...r, hoTen: dPh.hoTen.trim(), soDienThoai: dPh.soDienThoai.trim(), email: dPh.email.trim() }), `cập nhật thông tin phụ huynh ${rec.ma}.`);
     setEditPh(false);
   };
 
@@ -126,7 +134,7 @@ function Noi({ rec }: { rec: HoSoRecord }) {
         action={
           editHv ? (
             <div className="flex gap-2">
-              <Button size="sm" variant="outline" onClick={() => { setDHv({ ngaySinh: hv.ngaySinh, lop: hv.lop, truong: hv.truong, hocLucDauVao: hv.hocLucDauVao, quanHe: hv.quanHe }); setEditHv(false); }}>Hủy</Button>
+              <Button size="sm" variant="outline" onClick={() => { setDHv({ ten: hv.ten, lop: hv.lop, truong: hv.truong, hocLucDauVao: hv.hocLucDauVao }); setHvErr(""); setEditHv(false); }}>Hủy</Button>
               <Button size="sm" onClick={luuHv}>Lưu</Button>
             </div>
           ) : (
@@ -136,14 +144,14 @@ function Noi({ rec }: { rec: HoSoRecord }) {
       >
         {editHv ? (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <Field label="Ngày sinh (dd/mm/yyyy)" value={dHv.ngaySinh} onChange={(e) => setDHv({ ...dHv, ngaySinh: e.target.value })} />
+            <Field label="Họ tên học viên *" value={dHv.ten} error={hvErr} onChange={(e) => { setDHv({ ...dHv, ten: e.target.value }); setHvErr(""); }} />
             <SelectField variant="auth" label="Lớp hiện tại" value={dHv.lop} onChange={(e) => setDHv({ ...dHv, lop: e.target.value })}>
               {[...new Set([dHv.lop, ...LOP])].map((l) => <option key={l}>{l}</option>)}
             </SelectField>
             <Field label="Trường" value={dHv.truong} onChange={(e) => setDHv({ ...dHv, truong: e.target.value })} />
             <Field label="Học lực đầu vào" value={dHv.hocLucDauVao} onChange={(e) => setDHv({ ...dHv, hocLucDauVao: e.target.value })} />
-            <Tile label="Người đại diện" value={`${rec.hoTen} · ${rec.ma}`} />
-            <Field label="Quan hệ với người đại diện" value={dHv.quanHe} onChange={(e) => setDHv({ ...dHv, quanHe: e.target.value })} />
+            <Tile label="Ngày sinh (không sửa được)" value={hv.ngaySinh} />
+            <Tile label="Quan hệ với người đại diện (không sửa được)" value={hv.quanHe} />
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -169,7 +177,7 @@ function Noi({ rec }: { rec: HoSoRecord }) {
         action={
           editPh ? (
             <div className="flex gap-2">
-              <Button size="sm" variant="outline" onClick={() => { setDPh({ hoTen: rec.hoTen, soDienThoai: rec.soDienThoai, email: rec.email, kenh: rec.kenh }); setPhErr({}); setEditPh(false); }}>Hủy</Button>
+              <Button size="sm" variant="outline" onClick={() => { setDPh({ hoTen: rec.hoTen, soDienThoai: rec.soDienThoai, email: rec.email }); setPhErr({}); setEditPh(false); }}>Hủy</Button>
               <Button size="sm" onClick={luuPh}>Lưu</Button>
             </div>
           ) : (
@@ -182,9 +190,7 @@ function Noi({ rec }: { rec: HoSoRecord }) {
             <Field label="Họ tên *" value={dPh.hoTen} error={phErr.hoTen} onChange={(e) => setDPh({ ...dPh, hoTen: e.target.value })} />
             <Field label="Số điện thoại *" inputMode="tel" value={dPh.soDienThoai} error={phErr.soDienThoai} onChange={(e) => setDPh({ ...dPh, soDienThoai: e.target.value })} />
             <Field label="Email" type="email" value={dPh.email} onChange={(e) => setDPh({ ...dPh, email: e.target.value })} />
-            <SelectField variant="auth" label="Kênh biết đến" value={dPh.kenh} onChange={(e) => setDPh({ ...dPh, kenh: e.target.value })}>
-              {[...new Set([dPh.kenh, ...KENH])].map((k) => <option key={k}>{k}</option>)}
-            </SelectField>
+            <Tile label="Kênh biết đến (không sửa được)" value={rec.kenh} />
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">

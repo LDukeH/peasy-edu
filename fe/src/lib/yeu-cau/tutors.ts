@@ -56,6 +56,7 @@ export interface YeuCauGhep {
 
 export interface BoLoc {
   mon: string;
+  /** "" = mọi khu vực (mặc định cho yêu cầu trực tuyến, không ràng buộc quận). */
   quan: string;
   bangCap: boolean;
   kinhNghiem: boolean;
@@ -66,7 +67,7 @@ export interface BoLoc {
 
 export function duDieuKien(g: GiaSuUngVien, req: YeuCauGhep, f: BoLoc): boolean {
   if (!g.mon.includes(f.mon)) return false;
-  if (!g.khuVuc.includes(f.quan)) return false;
+  if (f.quan !== "" && !g.khuVuc.includes(f.quan)) return false;
   if (req.khungGio.length > 0 && lichTrungKhop(req.khungGio, g).khop < 1) return false;
   if (req.nganSachMax > 0 && g.hocPhi90 > req.nganSachMax) return false;
   if (f.bangCap && !g.coBangCap) return false;
@@ -99,7 +100,7 @@ export const DANH_SACH_GIA_SU: GiaSuUngVien[] = [
   { id: "GS-007", ten: "Vũ Gia Hân", bangCap: "Cử nhân Sư phạm Toán", kinhNghiemNam: 2, mon: ["Toán", "Tiếng Anh"], khuVuc: ["Bình Thạnh", "Phú Nhuận"], hocPhi90: 200000, diemDanhGia: 4.5, soDanhGia: 6, lichRanh: [T3, T5], hinhThuc: ["TAI_NHA", "ONLINE"], soLopDangDay: 0, coBangCap: true, khongTrungLich: true, diem: { danhGia: 85, kinhNghiem: 30, khuVuc: 90, thuLao: 100, conTrong: 100 } },
   { id: "GS-008", ten: "Ngô Thanh Bình", bangCap: "Cử nhân Sư phạm Lý", kinhNghiemNam: 3, mon: ["Toán", "Vật lý"], khuVuc: ["Bình Thạnh", "Gò Vấp"], hocPhi90: 240000, diemDanhGia: 4.7, soDanhGia: 22, lichRanh: [T3, T5, T7], hinhThuc: ["TAI_NHA"], soLopDangDay: 4, coBangCap: true, khongTrungLich: true, diem: { danhGia: 92, kinhNghiem: 70, khuVuc: 85, thuLao: 80, conTrong: 40 } },
   { id: "GS-009", ten: "Lý Minh Châu", bangCap: "Cử nhân Ngữ văn", kinhNghiemNam: 5, mon: ["Ngữ văn", "Tiếng Anh"], khuVuc: ["Tân Bình", "Gò Vấp"], hocPhi90: 230000, diemDanhGia: 4.8, soDanhGia: 30, lichRanh: [T3, T5], hinhThuc: ["TAI_NHA", "ONLINE"], soLopDangDay: 2, coBangCap: true, khongTrungLich: true, diem: { danhGia: 96, kinhNghiem: 85, khuVuc: 60, thuLao: 85, conTrong: 80 } },
-  { id: "GS-010", ten: "Bùi Hữu Phúc", bangCap: "Cử nhân Toán học", kinhNghiemNam: 4, mon: ["Toán"], khuVuc: ["Quận 7", "Thủ Đức"], hocPhi90: 250000, diemDanhGia: 4.6, soDanhGia: 15, lichRanh: [T3, T5], hinhThuc: ["TAI_NHA"], soLopDangDay: 1, coBangCap: true, khongTrungLich: true, diem: { danhGia: 90, kinhNghiem: 80, khuVuc: 40, thuLao: 85, conTrong: 90 } },
+  { id: "GS-010", ten: "Bùi Hữu Phúc", bangCap: "Cử nhân Toán học", kinhNghiemNam: 4, mon: ["Toán"], khuVuc: ["Quận 7", "Thủ Đức"], hocPhi90: 250000, diemDanhGia: 4.6, soDanhGia: 15, lichRanh: [T3, T5], hinhThuc: ["TAI_NHA", "ONLINE"], soLopDangDay: 1, coBangCap: true, khongTrungLich: true, diem: { danhGia: 90, kinhNghiem: 80, khuVuc: 40, thuLao: 85, conTrong: 90 } },
 ];
 
 export const MON_GHEP = ["Toán", "Vật lý", "Hóa học", "Sinh học", "Ngữ văn", "Tiếng Anh"];

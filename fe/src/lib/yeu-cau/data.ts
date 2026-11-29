@@ -145,8 +145,8 @@ export const HO_SO_ROWS: HoSoPhuHuynhRow[] = [
   { ma: "PH00045", hoTen: "Đặng Kim Chi", hocVienTen: "Đặng Gia Bảo", soDienThoai: "090 621 8834", soHocVien: 1, soLop: 1, kenh: "Facebook", trangThai: "TAM_NGHI" },
   { ma: "PH00046", hoTen: "Phạm Hoài An", hocVienTen: "Phạm Minh Thư", soDienThoai: "098 241 6035", soHocVien: 1, soLop: 1, kenh: "Website", trangThai: "DANG_HOC" },
   { ma: "PH00047", hoTen: "Lê Hồng Phúc", hocVienTen: "Lê Tuấn Kiệt", soDienThoai: "097 631 5428", soHocVien: 1, soLop: 1, kenh: "Giới thiệu", trangThai: "DANG_HOC" },
-  { ma: "PH00048", hoTen: "Nguyễn Bảo Trân", hocVienTen: "Nguyễn Gia Huy", soDienThoai: "096 703 1824", soHocVien: 1, soLop: 0, kenh: "Facebook", trangThai: "DA_NGHI" },
-  { ma: "PH00049", hoTen: "Trần Quốc Hưng", hocVienTen: "Trần Minh Khôi", soDienThoai: "094 251 6073", soHocVien: 1, soLop: 0, kenh: "Website", trangThai: "TIEM_NANG" },
+  { ma: "PH00048", hoTen: "Bùi Ngọc Trâm", hocVienTen: "Bùi Khánh Vy", soDienThoai: "096 703 1824", soHocVien: 1, soLop: 0, kenh: "Facebook", trangThai: "DA_NGHI" },
+  { ma: "PH00049", hoTen: "Trịnh Bảo Châu", hocVienTen: "Trịnh Minh Quân", soDienThoai: "094 251 6073", soHocVien: 1, soLop: 0, kenh: "Website", trangThai: "TIEM_NANG" },
 ];
 
 export const HO_SO_TAB_COUNTS: Record<"ALL" | TrangThaiHoSo, number> = {
@@ -160,6 +160,19 @@ export const HO_SO_TAB_COUNTS: Record<"ALL" | TrangThaiHoSo, number> = {
 /** Chuẩn hoá SĐT về chuỗi chữ số để so khớp trùng. */
 export function normalizePhone(v: string): string {
   return v.replace(/\D/g, "");
+}
+
+/** SĐT hợp lệ theo contract W2-C2 (CreateParentDto/CreateStudentDto/SubmitSelfProfileDto): /^0\d{9}$/. */
+export function isValidPhone(v: string): boolean {
+  return /^0\d{9}$/.test(normalizePhone(v));
+}
+export const PHONE_ERROR = "Số điện thoại gồm 10 chữ số, bắt đầu bằng 0.";
+
+/** Các số trang cần hiển thị: đủ trang nếu ≤ 7, ngược lại 5 trang quanh trang hiện tại. */
+export function cuaSoTrang(pageCount: number, current: number): number[] {
+  if (pageCount <= 7) return Array.from({ length: pageCount }, (_, i) => i + 1);
+  const start = Math.min(Math.max(current - 2, 1), pageCount - 4);
+  return Array.from({ length: 5 }, (_, i) => start + i);
 }
 
 /* ------------------------ Tạo yêu cầu (helper dùng chung) ------------------------ */

@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Field, SelectField } from "@/components/ui/field";
 import { Modal } from "@/components/ui/modal";
-import { normalizePhone } from "@/lib/yeu-cau/data";
+import { PHONE_ERROR, isValidPhone } from "@/lib/yeu-cau/data";
 import { DIEU_PHOI_HIEN_TAI, taoHoSo, timHoSoTheoSdt, useMockState } from "@/lib/yeu-cau/store";
 
 const KENH = ["Giới thiệu", "Website", "Facebook", "Zalo", "Hotline", "Tại trung tâm"];
@@ -38,7 +38,7 @@ export function TaoHoSoModal({ soDienThoaiBanDau, onClose }: { soDienThoaiBanDau
     e.preventDefault();
     const er: Record<string, string> = {};
     if (!v.hoTen.trim()) er.hoTen = "Nhập họ tên phụ huynh.";
-    if (normalizePhone(v.sdt).length < 9) er.sdt = "Nhập số điện thoại hợp lệ.";
+    if (!isValidPhone(v.sdt)) er.sdt = PHONE_ERROR;
     else if (trung) er.sdt = `SĐT đã có hồ sơ ${trung.ma}.`;
     if (!v.hvTen.trim()) er.hvTen = "Nhập tên học viên.";
     if (!v.dongY) er.dongY = "Cần ghi nhận phụ huynh đã đồng ý xử lý dữ liệu.";

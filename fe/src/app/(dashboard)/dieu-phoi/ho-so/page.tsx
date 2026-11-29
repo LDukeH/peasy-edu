@@ -9,6 +9,8 @@ import { cn } from "@/lib/utils";
 import {
   TRANG_THAI_HO_SO_LABEL,
   TRANG_THAI_HO_SO_TONE,
+  cuaSoTrang,
+  isValidPhone,
   normalizePhone,
   type TrangThaiHoSo,
 } from "@/lib/yeu-cau/data";
@@ -230,7 +232,7 @@ export default function HoSoPhuHuynhPage() {
           <p>Hiển thị {from}–{to} trong {total} hồ sơ</p>
           <nav aria-label="Phân trang" className="flex items-center gap-2">
             <button type="button" disabled={safePage <= 1} onClick={() => setPage(safePage - 1)} className="cursor-pointer rounded-md border border-[#dce4eb] px-3 py-1.5 disabled:cursor-default disabled:bg-[#eaf0f5] disabled:opacity-60">‹ Trước</button>
-            {Array.from({ length: Math.min(pageCount, 3) }, (_, i) => i + 1).map((n) => (
+            {cuaSoTrang(pageCount, safePage).map((n) => (
               <button key={n} type="button" onClick={() => setPage(n)} aria-current={n === safePage ? "page" : undefined} className={cn("min-w-8 cursor-pointer rounded-md border px-2.5 py-1.5", n === safePage ? "border-[#116f7c] bg-[#116f7c] font-semibold text-white" : "border-[#dce4eb] text-[#33465c] hover:bg-[#eaf0f5]")}>{n}</button>
             ))}
             <button type="button" disabled={safePage >= pageCount} onClick={() => setPage(safePage + 1)} className="cursor-pointer rounded-md border border-[#dce4eb] px-3 py-1.5 disabled:cursor-default disabled:opacity-60">Sau ›</button>
@@ -270,7 +272,7 @@ export default function HoSoPhuHuynhPage() {
             <p>{duplicate.soDienThoai} · {duplicate.hoTen}. Không tạo hồ sơ trùng số điện thoại.</p>
           </div>
         )}
-        {checked && !duplicate && normalizePhone(phoneCheck).length >= 9 && (
+        {checked && !duplicate && isValidPhone(phoneCheck) && (
           <p role="status" className="rounded-[8px] bg-[#ecfdf3] px-4 py-3 text-xs text-[#166534]">
             Số điện thoại chưa có hồ sơ. Bạn có thể tạo hồ sơ mới.
           </p>
@@ -280,7 +282,7 @@ export default function HoSoPhuHuynhPage() {
             Mở hồ sơ cũ
           </Link>
         )}
-        {checked && !duplicate && normalizePhone(phoneCheck).length >= 9 && (
+        {checked && !duplicate && isValidPhone(phoneCheck) && (
           <Button className="self-start" onClick={() => setTaoMo({ phone: phoneCheck })}>Tạo hồ sơ với SĐT này</Button>
         )}
       </section>

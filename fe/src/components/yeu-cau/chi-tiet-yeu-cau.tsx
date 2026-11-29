@@ -20,6 +20,7 @@ import {
   DIEU_PHOI_VIEN_LIST,
   chuyenTrangThai,
   doiPhuTrach,
+  ghiNhanDaTuVan,
   huyYeuCau,
   luuGhiChu,
   useStoreReady,
@@ -84,7 +85,8 @@ function NoiDung({ row }: { row: YeuCauRecord }) {
     setLyDoErr("");
   };
 
-  const choPhepDeXuat = row.trangThai === "MOI" || row.trangThai === "DA_TU_VAN" || row.trangThai === "DANG_TIM_GS";
+  // Chỉ ghép gia sư khi đã qua MOI → DA_TU_VAN → DANG_TIM_GS (state machine W2-C2).
+  const choPhepDeXuat = row.trangThai === "DANG_TIM_GS";
   const ketThuc = row.trangThai === "THANH_CONG" || row.trangThai === "HUY";
   const noteChanged = note !== d.ghiChu;
   const online = row.form?.hinhThuc === "ONLINE";
@@ -232,12 +234,20 @@ function NoiDung({ row }: { row: YeuCauRecord }) {
                   ? "Yêu cầu đã hoàn tất, lớp học đã được mở."
                   : row.trangThai === "HUY"
                     ? `Yêu cầu đã hủy${row.lyDoHuy ? `: ${row.lyDoHuy}` : "."}`
-                    : BUOC_TIEP_THEO[step]}
+                    : row.trangThai === "MOI"
+                      ? "Liên hệ phụ huynh để tư vấn, rồi ghi nhận đã tư vấn."
+                      : row.trangThai === "DA_TU_VAN"
+                        ? "Xác nhận nhu cầu với phụ huynh để bắt đầu tìm gia sư."
+                        : BUOC_TIEP_THEO[step]}
               </p>
             </div>
-            {(row.trangThai === "MOI" || row.trangThai === "DA_TU_VAN") && (
+            {row.trangThai === "MOI" && (
+              <Button size="sm" className="self-start" onClick={() => ghiNhanDaTuVan(row.ma, by)}>Ghi nhận đã tư vấn</Button>
+            )}
+            {row.trangThai === "DA_TU_VAN" && (
               <Button size="sm" className="self-start" onClick={() => xacNhanNhuCau(row.ma, by)}>Xác nhận nhu cầu</Button>
             )}
+            {/* Hai nút dưới là mock FE: bước DANG_HOC_THU / THANH_CONG thuộc endpoint lớp học ở task sau. */}
             {row.trangThai === "DA_DE_XUAT" && (
               <Button
                 size="sm"
@@ -298,12 +308,12 @@ function NoiDung({ row }: { row: YeuCauRecord }) {
                 setLyDoErr("Nhập lý do hủy.");
                 return;
               }
-              // → BE: PATCH /requests/:id/status { trangThai: "HUY", lyDo }
+              // → BE: PATCH /requests/:id/status { trangThai: "HUY", lyDoHuy } (1–500 ký tự)
               huyYeuCau(row.ma, lyDo, by);
               dongDialog();
             }}
           >
-            <TextareaField variant="dialog" label="Lý do hủy *" rows={3} value={lyDo} error={lyDoErr} onChange={(e) => { setLyDo(e.target.value); setLyDoErr(""); }} />
+            <TextareaField variant="dialog" label="Lý do hủy * (tối đa 500 ký tự)" rows={3} maxLength={500} value={lyDo} error={lyDoErr} onChange={(e) => { setLyDo(e.target.value); setLyDoErr(""); }} />
             <div className="flex justify-end gap-3">
               <Button variant="outline" onClick={dongDialog}>Giữ yêu cầu</Button>
               <Button type="submit" variant="danger">Hủy yêu cầu</Button>

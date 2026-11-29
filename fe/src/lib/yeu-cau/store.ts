@@ -6,7 +6,7 @@
  * │ (taoYeuCau, guiDeXuat, doiPhuTrach, taoHoSo, capNhatHoSo, ...). Khi BE xong,     │
  * │ chỉ cần thay thân các hook/hàm này bằng hook Orval (`useRequestsFindAll`,        │
  * │ `useRequestsCreate`, `useParentsCreate`, ...) — UI không phải sửa. Xem          │
- * │ docs/BACKEND_HANDOFF.md để biết hành động nào ứng với endpoint nào.              │
+ * │ docs/W2-FE3.md để biết hành động nào ứng với endpoint nào.              │
  * └───────────────────────────────────────────────────────────────────────────────┘
  *
  * Dữ liệu được giữ trong bộ nhớ và lưu vào localStorage (khoá `peasyedu.mock.v1`) để
@@ -473,9 +473,25 @@ export function taoYeuCau(input: TaoYeuCauInput): TaoYeuCauResult {
   return { ok: true, record: rec };
 }
 
-/** → BE: PATCH /requests/:id/status {trangThai:"DANG_TIM_GS"}. */
+/**
+ * Bước 1 của state machine (W2-C2): MOI → DA_TU_VAN.
+ * → BE: PATCH /requests/:id/status { trangThai: "DA_TU_VAN" } (useRequestsUpdateStatus).
+ */
+export function ghiNhanDaTuVan(ma: string, by: string) {
+  patchYeuCau(ma, (r) =>
+    r.trangThai !== "MOI" ? r : them({ ...r, trangThai: "DA_TU_VAN" }, "Đã tư vấn phụ huynh", `${by} đã liên hệ và tư vấn phụ huynh · ${fmtShort(new Date())}`),
+  );
+}
+
+/**
+ * Bước 2 của state machine (W2-C2): DA_TU_VAN → DANG_TIM_GS.
+ * → BE: PATCH /requests/:id/status { trangThai: "DANG_TIM_GS" }. Nhảy thẳng từ MOI sẽ bị BE trả 409,
+ * nên FE chỉ cho xác nhận khi yêu cầu đã ở DA_TU_VAN.
+ */
 export function xacNhanNhuCau(ma: string, by: string) {
-  patchYeuCau(ma, (r) => them({ ...r, trangThai: "DANG_TIM_GS" }, "Xác nhận nhu cầu", `${by} đã liên hệ phụ huynh · ${fmtShort(new Date())}`));
+  patchYeuCau(ma, (r) =>
+    r.trangThai !== "DA_TU_VAN" ? r : them({ ...r, trangThai: "DANG_TIM_GS" }, "Xác nhận nhu cầu", `${by} xác nhận nhu cầu, bắt đầu tìm gia sư · ${fmtShort(new Date())}`),
+  );
 }
 
 /** → BE: PATCH /requests/:id {phuTrach}. */
@@ -495,7 +511,10 @@ export function luuDeXuatNhap(ma: string, tutorIds: string[], loiNhan: string) {
   patchYeuCau(ma, (r) => ({ ...r, deXuat: { tutorIds, loiNhan, trangThai: "NHAP", capNhatLuc: fmtDateTime(new Date()) } }));
 }
 
-/** → BE: POST /requests/:id/proposals + PATCH status "DA_DE_XUAT". */
+/**
+ * → BE (task ghép gia sư, sau W2-C2): endpoint đề xuất gia sư cho yêu cầu.
+ * Không dùng PATCH /requests/:id/status: endpoint đó chỉ nhận DA_TU_VAN | DANG_TIM_GS | HUY.
+ */
 export function guiDeXuat(ma: string, tutorIds: string[], tenGiaSu: string[], loiNhan: string, by: string) {
   const stamp = fmtDateTime(new Date());
   patchYeuCau(ma, (r) =>
@@ -508,14 +527,19 @@ export function guiDeXuat(ma: string, tutorIds: string[], tenGiaSu: string[], lo
 }
 
 export function ghiNhanKhongTimDuoc(ma: string, lyDo: string, by: string) {
-  patchYeuCau(ma, (r) => them({ ...r, trangThai: r.trangThai === "MOI" ? "DANG_TIM_GS" : r.trangThai }, "Chưa tìm được gia sư phù hợp", `${by}: ${lyDo.trim() || "không ghi lý do"} · ${fmtShort(new Date())}`));
+  patchYeuCau(ma, (r) => them(r, "Chưa tìm được gia sư phù hợp", `${by}: ${lyDo.trim() || "không ghi lý do"} · ${fmtShort(new Date())}`));
 }
 
-/** → BE: PATCH /requests/:id/status. */
+/**
+ * Chuyển sang DA_DE_XUAT / DANG_HOC_THU / THANH_CONG — CHỈ LÀ MOCK phía FE.
+ * → BE: các bước này thuộc endpoint đề xuất / lớp học ở task sau, KHÔNG dùng PATCH /requests/:id/status.
+ */
 export function chuyenTrangThai(ma: string, trangThai: TrangThaiYeuCau, title: string, note: string) {
   patchYeuCau(ma, (r) => them({ ...r, trangThai }, title, `${note} · ${fmtShort(new Date())}`));
 }
 
-export function huyYeuCau(ma: string, lyDo: string, by: string) {
-  patchYeuCau(ma, (r) => them({ ...r, trangThai: "HUY", lyDoHuy: lyDo }, "Hủy yêu cầu", `${by}: ${lyDo.trim()} · ${fmtShort(new Date())}`));
+/** → BE: PATCH /requests/:id/status { trangThai: "HUY", lyDoHuy } — lyDoHuy 1–500 ký tự. */
+export function huyYeuCau(ma: string, lyDoHuy: string, by: string) {
+  const lyDo = lyDoHuy.trim().slice(0, 500);
+  patchYeuCau(ma, (r) => them({ ...r, trangThai: "HUY", lyDoHuy: lyDo }, "Hủy yêu cầu", `${by}: ${lyDo} · ${fmtShort(new Date())}`));
 }

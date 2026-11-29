@@ -6,7 +6,7 @@ import { Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, SelectField, TextareaField } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
-import { gopKhungGio, normalizePhone } from "@/lib/yeu-cau/data";
+import { PHONE_ERROR, gopKhungGio, isValidPhone } from "@/lib/yeu-cau/data";
 import {
   KENH_TIEP_NHAN,
   TAI_KHOAN_GIA_DINH,
@@ -113,7 +113,7 @@ export function YeuCauFormView({ mode, nextCode, onSubmit }: Props) {
     if (coordinator && !f.kenh) e.kenh = "Chọn kênh tiếp nhận.";
     if (isNew) {
       if (!f.moiHoTen.trim()) e.moiHoTen = "Nhập họ tên phụ huynh.";
-      if (normalizePhone(f.moiSdt).length < 9) e.moiSdt = "Nhập số điện thoại hợp lệ.";
+      if (!isValidPhone(f.moiSdt)) e.moiSdt = PHONE_ERROR;
       else if (dupNew) e.moiSdt = `SĐT đã có hồ sơ ${dupNew.ma}. Chọn phụ huynh đó trong danh sách.`;
     }
     return e;

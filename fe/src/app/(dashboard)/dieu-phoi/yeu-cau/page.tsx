@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import {
   TRANG_THAI_DOT,
   TRANG_THAI_YEU_CAU_LABEL,
+  cuaSoTrang,
   formatBudgetRange,
   type TrangThaiYeuCau,
 } from "@/lib/yeu-cau/data";
@@ -227,7 +228,7 @@ export default function DieuPhoiYeuCauPage() {
         </p>
         <nav aria-label="Phân trang" className="flex items-center gap-1">
           <button type="button" disabled={safePage <= 1} onClick={() => setPage(safePage - 1)} className="cursor-pointer px-2 disabled:cursor-default disabled:opacity-40" aria-label="Trang trước">‹</button>
-          {Array.from({ length: Math.min(pageCount, 3) }, (_, i) => i + 1).map((n) => (
+          {cuaSoTrang(pageCount, safePage).map((n) => (
             <button
               key={n}
               type="button"

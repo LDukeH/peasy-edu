@@ -71,7 +71,8 @@ function Noi({ rec }: { rec: YeuCauRecord }) {
     khungGio: rec.form?.khungGio ?? [],
     truong: rec.truong,
   };
-  const macDinh: BoLoc = { mon: req.mon, quan: req.quan, bangCap: true, kinhNghiem: true, khongTrungLich: true, hinhThuc: true, soLop: true };
+  const online = req.hinhThuc === "ONLINE";
+  const macDinh: BoLoc = { mon: req.mon, quan: online ? "" : req.quan, bangCap: true, kinhNghiem: true, khongTrungLich: true, hinhThuc: true, soLop: true };
 
   const [draft, setDraft] = useState<BoLoc>(macDinh);
   const [applied, setApplied] = useState<BoLoc>(macDinh);
@@ -82,7 +83,7 @@ function Noi({ rec }: { rec: YeuCauRecord }) {
   const [khongTim, setKhongTim] = useState(false);
   const [lyDo, setLyDo] = useState("");
 
-  const choPhep = rec.trangThai === "MOI" || rec.trangThai === "DA_TU_VAN" || rec.trangThai === "DANG_TIM_GS" || rec.trangThai === "DA_DE_XUAT";
+  const choPhep = rec.trangThai === "DANG_TIM_GS" || rec.trangThai === "DA_DE_XUAT";
 
   const ketQua = useMemo(
     () =>
@@ -129,7 +130,9 @@ function Noi({ rec }: { rec: YeuCauRecord }) {
 
       {!choPhep && (
         <div role="status" className="rounded-[8px] bg-[#fff7de] px-4 py-3 text-sm text-[#7a440a]">
-          Yêu cầu đang ở trạng thái không còn nhận đề xuất mới nên chỉ xem được danh sách.
+          {rec.trangThai === "MOI" || rec.trangThai === "DA_TU_VAN"
+            ? "Cần ghi nhận đã tư vấn và xác nhận nhu cầu (chuyển sang “Đang tìm gia sư”) trước khi ghép gia sư."
+            : "Yêu cầu đang ở trạng thái không còn nhận đề xuất mới nên chỉ xem được danh sách."}
         </div>
       )}
 
@@ -143,6 +146,7 @@ function Noi({ rec }: { rec: YeuCauRecord }) {
               {MON_GHEP.map((m) => <option key={m} value={m}>{m} · Lớp {rec.lop}</option>)}
             </SelectField>
             <SelectField variant="auth" label="Khu vực nhận lớp" value={draft.quan} onChange={(e) => setDraft({ ...draft, quan: e.target.value })}>
+              {online && <option value="">Tất cả khu vực</option>}
               {QUAN_GHEP.map((q) => <option key={q}>{q}</option>)}
             </SelectField>
             <div className="rounded-[8px] border border-[#dce4eb] px-3 py-2">
@@ -157,7 +161,7 @@ function Noi({ rec }: { rec: YeuCauRecord }) {
               {CHECKS.map((c) => (
                 <label key={c.key} className="flex cursor-pointer items-center gap-2 text-sm text-[#33465c]">
                   <input type="checkbox" checked={draft[c.key]} onChange={(e) => setDraft({ ...draft, [c.key]: e.target.checked })} className="accent-[#116f7c]" />
-                  {c.label}
+                  {c.key === "hinhThuc" ? (online ? "Hình thức: Trực tuyến" : "Hình thức: Tại nhà") : c.label}
                 </label>
               ))}
             </div>
