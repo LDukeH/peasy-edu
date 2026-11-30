@@ -14,6 +14,7 @@ import { ParentsModule } from './modules/parents/parents.module.js';
 import { StudentsModule } from './modules/students/students.module.js';
 import { RequestsModule } from './modules/requests/requests.module.js';
 import { StorageModule } from './modules/storage/storage.module.js';
+import { MatchingModule } from './modules/matching/matching.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 
@@ -29,6 +30,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
     StudentsModule,
     RequestsModule,
     StorageModule,
+    MatchingModule,
   ],
   controllers: [AppController],
   providers: [AppService],
