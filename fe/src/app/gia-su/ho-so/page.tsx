@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Plus, Check, Lock } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -18,7 +18,7 @@ import {
   type LichRanhInputDto,
   type TutorDetailDto,
 } from "@/api/generated/model";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClasses } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { formatVND } from "@/lib/utils";
 import {
@@ -46,18 +46,23 @@ const BUSY_CLASS_SLOTS: Partial<Record<SlotKey, string>> = {
 };
 
 export default function TutorProfileEditPage() {
-  const queryClient = useQueryClient();
   const { data: meData } = useTutorsFindMe({
     query: { enabled: !isMockingEnabled },
   });
-  const updateTutorMutation = useTutorsUpdate();
-  const replaceAvailabilityMutation = useTutorsReplaceAvailability();
-  const createUploadUrlMutation = useStorageCreateUploadUrl();
 
   const tutor: TutorDetailDto = useMemo(() => {
     if (!isMockingEnabled && meData && meData.ma) return meData;
     return MOCK_TUTOR_DETAILS[18];
   }, [meData]);
+
+  return <TutorProfileEditForm key={tutor.ma} tutor={tutor} />;
+}
+
+function TutorProfileEditForm({ tutor }: { tutor: TutorDetailDto }) {
+  const queryClient = useQueryClient();
+  const updateTutorMutation = useTutorsUpdate();
+  const replaceAvailabilityMutation = useTutorsReplaceAvailability();
+  const createUploadUrlMutation = useStorageCreateUploadUrl();
 
   // Form states initialized from tutor
   const [phone, setPhone] = useState(tutor.soDienThoai);
@@ -66,7 +71,7 @@ export default function TutorProfileEditPage() {
   const [teachingMode, setTeachingMode] = useState<HinhThucDay>(tutor.hinhThucDay);
   const [bio, setBio] = useState(tutor.gioiThieu ?? "");
   const [experience, setExperience] = useState(tutor.kinhNghiem ?? "4 năm");
-  const [educationText, setEducationText] = useState(
+  const [educationText] = useState(
     `${tutor.truongDaoTao} · ${tutor.trinhDo} ${tutor.chuyenNganh} · ${tutor.nienKhoa}`,
   );
   const [desiredFee, setDesiredFee] = useState<string>(
@@ -95,30 +100,6 @@ export default function TutorProfileEditPage() {
   } | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  // Sync when real API data arrives
-  useEffect(() => {
-    if (!meData?.ma) return;
-    setPhone(meData.soDienThoai);
-    setEmail(meData.email);
-    setAreasText(meData.khuVucNhanDay.join(" · "));
-    setTeachingMode(meData.hinhThucDay);
-    setBio(meData.gioiThieu ?? "");
-    setExperience(meData.kinhNghiem ?? "");
-    setEducationText(
-      `${meData.truongDaoTao} · ${meData.trinhDo} ${meData.chuyenNganh} · ${meData.nienKhoa}`,
-    );
-    setDesiredFee(String(meData.thuLaoMongMuon ?? 250000));
-    const nextSlots = new Set<SlotKey>();
-    meData.lichRanh.forEach((s) => nextSlots.add(toSlotKey(s.thu, s.gioBatDau, s.gioKetThuc)));
-    setSelectedSlots(nextSlots);
-    setUploadedDocs(
-      meData.hoSoNangLuc.map((doc) => ({
-        name: doc.ten,
-        status: doc.trangThai === "DA_XAC_MINH" ? "Đã đối chiếu" : "Chờ kiểm tra",
-      })),
-    );
-  }, [meData]);
 
   const toggleSlot = (thu: number, gioBatDau: string, gioKetThuc: string) => {
     const key = toSlotKey(thu, gioBatDau, gioKetThuc);
@@ -217,15 +198,6 @@ export default function TutorProfileEditPage() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
-      {/* Breadcrumb */}
-      <div className="text-xs font-medium text-[#52677d] flex items-center gap-1.5">
-        <Link href="/gia-su" className="hover:text-[#116f7c] transition-colors">
-          Gia sư
-        </Link>
-        <span>/</span>
-        <span className="font-semibold text-[#10213a]">Hồ sơ của tôi</span>
-      </div>
-
       {saveNotice && <Notice tone={saveNotice.tone}>{saveNotice.message}</Notice>}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
@@ -517,21 +489,19 @@ export default function TutorProfileEditPage() {
             <div className="space-y-2.5 pt-2">
               <Button
                 type="button"
+                isLoading={isSaving}
                 disabled={isSaving}
                 onClick={handleSaveAll}
-                className="w-full h-10 bg-[#116f7c] hover:bg-[#0e5c66] text-white font-semibold rounded-lg"
+                className="w-full"
               >
                 {isSaving ? "Đang lưu..." : "Lưu thay đổi"}
               </Button>
 
-              <Link href="/ho-so-gia-su" className="block">
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="w-full h-10 border-[#dce4eb] text-[#33465c] font-semibold rounded-lg hover:bg-slate-50"
-                >
-                  Xem hồ sơ công khai
-                </Button>
+              <Link
+                href="/ho-so-gia-su"
+                className={cn(buttonClasses("secondary"), "w-full")}
+              >
+                Xem hồ sơ công khai
               </Link>
             </div>
           </div>

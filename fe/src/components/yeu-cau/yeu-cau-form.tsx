@@ -1,350 +1,845 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { Info } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Field, SelectField, TextareaField } from "@/components/ui/field";
+import { CapHoc, VaiTro } from "@/api/generated/model";
+import {
+  AvailabilityIntervalPicker,
+  formatAvailabilitySummary,
+  slotsToLegacyStrings,
+  type KhungGioSlot,
+} from "@/components/common/availability-picker";
+import { Button, buttonClasses } from "@/components/ui/button";
+import {
+  CurrencyField,
+  DateField,
+  Field,
+  NumberStepperField,
+  SelectField,
+  TextareaField,
+} from "@/components/ui/field";
+import { PageHeader } from "@/components/ui/page-header";
+import { useAuthSession } from "@/hooks/use-auth-session";
+import { ALL_CAP_HOC, CAP_HOC_LABEL } from "@/lib/auth-labels";
+import {
+  KHOI_LOP_THEO_CAP,
+  filterSubjectsByCapHoc,
+  useActiveSubjectCatalog,
+} from "@/lib/subject-catalog";
 import { cn } from "@/lib/utils";
-import { PHONE_ERROR, gopKhungGio, isValidPhone } from "@/lib/yeu-cau/data";
+import { PHONE_ERROR, isValidPhone } from "@/lib/yeu-cau/data";
 import {
   KENH_TIEP_NHAN,
   TAI_KHOAN_GIA_DINH,
+  fmtIsoDate,
   timHoSoTheoSdt,
   useMockState,
   type YeuCauForm,
 } from "@/lib/yeu-cau/store";
 
-const MON_HOC = ["Toán", "Ngữ văn", "Tiếng Anh", "Vật lý", "Hóa học", "Sinh học"];
-const LOP = Array.from({ length: 12 }, (_, i) => `Lớp ${i + 1}`);
-const KHUNG_GIO = [
-  "Thứ 2 18:30–20:00",
-  "Thứ 3 18:30–20:00",
-  "Thứ 4 18:30–20:00",
-  "Thứ 5 18:30–20:00",
-  "Thứ 6 18:30–20:00",
-  "Thứ 7 08:00–11:30",
-];
 const NEW_PARENT = "__new__";
-
-function parseMoney(v: string): number | null {
-  const d = v.replace(/\D/g, "");
-  return d ? Number(d) : null;
-}
-const vnd = (n: number | null) => (n === null ? "—" : `${n.toLocaleString("vi-VN")} ₫`);
+const NEW_STUDENT = "__new_student__";
+const DURATION_PRESETS = [60, 90, 120] as const;
 
 type Errors = Partial<Record<string, string>>;
 
 export interface YeuCauFormValues {
   hocVien: string;
-  kenh: string;
+  /** Chỉ có khi mode === "dieu-phoi" (ISS-023: không gửi kenhTiepNhan từ PHU_HUYNH) */
+  kenh?: string;
   form: YeuCauForm;
-  /** Mã PH đã có (null khi dùng `phuHuynhMoi`). */
   phuHuynhMa: string | null;
   phuHuynhMoi?: { hoTen: string; soDienThoai: string; email: string };
 }
 
 interface Props {
   mode: "family" | "dieu-phoi";
-  nextCode: string;
-  /** Trả về chuỗi lỗi (hiển thị dưới nút gửi) hoặc không trả gì nếu thành công. */
+  initialCapHoc?: CapHoc;
+  initialMon?: string;
   onSubmit: (v: YeuCauFormValues) => string | void;
 }
 
-/** Form tạo yêu cầu tìm gia sư, dùng cho cả Gia đình (tự gửi) và Điều phối (nhập thay phụ huynh). */
-export function YeuCauFormView({ mode, nextCode, onSubmit }: Props) {
+export function YeuCauFormView({
+  mode,
+  initialCapHoc,
+  initialMon,
+  onSubmit,
+}: Props) {
   const coordinator = mode === "dieu-phoi";
+  const { user } = useAuthSession();
+  const isReadOnlyManager = coordinator && user?.vaiTro === VaiTro.QUAN_LY;
   const { hoSo } = useMockState();
+  const { subjects } = useActiveSubjectCatalog();
+
+  const defaultCapHoc = initialCapHoc ?? CapHoc.THCS;
+  const defaultKhoi = KHOI_LOP_THEO_CAP[defaultCapHoc][0] ?? "Lớp 6";
+
+  const familyProfile = useMemo(() => {
+    if (coordinator) return undefined;
+    if (user?.maDoiTuong) {
+      const matched = hoSo.find((h) => h.ma === user.maDoiTuong);
+      if (matched) return matched;
+    }
+    return hoSo.find((h) => h.ma === TAI_KHOAN_GIA_DINH.ma);
+  }, [coordinator, hoSo, user]);
+
   const [f, setF] = useState({
-    hocVien: "Lê Hoàng Nam",
-    lop: "Lớp 8",
-    truong: "THCS Đống Đa",
-    mon: "Toán",
-    mucTieu: "Củng cố đại số, hạn chế nhầm dấu, đạt từ 8 điểm cuối học kỳ I.",
-    mucHienTai: "Điểm gần nhất 6,5 / 10 · Cần củng cố nền tảng",
-    khuVuc: "Phường 25, Bình Thạnh, TP.HCM",
-    hinhThuc: "TAI_NHA",
-    hinhThucLop: "1_KEM_1",
-    khungGio: ["Thứ 3 18:30–20:00", "Thứ 5 18:30–20:00"],
-    soBuoi: "2 buổi / tuần · 90 phút",
-    batDau: "2026-11-03",
-    nganSachMin: "230.000 ₫",
-    nganSachMax: "300.000 ₫",
-    diaChi: coordinator ? "25/4 Nguyễn Xí, Phường 25, Bình Thạnh" : "",
-    dongY: true,
-    kenh: "Hotline",
-    phuHuynhMa: TAI_KHOAN_GIA_DINH.ma as string,
+    phuHuynhMa: coordinator ? (hoSo[0]?.ma ?? NEW_PARENT) : (familyProfile?.ma ?? TAI_KHOAN_GIA_DINH.ma),
     moiHoTen: "",
     moiSdt: "",
     moiEmail: "",
+    kenh: "Hotline" as string,
+    studentChoice: !coordinator && familyProfile?.hocVien.ten ? "existing" : NEW_STUDENT,
+    hocVienMoi: "",
+    capHoc: defaultCapHoc,
+    lop: defaultKhoi,
+    truong: "",
+    monId: 0,
+    mucTieu: "",
+    mucHienTai: "",
+    tieuChiGiaSu: "",
+    hinhThuc: "TAI_NHA" as "TAI_NHA" | "ONLINE",
+    khuVuc: "",
+    diaChi: "",
+    soBuoiMoiTuan: 2,
+    durationMode: "preset" as "preset" | "custom",
+    thoiLuongPhut: 90,
+    batDau: "",
+    khungGioSlots: [] as KhungGioSlot[],
+    nganSachMoiBuoi: null as number | null,
+    dongY: false, // ISS-009: Luôn mặc định chưa chọn (false)
   });
+
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [errors, setErrors] = useState<Errors>({});
   const [submitError, setSubmitError] = useState("");
 
-  const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => {
-    setF((p) => ({ ...p, [k]: v }));
-    setErrors((e) => ({ ...e, [k]: undefined }));
+  const availableSubjects = useMemo(
+    () => filterSubjectsByCapHoc(subjects, f.capHoc),
+    [subjects, f.capHoc],
+  );
+
+  const effectiveMonId = useMemo(() => {
+    if (availableSubjects.length === 0) return 0;
+    if (f.monId !== 0 && availableSubjects.some((s) => s.id === f.monId)) {
+      return f.monId;
+    }
+    if (initialMon && f.monId === 0) {
+      const byName = availableSubjects.find((s) =>
+        s.tenMon.toLowerCase().includes(initialMon.toLowerCase()),
+      );
+      if (byName) return byName.id;
+    }
+    return availableSubjects[0]!.id;
+  }, [availableSubjects, f.monId, initialMon]);
+
+  const setField = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => {
+    setF((prev) => ({ ...prev, [k]: v }));
+    setErrors((prev) => ({ ...prev, [k]: undefined }));
     setSubmitError("");
   };
 
-  const min = parseMoney(f.nganSachMin);
-  const max = parseMoney(f.nganSachMax);
-  const budgetOk = min !== null && max !== null && max > min;
+  const handleCapHocChange = (nextCap: CapHoc) => {
+    const nextKhoiList = KHOI_LOP_THEO_CAP[nextCap];
+    const nextSubs = filterSubjectsByCapHoc(subjects, nextCap);
+    setF((prev) => ({
+      ...prev,
+      capHoc: nextCap,
+      lop: nextKhoiList[0] ?? "",
+      monId: nextSubs[0]?.id ?? 0,
+    }));
+    setErrors((prev) => ({ ...prev, capHoc: undefined, monId: undefined }));
+  };
+
+  const isNewParent = coordinator && f.phuHuynhMa === NEW_PARENT;
+  const selectedParent = coordinator
+    ? !isNewParent
+      ? hoSo.find((h) => h.ma === f.phuHuynhMa)
+      : undefined
+    : familyProfile;
+
+  const resolvedStudentName =
+    selectedParent && f.studentChoice === "existing"
+      ? selectedParent.hocVien.ten
+      : f.hocVienMoi.trim();
+
   const needsAddress = f.hinhThuc === "TAI_NHA";
-  const isNew = coordinator && f.phuHuynhMa === NEW_PARENT;
-  const selected = coordinator && !isNew ? hoSo.find((h) => h.ma === f.phuHuynhMa) : undefined;
-  const dupNew = isNew ? timHoSoTheoSdt(f.moiSdt, { yeuCau: [], hoSo }) : undefined;
+  const selectedSubject = availableSubjects.find(
+    (s) => s.id === effectiveMonId,
+  );
+  const dupNewParent = isNewParent
+    ? timHoSoTheoSdt(f.moiSdt, { yeuCau: [], hoSo })
+    : undefined;
 
-  const missing: string[] = [];
-  if (needsAddress && !f.diaChi.trim()) missing.push("địa chỉ cụ thể");
-  if (!f.dongY) missing.push("đồng ý xử lý dữ liệu");
+  const todayIso = React.useSyncExternalStore(
+    () => () => {},
+    () => {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    },
+    () => undefined,
+  );
 
-  const validate = (): Errors => {
+  const validateAll = (): Errors => {
     const e: Errors = {};
-    if (!f.hocVien.trim()) e.hocVien = "Nhập tên học viên.";
-    if (!f.mon) e.mon = "Chọn môn cần học.";
-    if (!f.mucTieu.trim()) e.mucTieu = "Nhập mục tiêu học tập.";
-    if (!f.khuVuc.trim()) e.khuVuc = "Nhập khu vực học.";
-    if (f.khungGio.length === 0) e.khungGio = "Chọn ít nhất một khung giờ.";
-    if (max === null) e.nganSachMax = "Nhập ngân sách tối đa.";
-    else if (min !== null && max <= min) e.nganSachMax = "Ngân sách tối đa phải lớn hơn tối thiểu.";
-    if (needsAddress && !f.diaChi.trim()) e.diaChi = "Bổ sung số nhà và tên đường. Địa chỉ chỉ chia sẻ với gia sư đã chọn.";
-    if (!f.dongY) e.dongY = coordinator ? "Cần ghi nhận phụ huynh đã đồng ý." : "Cần đồng ý để gửi yêu cầu.";
-    if (coordinator && !f.kenh) e.kenh = "Chọn kênh tiếp nhận.";
-    if (isNew) {
-      if (!f.moiHoTen.trim()) e.moiHoTen = "Nhập họ tên phụ huynh.";
+    if (isNewParent) {
+      if (!f.moiHoTen.trim()) e.moiHoTen = "Nhập họ và tên phụ huynh";
       if (!isValidPhone(f.moiSdt)) e.moiSdt = PHONE_ERROR;
-      else if (dupNew) e.moiSdt = `SĐT đã có hồ sơ ${dupNew.ma}. Chọn phụ huynh đó trong danh sách.`;
+      else if (dupNewParent) {
+        e.moiSdt = `Số điện thoại đã thuộc hồ sơ ${dupNewParent.ma} (${dupNewParent.hoTen}). Chọn phụ huynh có sẵn ở trên`;
+      }
+    }
+    if (coordinator && !f.kenh) {
+      e.kenh = "Chọn kênh tiếp nhận yêu cầu";
+    }
+    if (!resolvedStudentName) {
+      e.hocVienMoi = "Nhập họ và tên học viên";
+    }
+    if (!selectedSubject) {
+      e.monId = "Chọn môn cần học";
+    }
+    if (!f.mucTieu.trim()) {
+      e.mucTieu = "Mô tả ngắn gọn mục tiêu học tập cần đạt";
+    }
+    if (needsAddress) {
+      if (!f.khuVuc.trim()) e.khuVuc = "Nhập quận/huyện học tại nhà";
+      if (!f.diaChi.trim()) e.diaChi = "Nhập số nhà, tên đường để ghép gia sư đúng khu vực";
+    }
+    if (f.soBuoiMoiTuan < 1 || f.soBuoiMoiTuan > 7) {
+      e.soBuoiMoiTuan = "Số buổi mỗi tuần từ 1 đến 7 buổi";
+    }
+    if (f.thoiLuongPhut < 30 || f.thoiLuongPhut > 240) {
+      e.thoiLuongPhut = "Thời lượng mỗi buổi từ 30 đến 240 phút";
+    }
+    if (f.khungGioSlots.length === 0) {
+      e.khungGioSlots = "Thêm ít nhất 1 khung giờ học trong tuần";
+    }
+    if (!f.dongY) {
+      e.dongY = coordinator
+        ? "Xác nhận phụ huynh đã đồng ý xử lý dữ liệu cá nhân trước khi lưu"
+        : "Vui lòng đồng ý xử lý dữ liệu cá nhân để gửi yêu cầu";
     }
     return e;
   };
 
-  const submit = (ev: React.FormEvent) => {
+  const markTouched = (field: string) => {
+    setTouched((prev) => ({ ...prev, [field]: true }));
+    const nextErrs = validateAll();
+    setErrors((prev) => ({ ...prev, [field]: nextErrs[field] }));
+  };
+
+  const handleSubmit = (ev: React.FormEvent) => {
     ev.preventDefault();
-    const e = validate();
-    setErrors(e);
-    if (Object.keys(e).length > 0) return;
-    const form: YeuCauForm = {
-      truong: f.truong,
+    if (isReadOnlyManager) return;
+    const nextErrs = validateAll();
+    setErrors(nextErrs);
+    if (Object.keys(nextErrs).length > 0) return;
+
+    const formPayload: YeuCauForm = {
+      capHoc: f.capHoc,
+      truong: f.truong.trim(),
       lop: f.lop,
-      mon: f.mon,
+      mon: selectedSubject?.tenMon ?? "",
+      monHocId: selectedSubject?.id,
       mucTieu: f.mucTieu.trim(),
       mucHienTai: f.mucHienTai.trim(),
-      khuVuc: f.khuVuc.trim(),
+      tieuChiGiaSu: f.tieuChiGiaSu.trim(),
+      khuVuc: needsAddress ? f.khuVuc.trim() : "",
       hinhThuc: f.hinhThuc,
-      hinhThucLop: f.hinhThucLop,
-      khungGio: f.khungGio,
+      soBuoiMoiTuan: f.soBuoiMoiTuan,
+      thoiLuongPhut: f.thoiLuongPhut,
+      khungGioSlots: f.khungGioSlots,
+      khungGio: slotsToLegacyStrings(f.khungGioSlots),
       batDau: f.batDau,
-      soBuoi: f.soBuoi,
-      nganSachMin: min,
-      nganSachMax: max,
-      diaChi: f.diaChi.trim(),
+      nganSachMoiBuoi: f.nganSachMoiBuoi,
+      diaChi: needsAddress ? f.diaChi.trim() : "",
     };
+
     const err = onSubmit({
-      hocVien: f.hocVien.trim(),
-      kenh: coordinator ? f.kenh : "Cổng gia đình",
-      form,
-      phuHuynhMa: coordinator ? (isNew ? null : f.phuHuynhMa) : TAI_KHOAN_GIA_DINH.ma,
-      phuHuynhMoi: isNew ? { hoTen: f.moiHoTen.trim(), soDienThoai: f.moiSdt.trim(), email: f.moiEmail.trim() } : undefined,
+      hocVien: resolvedStudentName,
+      // ISS-023: Không truyền kenhTiepNhan khi phụ huynh tự gửi
+      ...(coordinator ? { kenh: f.kenh } : {}),
+      form: formPayload,
+      phuHuynhMa: coordinator
+        ? isNewParent
+          ? null
+          : f.phuHuynhMa
+        : (familyProfile?.ma ?? TAI_KHOAN_GIA_DINH.ma),
+      phuHuynhMoi: isNewParent
+        ? {
+            hoTen: f.moiHoTen.trim(),
+            soDienThoai: f.moiSdt.trim(),
+            email: f.moiEmail.trim(),
+          }
+        : undefined,
     });
     if (err) setSubmitError(err);
   };
 
-  const radioCls = "flex cursor-pointer items-center gap-2 text-xs text-[#33465c]";
-  const box = "flex flex-col gap-2 rounded-[8px] border border-[#dce4eb] bg-white p-3";
-  const card = "flex flex-col gap-5 rounded-[12px] border border-[#dce4eb] bg-white p-6";
+  const returnHref = coordinator ? "/dieu-phoi/yeu-cau" : "/gia-dinh/yeu-cau";
+
+  if (isReadOnlyManager) {
+    return (
+      <div className="mx-auto max-w-[680px] rounded-[12px] border border-[#dce4eb] bg-white p-8 text-center flex flex-col gap-3">
+        <h1 className="text-xl font-semibold text-[#172b4d]">
+          Tài khoản Quản lý chỉ có quyền xem yêu cầu
+        </h1>
+        <p className="text-sm text-[#52677d]">
+          Theo phân quyền MVP, thao tác tạo yêu cầu hộ phụ huynh do Điều phối viên thực hiện.
+        </p>
+        <Link href="/dieu-phoi/yeu-cau" className={cn(buttonClasses("default"), "self-center")}>
+          Về danh sách yêu cầu
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto flex max-w-[1180px] flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[32px] font-semibold leading-[44px] text-[#172b4d]">
-          {coordinator ? "Tạo yêu cầu thay phụ huynh" : "Tìm gia sư phù hợp cho con"}
-        </h1>
-        {coordinator && <span className="rounded-md bg-[#eaf0f5] px-3 py-1.5 text-xs text-[#3d5266]">Điện thoại · Zalo · Trung tâm</span>}
-      </div>
+      <PageHeader
+        title={
+          coordinator ? "Tạo yêu cầu hộ phụ huynh" : "Tạo yêu cầu tìm gia sư"
+        }
+        description={
+          coordinator
+            ? "Ghi nhận nhu cầu học tập từ phụ huynh qua kênh liên hệ để đưa vào hàng đợi điều phối"
+            : "Điền nhu cầu học tập và khung giờ phù hợp để điều phối viên đề xuất tối đa 3 gia sư"
+        }
+      />
 
-      <form noValidate onSubmit={submit} className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[1fr_330px]">
+      <form
+        onSubmit={handleSubmit}
+        noValidate
+        className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[1fr_320px]"
+      >
+        {/* Cột chính */}
         <div className="flex flex-col gap-5">
-          <section className={card}>
-            <h2 className="text-base font-semibold text-[#172b4d]">Thông tin học viên</h2>
-            {coordinator && (
-              <fieldset className={cn(box, errors.kenh && "border-[1.5px] border-[#b81c1c]")}>
-                <legend className="sr-only">Kênh tiếp nhận</legend>
-                <span className="text-xs text-[#52677d]">Kênh tiếp nhận *</span>
-                <div className="flex flex-wrap gap-x-5 gap-y-2">
-                  {KENH_TIEP_NHAN.map((k) => (
-                    <label key={k} className={radioCls}>
-                      <input type="radio" name="kenh" checked={f.kenh === k} onChange={() => set("kenh", k)} className="accent-[#116f7c]" /> {k}
-                    </label>
-                  ))}
-                </div>
-                {errors.kenh && <p role="alert" className="text-xs text-[#b81c1c]">{errors.kenh}</p>}
-              </fieldset>
-            )}
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-              <Field label="Học viên *" value={f.hocVien} onChange={(e) => set("hocVien", e.target.value)} error={errors.hocVien} />
-              <SelectField variant="auth" label="Lớp hiện tại *" value={f.lop} onChange={(e) => set("lop", e.target.value)}>
-                {LOP.map((l) => <option key={l}>{l}</option>)}
-              </SelectField>
-              <Field label="Trường" value={f.truong} onChange={(e) => set("truong", e.target.value)} />
-              <SelectField variant="auth" label="Môn cần học *" value={f.mon} onChange={(e) => set("mon", e.target.value)} error={errors.mon}>
-                {MON_HOC.map((m) => <option key={m}>{m}</option>)}
-              </SelectField>
-            </div>
-            <TextareaField variant="auth" rows={3} label="Mục tiêu học tập *" value={f.mucTieu} onChange={(e) => set("mucTieu", e.target.value)} error={errors.mucTieu} />
-            <Field label="Mức hiện tại" value={f.mucHienTai} onChange={(e) => set("mucHienTai", e.target.value)} />
-          </section>
-
-          <section className={card}>
-            <h2 className="text-base font-semibold text-[#172b4d]">Lịch học &amp; ngân sách</h2>
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-[1.2fr_1fr_1fr]">
-              <Field label="Khu vực học *" value={f.khuVuc} onChange={(e) => set("khuVuc", e.target.value)} error={errors.khuVuc} />
-              <fieldset className={box}>
-                <legend className="sr-only">Hình thức</legend>
-                <span className="text-xs text-[#52677d]">Hình thức</span>
-                <label className={radioCls}><input type="radio" name="hinhThuc" checked={f.hinhThuc === "TAI_NHA"} onChange={() => set("hinhThuc", "TAI_NHA")} className="accent-[#116f7c]" /> Tại nhà gia đình</label>
-                <label className={radioCls}><input type="radio" name="hinhThuc" checked={f.hinhThuc === "ONLINE"} onChange={() => set("hinhThuc", "ONLINE")} className="accent-[#116f7c]" /> Trực tuyến</label>
-              </fieldset>
-              <fieldset className={box}>
-                <legend className="sr-only">Hình thức lớp</legend>
-                <span className="text-xs text-[#52677d]">Hình thức lớp</span>
-                <label className={radioCls}><input type="radio" name="hinhThucLop" checked={f.hinhThucLop === "1_KEM_1"} onChange={() => set("hinhThucLop", "1_KEM_1")} className="accent-[#116f7c]" /> 1 kèm 1</label>
-                <label className={radioCls}><input type="radio" name="hinhThucLop" checked={f.hinhThucLop === "NHOM"} onChange={() => set("hinhThucLop", "NHOM")} className="accent-[#116f7c]" /> Học nhóm (2–5 học viên)</label>
-              </fieldset>
-            </div>
-
-            <fieldset className={cn(box, errors.khungGio && "border-[1.5px] border-[#b81c1c]")}>
-              <legend className="sr-only">Khung giờ có thể học</legend>
-              <span className="text-xs text-[#52677d]">Khung giờ có thể học *</span>
-              <div className="flex flex-wrap gap-x-6 gap-y-2">
-                {KHUNG_GIO.map((k) => (
-                  <label key={k} className={radioCls}>
-                    <input
-                      type="checkbox"
-                      checked={f.khungGio.includes(k)}
-                      onChange={(e) => set("khungGio", e.target.checked ? [...f.khungGio, k] : f.khungGio.filter((x) => x !== k))}
-                      className="accent-[#116f7c]"
-                    />
-                    {k}
-                  </label>
-                ))}
-              </div>
-              {errors.khungGio && <p role="alert" className="text-xs text-[#b81c1c]">{errors.khungGio}</p>}
-            </fieldset>
-
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-              <Field label="Số buổi / thời lượng" value={f.soBuoi} onChange={(e) => set("soBuoi", e.target.value)} />
-              <Field label="Bắt đầu dự kiến" type="date" value={f.batDau} onChange={(e) => set("batDau", e.target.value)} />
-              <Field label="Ngân sách tối thiểu / buổi" inputMode="numeric" value={f.nganSachMin} onChange={(e) => set("nganSachMin", e.target.value)} />
-              <Field
-                label="Ngân sách tối đa / buổi *"
-                inputMode="numeric"
-                value={f.nganSachMax}
-                onChange={(e) => set("nganSachMax", e.target.value)}
-                error={errors.nganSachMax}
-                hint={budgetOk ? "Ngân sách hợp lệ: tối đa lớn hơn tối thiểu." : undefined}
-              />
-            </div>
-
-            {needsAddress && (
-              <Field label="Địa chỉ cụ thể *" placeholder="Nhập thông tin..." value={f.diaChi} onChange={(e) => set("diaChi", e.target.value)} error={errors.diaChi} />
-            )}
-          </section>
-
-          <section className="flex flex-col gap-4 rounded-[12px] border border-[#dce4eb] bg-white p-6">
-            <h2 className="text-base font-semibold text-[#172b4d]">Liên hệ &amp; gửi yêu cầu</h2>
+          {/* Card 1: Người liên hệ & học viên */}
+          <section className="flex flex-col gap-4 rounded-[12px] border border-[#dce4eb] bg-white p-5 sm:p-6">
+            <h2 className="text-base font-semibold leading-6 text-[#172b4d]">
+              {coordinator ? "1. Phụ huynh & kênh tiếp nhận" : "1. Thông tin học viên"}
+            </h2>
 
             {coordinator ? (
               <>
-                <SelectField variant="auth" label="Phụ huynh *" value={f.phuHuynhMa} onChange={(e) => set("phuHuynhMa", e.target.value)}>
-                  {hoSo.map((h) => (
-                    <option key={h.ma} value={h.ma}>{h.ma} · {h.hoTen} · {h.soDienThoai}</option>
-                  ))}
-                  <option value={NEW_PARENT}>+ Phụ huynh mới (tạo hồ sơ kèm theo)</option>
-                </SelectField>
-                {selected && (
-                  <p className="text-sm leading-6 text-[#33465c]">
-                    {selected.hoTen} · {selected.soDienThoai}{selected.email ? ` · ${selected.email}` : ""}
-                  </p>
-                )}
-                {isNew && (
-                  <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
-                    <Field label="Họ tên phụ huynh *" value={f.moiHoTen} onChange={(e) => set("moiHoTen", e.target.value)} error={errors.moiHoTen} />
-                    <Field label="Số điện thoại *" inputMode="tel" value={f.moiSdt} onChange={(e) => set("moiSdt", e.target.value)} error={errors.moiSdt} />
-                    <Field label="Email (không bắt buộc)" type="email" value={f.moiEmail} onChange={(e) => set("moiEmail", e.target.value)} />
-                    {dupNew && (
-                      <p className="text-xs text-[#9a3412] sm:col-span-3">
-                        SĐT này đã có hồ sơ{" "}
-                        <Link href={`/dieu-phoi/ho-so/${dupNew.ma}`} className="font-semibold underline">{dupNew.ma}</Link>
-                        . Hãy chọn phụ huynh đó trong danh sách thay vì tạo mới.
-                      </p>
-                    )}
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <SelectField
+                    variant="auth"
+                    label="Hồ sơ phụ huynh *"
+                    value={f.phuHuynhMa}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setField("phuHuynhMa", val);
+                      setField(
+                        "studentChoice",
+                        val === NEW_PARENT ? NEW_STUDENT : "existing",
+                      );
+                    }}
+                  >
+                    {hoSo.map((h) => (
+                      <option key={h.ma} value={h.ma}>
+                        {h.ma} — {h.hoTen} ({h.soDienThoai})
+                      </option>
+                    ))}
+                    <option value={NEW_PARENT}>+ Tạo hồ sơ phụ huynh mới</option>
+                  </SelectField>
+
+                  <SelectField
+                    variant="auth"
+                    label="Kênh tiếp nhận *"
+                    value={f.kenh}
+                    onChange={(e) => setField("kenh", e.target.value)}
+                    error={errors.kenh}
+                  >
+                    {KENH_TIEP_NHAN.map((k) => (
+                      <option key={k} value={k}>
+                        {k}
+                      </option>
+                    ))}
+                  </SelectField>
+                </div>
+
+                {isNewParent ? (
+                  <div className="grid grid-cols-1 gap-4 rounded-[8px] border border-[#dce4eb] bg-[#f5f8fa] p-4 sm:grid-cols-3">
+                    <Field
+                      label="Họ và tên phụ huynh *"
+                      placeholder="Ví dụ: Nguyễn Văn An"
+                      value={f.moiHoTen}
+                      onChange={(e) => setField("moiHoTen", e.target.value)}
+                      onBlur={() => markTouched("moiHoTen")}
+                      error={errors.moiHoTen}
+                    />
+                    <Field
+                      label="Số điện thoại *"
+                      type="tel"
+                      inputMode="tel"
+                      placeholder="0901234567"
+                      value={f.moiSdt}
+                      onChange={(e) => setField("moiSdt", e.target.value)}
+                      onBlur={() => markTouched("moiSdt")}
+                      error={errors.moiSdt}
+                    />
+                    <Field
+                      label="Email (không bắt buộc)"
+                      type="email"
+                      placeholder="ten@email.com"
+                      value={f.moiEmail}
+                      onChange={(e) => setField("moiEmail", e.target.value)}
+                    />
                   </div>
+                ) : (
+                  selectedParent && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] bg-[#f5f8fa] px-3.5 py-2.5 text-xs text-[#33465c]">
+                      <span>
+                        Người liên hệ:{" "}
+                        <strong className="font-semibold text-[#172b4d]">
+                          {selectedParent.hoTen}
+                        </strong>{" "}
+                        ({selectedParent.soDienThoai})
+                      </span>
+                      {selectedParent.email && (
+                        <span className="text-[#52677d]">{selectedParent.email}</span>
+                      )}
+                    </div>
+                  )
                 )}
               </>
             ) : (
-              <div className="text-sm leading-6 text-[#33465c]">
-                <p className="text-[#52677d]">Phụ huynh</p>
-                <p>{TAI_KHOAN_GIA_DINH.ten} · {TAI_KHOAN_GIA_DINH.soDienThoai} · {TAI_KHOAN_GIA_DINH.email}</p>
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] bg-[#f5f8fa] px-3.5 py-2.5 text-xs text-[#33465c]">
+                <span>
+                  Người gửi:{" "}
+                  <strong className="font-semibold text-[#172b4d]">
+                    {user?.hoTen ?? familyProfile?.hoTen ?? TAI_KHOAN_GIA_DINH.ten}
+                  </strong>
+                </span>
+                <span className="tabular-nums text-[#52677d]">
+                  {user?.soDienThoai ?? familyProfile?.soDienThoai ?? TAI_KHOAN_GIA_DINH.soDienThoai}
+                </span>
               </div>
             )}
 
-            <label className="flex cursor-pointer items-start gap-2 text-sm leading-6 text-[#33465c]">
-              <input type="checkbox" checked={f.dongY} onChange={(e) => set("dongY", e.target.checked)} aria-invalid={!!errors.dongY} className="mt-1.5 accent-[#116f7c]" />
+            {/* Chọn học viên */}
+            {selectedParent && !isNewParent ? (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <SelectField
+                  variant="auth"
+                  label="Chọn học viên *"
+                  value={f.studentChoice}
+                  onChange={(e) => setField("studentChoice", e.target.value)}
+                >
+                  <option value="existing">
+                    {selectedParent.hocVien.ten} ({selectedParent.hocVien.ma} —{" "}
+                    {selectedParent.hocVien.lop})
+                  </option>
+                  <option value={NEW_STUDENT}>+ Nhập học viên khác</option>
+                </SelectField>
+
+                {f.studentChoice === NEW_STUDENT && (
+                  <Field
+                    label="Họ và tên học viên mới *"
+                    placeholder="Nhập họ và tên học viên"
+                    value={f.hocVienMoi}
+                    onChange={(e) => setField("hocVienMoi", e.target.value)}
+                    onBlur={() => markTouched("hocVienMoi")}
+                    error={errors.hocVienMoi}
+                  />
+                )}
+              </div>
+            ) : (
+              <Field
+                label="Họ và tên học viên *"
+                placeholder="Nhập họ và tên học viên"
+                value={f.hocVienMoi}
+                onChange={(e) => setField("hocVienMoi", e.target.value)}
+                onBlur={() => markTouched("hocVienMoi")}
+                error={errors.hocVienMoi}
+              />
+            )}
+          </section>
+
+          {/* Card 2: Nhu cầu học tập */}
+          <section className="flex flex-col gap-4 rounded-[12px] border border-[#dce4eb] bg-white p-5 sm:p-6">
+            <h2 className="text-base font-semibold leading-6 text-[#172b4d]">
+              2. Nhu cầu học tập
+            </h2>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <SelectField
+                variant="auth"
+                label="Cấp học *"
+                value={f.capHoc}
+                onChange={(e) => handleCapHocChange(e.target.value as CapHoc)}
+              >
+                {ALL_CAP_HOC.map((c) => (
+                  <option key={c} value={c}>
+                    {CAP_HOC_LABEL[c]}
+                  </option>
+                ))}
+              </SelectField>
+
+              <SelectField
+                variant="auth"
+                label="Khối / lớp *"
+                value={f.lop}
+                onChange={(e) => setField("lop", e.target.value)}
+              >
+                {KHOI_LOP_THEO_CAP[f.capHoc].map((k) => (
+                  <option key={k} value={k}>
+                    {k}
+                  </option>
+                ))}
+              </SelectField>
+            </div>
+
+            {f.capHoc === CapHoc.TIEU_HOC && (
+              <div className="flex items-start gap-2 rounded-[8px] border border-[#77c5cf]/50 bg-[#eaf7fa] px-3.5 py-2.5 text-xs leading-[18px] text-[#155e75]">
+                <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>
+                  Theo Thông tư 29/2024/TT-BGDĐT, học sinh Tiểu học chỉ đăng ký bồi dưỡng các môn năng khiếu, nghệ thuật và kỹ năng sống.
+                </span>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <SelectField
+                variant="auth"
+                label="Môn cần học *"
+                value={effectiveMonId}
+                onChange={(e) => setField("monId", Number(e.target.value))}
+                error={errors.monId}
+              >
+                {availableSubjects.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.tenMon}
+                  </option>
+                ))}
+              </SelectField>
+
+              <Field
+                label="Trường đang học (không bắt buộc)"
+                placeholder="Ví dụ: THCS Đống Đa"
+                value={f.truong}
+                onChange={(e) => setField("truong", e.target.value)}
+              />
+            </div>
+
+            <TextareaField
+              variant="auth"
+              label="Mục tiêu học tập *"
+              rows={3}
+              placeholder="Ví dụ: Củng cố kiến thức đại số học kỳ I, rèn thói quen trình bày bài tự luận rõ ràng"
+              value={f.mucTieu}
+              onChange={(e) => setField("mucTieu", e.target.value)}
+              onBlur={() => markTouched("mucTieu")}
+              error={errors.mucTieu}
+            />
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field
+                label="Học lực hiện tại (không bắt buộc)"
+                placeholder="Ví dụ: Điểm kiểm tra gần nhất 6,5 / 10"
+                value={f.mucHienTai}
+                onChange={(e) => setField("mucHienTai", e.target.value)}
+              />
+              <Field
+                label="Yêu cầu về gia sư (không bắt buộc)"
+                placeholder="Ví dụ: Kiên nhẫn, có kinh nghiệm dạy THCS"
+                value={f.tieuChiGiaSu}
+                onChange={(e) => setField("tieuChiGiaSu", e.target.value)}
+              />
+            </div>
+          </section>
+
+          {/* Card 3: Hình thức & địa điểm học (Ẩn Học nhóm ở MVP theo OQ-05) */}
+          <section className="flex flex-col gap-4 rounded-[12px] border border-[#dce4eb] bg-white p-5 sm:p-6">
+            <h2 className="text-base font-semibold leading-6 text-[#172b4d]">
+              3. Hình thức & địa điểm học
+            </h2>
+
+            <fieldset className="flex flex-col gap-2">
+              <legend className="text-[13px] font-medium leading-[18px] text-[#33465c] mb-1.5">
+                Hình thức học * (1 kèm 1)
+              </legend>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {(
+                  [
+                    {
+                      key: "TAI_NHA",
+                      title: "Học tại nhà",
+                      desc: "Gia sư đến dạy trực tiếp tại địa chỉ của gia đình",
+                    },
+                    {
+                      key: "ONLINE",
+                      title: "Học trực tuyến",
+                      desc: "Học qua nền tảng trực tuyến, không giới hạn khu vực",
+                    },
+                  ] as const
+                ).map((opt) => {
+                  const checked = f.hinhThuc === opt.key;
+                  return (
+                    <label
+                      key={opt.key}
+                      className={cn(
+                        "flex cursor-pointer items-start gap-3 rounded-[8px] border p-3.5 transition-colors",
+                        checked
+                          ? "border-[#116f7c] bg-[#eef8f9]"
+                          : "border-[#dce4eb] bg-white hover:bg-[#f5f8fa]",
+                      )}
+                    >
+                      <input
+                        type="radio"
+                        name="hinhThuc"
+                        checked={checked}
+                        onChange={() => setField("hinhThuc", opt.key)}
+                        className="mt-0.5 size-4 accent-[#116f7c]"
+                      />
+                      <span className="flex flex-col gap-0.5">
+                        <span className="text-sm font-semibold text-[#172b4d]">
+                          {opt.title}
+                        </span>
+                        <span className="text-xs text-[#52677d]">{opt.desc}</span>
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+
+            {needsAddress && (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-[220px_1fr]">
+                <Field
+                  label="Quận / Khu vực *"
+                  placeholder="Ví dụ: Bình Thạnh"
+                  value={f.khuVuc}
+                  onChange={(e) => setField("khuVuc", e.target.value)}
+                  onBlur={() => markTouched("khuVuc")}
+                  error={touched.khuVuc || errors.khuVuc ? errors.khuVuc : undefined}
+                />
+                <Field
+                  label="Địa chỉ học cụ thể *"
+                  placeholder="Số nhà, tên đường, phường/xã"
+                  hint="Chỉ chia sẻ với gia sư sau khi gia đình chọn và gia sư nhận lớp"
+                  value={f.diaChi}
+                  onChange={(e) => setField("diaChi", e.target.value)}
+                  onBlur={() => markTouched("diaChi")}
+                  error={touched.diaChi || errors.diaChi ? errors.diaChi : undefined}
+                />
+              </div>
+            )}
+          </section>
+
+          {/* Card 4: Lịch học & ngân sách */}
+          <section className="flex flex-col gap-4 rounded-[12px] border border-[#dce4eb] bg-white p-5 sm:p-6">
+            <h2 className="text-base font-semibold leading-6 text-[#172b4d]">
+              4. Lịch học & ngân sách
+            </h2>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <NumberStepperField
+                label="Số buổi mỗi tuần *"
+                value={f.soBuoiMoiTuan}
+                onChange={(n) => setField("soBuoiMoiTuan", n)}
+                min={1}
+                max={7}
+                suffix="buổi/tuần"
+                error={errors.soBuoiMoiTuan}
+              />
+
+              <div className="flex flex-col gap-1.5 sm:col-span-2">
+                <span className="text-[13px] font-medium leading-[18px] text-[#33465c]">
+                  Thời lượng mỗi buổi *
+                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  {DURATION_PRESETS.map((mins) => {
+                    const active =
+                      f.durationMode === "preset" && f.thoiLuongPhut === mins;
+                    return (
+                      <button
+                        key={mins}
+                        type="button"
+                        onClick={() => {
+                          setField("durationMode", "preset");
+                          setField("thoiLuongPhut", mins);
+                        }}
+                        className={cn(
+                          "h-[42px] rounded-[8px] px-3.5 text-sm font-semibold tabular-nums transition-colors cursor-pointer",
+                          active
+                            ? "bg-[#116f7c] text-white"
+                            : "border border-[#bac7d6] bg-white text-[#33465c] hover:bg-[#f5f8fa]",
+                        )}
+                      >
+                        {mins} phút
+                      </button>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    onClick={() => setField("durationMode", "custom")}
+                    className={cn(
+                      "h-[42px] rounded-[8px] px-3.5 text-sm font-semibold transition-colors cursor-pointer",
+                      f.durationMode === "custom"
+                        ? "bg-[#116f7c] text-white"
+                        : "border border-[#bac7d6] bg-white text-[#33465c] hover:bg-[#f5f8fa]",
+                    )}
+                  >
+                    Khác
+                  </button>
+                  {f.durationMode === "custom" && (
+                    <div className="w-36">
+                      <NumberStepperField
+                        label="Số phút"
+                        value={f.thoiLuongPhut}
+                        onChange={(n) => setField("thoiLuongPhut", n)}
+                        min={30}
+                        max={240}
+                        step={15}
+                        suffix="phút"
+                      />
+                    </div>
+                  )}
+                </div>
+                {errors.thoiLuongPhut && (
+                  <p role="alert" className="text-xs text-[#b81c1c]">
+                    {errors.thoiLuongPhut}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <AvailabilityIntervalPicker
+              label="Lịch học mong muốn *"
+              value={f.khungGioSlots}
+              onChange={(slots) => setField("khungGioSlots", slots)}
+              minDurationMinutes={f.thoiLuongPhut}
+              error={errors.khungGioSlots}
+            />
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <CurrencyField
+                label="Ngân sách dự kiến / buổi (không bắt buộc)"
+                value={f.nganSachMoiBuoi}
+                onChange={(val) => setField("nganSachMoiBuoi", val)}
+                suffix="₫ / buổi"
+                hint="Để trống nếu gia đình cần trung tâm tư vấn mức học phí phù hợp"
+              />
+
+              <DateField
+                label="Ngày muốn bắt đầu (không bắt buộc)"
+                min={todayIso}
+                value={f.batDau}
+                onChange={(e) => setField("batDau", e.target.value)}
+              />
+            </div>
+          </section>
+
+          {/* Card 5: Xác nhận & gửi */}
+          <section className="flex flex-col gap-4 rounded-[12px] border border-[#dce4eb] bg-white p-5 sm:p-6">
+            <label className="flex cursor-pointer items-start gap-3 text-sm leading-6 text-[#33465c]">
+              <input
+                type="checkbox"
+                checked={f.dongY}
+                onChange={(e) => setField("dongY", e.target.checked)}
+                className="mt-1 size-4 shrink-0 accent-[#116f7c]"
+              />
               <span>
                 {coordinator
-                  ? "Phụ huynh đã đồng ý trung tâm xử lý dữ liệu cá nhân (điều phối ghi nhận khi liên hệ)."
-                  : "Tôi đồng ý để PeasyEdu xử lý dữ liệu cá nhân của tôi và của con (học sinh chưa đủ 18 tuổi) để tư vấn và xếp lớp, theo chính sách bảo mật. Thời điểm đồng ý được ghi nhận."}
+                  ? "Xác nhận phụ huynh đã đồng ý cho trung tâm xử lý dữ liệu cá nhân của gia đình và học viên để phục vụ tư vấn, ghép gia sư *"
+                  : "Tôi đồng ý cho PeasyEdu xử lý dữ liệu cá nhân của gia đình và học viên nhằm phục vụ việc tư vấn và giới thiệu gia sư phù hợp *"}
               </span>
             </label>
-            {errors.dongY && <p role="alert" className="text-xs text-[#b81c1c]">{errors.dongY}</p>}
-            {submitError && <p role="alert" className="rounded-[8px] bg-[#fdeeee] px-3 py-2 text-xs text-[#9f2424]">{submitError}</p>}
-            <Button type="submit" className="self-start">{coordinator ? "Lưu yêu cầu vào hàng đợi" : "Gửi yêu cầu tìm gia sư"}</Button>
+            {errors.dongY && (
+              <p role="alert" className="-mt-2 text-xs text-[#b81c1c]">
+                {errors.dongY}
+              </p>
+            )}
+
+            {submitError && (
+              <p
+                role="alert"
+                className="rounded-[8px] border border-[#c93b3b]/30 bg-[#fdeeee] px-3.5 py-2.5 text-xs font-medium text-[#9f2424]"
+              >
+                {submitError}
+              </p>
+            )}
+
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <Button type="submit" size="lg">
+                {coordinator ? "Tạo yêu cầu" : "Gửi yêu cầu tìm gia sư"}
+              </Button>
+              <Link href={returnHref} className={buttonClasses("secondary", false, "lg")}>
+                Hủy
+              </Link>
+            </div>
           </section>
         </div>
 
-        <aside className="flex flex-col gap-5">
-          <section className="flex flex-col gap-4 rounded-[12px] border border-[#dce4eb] bg-white p-6">
-            <h2 className="text-base font-semibold text-[#172b4d]">Tóm tắt yêu cầu</h2>
-            <dl className="flex flex-col gap-4 text-sm text-[#33465c]">
-              <div><dt className="text-xs text-[#52677d]">Học viên / môn</dt><dd>{f.hocVien || "—"} · {f.mon} {f.lop.replace("Lớp ", "")}</dd></div>
-              <div><dt className="text-xs text-[#52677d]">Lịch mong muốn</dt><dd>{f.khungGio.length ? gopKhungGio(f.khungGio) : "—"}</dd></div>
-              <div><dt className="text-xs text-[#52677d]">Ngân sách</dt><dd>{vnd(min)}–{vnd(max)} / buổi</dd></div>
-              <div><dt className="text-xs text-[#52677d]">Sau khi gửi</dt><dd>Mã dự kiến {nextCode}</dd></div>
-            </dl>
-            {missing.length > 0 ? (
-              <div className="flex gap-2 rounded-[8px] bg-[#eaf7fa] px-3 py-3 text-xs leading-[18px] text-[#155e75]">
-                <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-                <div>
-                  <p>Còn thiếu {missing.join(", ")}</p>
-                  <p>Hoàn tất trường được đánh dấu để gửi yêu cầu.</p>
-                </div>
+        {/* Cột phải: Tóm tắt trực quan (không hiện lỗi đỏ hay mã dự kiến giả) */}
+        <aside className="flex flex-col gap-4 lg:sticky lg:top-[88px]">
+          <section className="flex flex-col gap-3.5 rounded-[12px] border border-[#dce4eb] bg-white p-5">
+            <h2 className="text-base font-semibold text-[#172b4d]">
+              Tóm tắt yêu cầu
+            </h2>
+            <dl className="flex flex-col gap-3 text-xs">
+              <div className="flex justify-between gap-3 border-b border-[#e3e8f0] pb-2.5">
+                <dt className="text-[#52677d]">Học viên</dt>
+                <dd className="text-right font-semibold text-[#172b4d]">
+                  {resolvedStudentName || "Chưa nhập"}
+                </dd>
               </div>
-            ) : (
-              coordinator && (
-                <div className="flex gap-2 rounded-[8px] bg-[#eaf7fa] px-3 py-3 text-xs leading-[18px] text-[#155e75]">
-                  <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-                  <div>
-                    <p>Sẵn sàng lưu</p>
-                    <p>Các trường bắt buộc đã đủ; yêu cầu sẽ vào hàng đợi tiếp nhận.</p>
-                  </div>
-                </div>
-              )
-            )}
+              <div className="flex justify-between gap-3 border-b border-[#e3e8f0] pb-2.5">
+                <dt className="text-[#52677d]">Môn & lớp</dt>
+                <dd className="text-right font-semibold text-[#172b4d]">
+                  {selectedSubject ? `${selectedSubject.tenMon} — ${f.lop}` : f.lop}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-3 border-b border-[#e3e8f0] pb-2.5">
+                <dt className="text-[#52677d]">Hình thức</dt>
+                <dd className="text-right font-semibold text-[#172b4d]">
+                  {needsAddress
+                    ? `Tại nhà${f.khuVuc.trim() ? ` (${f.khuVuc.trim()})` : ""}`
+                    : "Trực tuyến"}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-3 border-b border-[#e3e8f0] pb-2.5">
+                <dt className="text-[#52677d]">Thời lượng</dt>
+                <dd className="text-right font-semibold tabular-nums text-[#172b4d]">
+                  {f.soBuoiMoiTuan} buổi/tuần, {f.thoiLuongPhut} phút/buổi
+                </dd>
+              </div>
+              <div className="flex flex-col gap-1 border-b border-[#e3e8f0] pb-2.5">
+                <dt className="text-[#52677d]">Lịch học mong muốn</dt>
+                <dd className="font-medium leading-5 text-[#172b4d]">
+                  {formatAvailabilitySummary(f.khungGioSlots)}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-3 border-b border-[#e3e8f0] pb-2.5">
+                <dt className="text-[#52677d]">Ngân sách dự kiến</dt>
+                <dd className="text-right font-semibold tabular-nums text-[#172b4d]">
+                  {f.nganSachMoiBuoi
+                    ? `${f.nganSachMoiBuoi.toLocaleString("vi-VN")} ₫ / buổi`
+                    : "Thỏa thuận"}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="text-[#52677d]">Bắt đầu dự kiến</dt>
+                <dd className="text-right font-semibold tabular-nums text-[#172b4d]">
+                  {fmtIsoDate(f.batDau)}
+                </dd>
+              </div>
+            </dl>
           </section>
 
-          <section className="flex flex-col gap-4 rounded-[12px] border border-[#dce4eb] bg-white p-6">
-            <h2 className="text-base font-semibold text-[#172b4d]">Gia đình sẽ được hỗ trợ thế nào?</h2>
-            <ol className="flex flex-col gap-3 text-sm text-[#33465c]">
-              <li>1. Điều phối xác nhận nhu cầu.</li>
-              <li>2. Nhận tối đa 3 gia sư đã xác minh.</li>
-              <li>3. Gia đình chọn và học thử.</li>
-              <li>4. Thống nhất lịch, mở lớp chính thức.</li>
-            </ol>
-          </section>
-          <Link href={coordinator ? "/dieu-phoi/yeu-cau" : "/gia-dinh/yeu-cau"} className="text-xs text-[#116f7c] hover:underline">
-            ← {coordinator ? "Về danh sách yêu cầu" : "Danh sách yêu cầu của gia đình"}
-          </Link>
+          {!coordinator && (
+            <section className="flex flex-col gap-2 rounded-[12px] border border-[#dce4eb] bg-white p-5 text-xs leading-5 text-[#52677d]">
+              <h3 className="text-sm font-semibold text-[#172b4d]">
+                Quy trình hỗ trợ gia đình
+              </h3>
+              <p>1. Điều phối viên liên hệ xác nhận nhu cầu trong 24 giờ làm việc</p>
+              <p>2. Đề xuất tối đa 3 hồ sơ gia sư đã xác minh bằng cấp</p>
+              <p>3. Gia đình chọn gia sư và xếp buổi học thử trước khi mở lớp</p>
+            </section>
+          )}
         </aside>
       </form>
     </div>

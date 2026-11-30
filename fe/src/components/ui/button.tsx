@@ -8,6 +8,7 @@ export type ButtonVariant =
   | "outline"
   | "ghost"
   | "destructive"
+  | "destructive-outline"
   | "danger"
   | "link"
   | "accent";
@@ -22,27 +23,32 @@ export interface ButtonProps
 }
 
 const baseStyles =
-  "inline-flex items-center justify-center whitespace-nowrap rounded-[8px] font-semibold leading-5 transition-colors focus-visible:outline-2 focus-visible:outline-[#116f7c] focus-visible:outline-offset-2 disabled:pointer-events-none disabled:bg-[#e3e8f0] disabled:text-[#8594a8] disabled:border-transparent disabled:opacity-60 cursor-pointer select-none";
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[8px] font-semibold leading-5 transition-colors focus-visible:outline-2 focus-visible:outline-[#116f7c] focus-visible:outline-offset-2 disabled:pointer-events-none disabled:bg-[#eaf0f5] disabled:text-[#52677d] disabled:border-transparent disabled:opacity-55 cursor-pointer select-none";
 
 const variants: Record<ButtonVariant, string> = {
   default: "bg-[#116f7c] text-white hover:bg-[#0e5f6a] active:bg-[#0c535d]",
+  /** @deprecated Prefer "default" or "primary" consistently */
   primary: "bg-[#116f7c] text-white hover:bg-[#0e5f6a] active:bg-[#0c535d]",
   secondary:
-    "bg-white border border-[#dce4eb] text-[#33465c] hover:bg-[#f5f8fa]",
+    "bg-white border border-[#dce4eb] text-[#33465c] hover:bg-[#f5f8fa] active:bg-[#eaf0f5]",
+  /** @deprecated Alias of "secondary" */
   outline:
-    "bg-white border border-[#dce4eb] text-[#33465c] hover:bg-[#f5f8fa]",
+    "bg-white border border-[#dce4eb] text-[#33465c] hover:bg-[#f5f8fa] active:bg-[#eaf0f5]",
   ghost: "bg-transparent text-[#33465c] hover:bg-[#eaf0f5]",
-  destructive: "bg-[#c93b3b] text-white hover:bg-[#b33232]",
-  danger: "bg-[#c93b3b] text-white hover:bg-[#b33232]",
+  destructive: "bg-[#c93b3b] text-white hover:bg-[#b33232] active:bg-[#9f2424]",
+  "destructive-outline":
+    "bg-white border border-[#c93b3b] text-[#9f2424] hover:bg-[#fdeeee] active:bg-[#fbdada]",
+  /** @deprecated Alias of "destructive" */
+  danger: "bg-[#c93b3b] text-white hover:bg-[#b33232] active:bg-[#9f2424]",
   link: "text-[#116f7c] underline-offset-4 hover:underline p-0 h-auto bg-transparent",
   accent: "bg-[#77c5cf] text-[#172b4d] hover:bg-[#66b8c3]",
 };
 
 const sizes: Record<ButtonSize, string> = {
-  default: "h-[44px] px-4 py-3 text-sm",
+  default: "h-10 px-4 text-sm",
   sm: "h-9 rounded-[8px] px-3 text-xs",
-  lg: "h-12 rounded-[8px] px-6 text-base",
-  icon: "h-10 w-10",
+  lg: "h-11 rounded-[8px] px-5 text-sm",
+  icon: "h-10 w-10 p-0",
 };
 
 export function buttonClasses(
@@ -54,7 +60,8 @@ export function buttonClasses(
     baseStyles,
     variants[variant],
     sizes[size],
-    disabled && "pointer-events-none bg-[#e3e8f0] text-[#8594a8] border-transparent opacity-60",
+    disabled &&
+      "pointer-events-none bg-[#eaf0f5] text-[#52677d] border-transparent opacity-55",
   );
 }
 
@@ -76,13 +83,15 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       <button
         ref={ref}
         type={type}
+        aria-busy={isLoading || undefined}
         disabled={disabled || isLoading}
         className={cn(baseStyles, variants[variant], sizes[size], className)}
         {...props}
       >
         {isLoading && (
           <svg
-            className="mr-2 h-4 w-4 animate-spin text-current"
+            aria-hidden="true"
+            className="h-4 w-4 animate-spin text-current"
             xmlns="http://www.w3.org/2000/svg"
             fill="none"
             viewBox="0 0 24 24"

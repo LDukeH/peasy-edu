@@ -139,15 +139,6 @@ function CoordinatorTutorsContent() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
-      {/* Breadcrumb */}
-      <div className="text-xs font-medium text-[#52677d] flex items-center gap-1.5">
-        <Link href="/dieu-phoi" className="hover:text-[#116f7c] transition-colors">
-          Điều phối
-        </Link>
-        <span>/</span>
-        <span className="font-semibold text-[#10213a]">Hồ sơ gia sư</span>
-      </div>
-
       {/* 4 KPI Cards matching Figma */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="rounded-xl border border-[#dce4eb] bg-white p-5 shadow-xs space-y-1.5">
@@ -360,41 +351,43 @@ function CoordinatorTutorsContent() {
           {(page - 1) * pageSize + pagedTutors.length} / {totalResults} kết quả
         </p>
 
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            disabled={page <= 1}
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-            className="h-7 w-7 rounded-md border border-[#dce4eb] bg-white flex items-center justify-center hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
-            aria-label="Trang trước"
-          >
-            <ChevronLeft className="h-3.5 w-3.5" />
-          </button>
-          {Array.from({ length: totalPages }, (_, idx) => idx + 1).map((p) => (
+        {totalPages > 1 && (
+          <div className="flex items-center gap-1.5">
             <button
-              key={p}
               type="button"
-              onClick={() => setPage(p)}
-              className={cn(
-                "h-7 min-w-7 px-2 rounded-md text-xs font-semibold cursor-pointer transition-colors",
-                p === page
-                  ? "bg-[#116f7c] text-white"
-                  : "border border-[#dce4eb] bg-white text-[#33465c] hover:bg-slate-50",
-              )}
+              disabled={page <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="h-7 w-7 rounded-md border border-[#dce4eb] bg-white flex items-center justify-center hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+              aria-label="Trang trước"
             >
-              {p}
+              <ChevronLeft className="h-3.5 w-3.5" />
             </button>
-          ))}
-          <button
-            type="button"
-            disabled={page >= totalPages}
-            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-            className="h-7 w-7 rounded-md border border-[#dce4eb] bg-white flex items-center justify-center hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
-            aria-label="Trang sau"
-          >
-            <ChevronRight className="h-3.5 w-3.5" />
-          </button>
-        </div>
+            {Array.from({ length: totalPages }, (_, idx) => idx + 1).map((p) => (
+              <button
+                key={p}
+                type="button"
+                onClick={() => setPage(p)}
+                className={cn(
+                  "h-7 min-w-7 px-2 rounded-md text-xs font-semibold cursor-pointer transition-colors",
+                  p === page
+                    ? "bg-[#116f7c] text-white"
+                    : "border border-[#dce4eb] bg-white text-[#33465c] hover:bg-slate-50",
+                )}
+              >
+                {p}
+              </button>
+            ))}
+            <button
+              type="button"
+              disabled={page >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              className="h-7 w-7 rounded-md border border-[#dce4eb] bg-white flex items-center justify-center hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+              aria-label="Trang sau"
+            >
+              <ChevronRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Bottom 2 Cards matching Figma: Hàng đợi ưu tiên & Quy trình minh bạch */}
@@ -407,7 +400,7 @@ function CoordinatorTutorsContent() {
                 {priorityCandidate.ma} · {priorityCandidate.hoTen}
               </p>
               <p className="text-xs text-[#52677d]">
-                Đủ 4/4 tài liệu · Chờ kiểm tra từ{" "}
+                Đủ 4/4 tài liệu. Chờ kiểm tra từ{" "}
                 {formatDateShortVN(priorityCandidate.ngayUngTuyen)}.
               </p>
               <div className="pt-1">

@@ -9,13 +9,13 @@ import {
   subscribeCrossTabAuthChange,
   writeCachedUser,
 } from "@/lib/auth-cache";
-import { useAuthStore } from "@/stores/auth-store";
 
 const PUBLIC_ROUTES = [
   "/",
   "/login",
   "/register",
   "/dich-vu-hoc-phi",
+  "/ho-so-gia-su",
   "/ung-tuyen-gia-su",
   "/yeu-cau-tim-gia-su",
 ];
@@ -39,12 +39,10 @@ export function AppProviders({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const clearClientSession = () => {
-      // Không dùng queryClient.clear() vì sẽ reset query /api/auth/me đang active về trạng thái pending (treo trang)
       queryClient.removeQueries({
         predicate: (q) => q.queryKey[0] !== "/api/auth/me",
       });
       queryClient.setQueryData(getAuthMeQueryKey(), null);
-      useAuthStore.getState().logout();
       const isPublic = PUBLIC_ROUTES.some((route) =>
         route === "/" ? pathname === "/" : pathname.startsWith(route),
       );
@@ -73,7 +71,6 @@ export function AppProviders({ children }: { children: ReactNode }) {
     };
   }, [pathname, queryClient, router]);
 
-  // Hướng A: Không return null ở root AppProviders (tránh lỗi dropped segment khi bật partialPrefetching / cacheComponents)
   return (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   );

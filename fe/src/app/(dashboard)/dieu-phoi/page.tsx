@@ -12,8 +12,9 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { VaiTro } from "@/api/generated/model";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { buttonClasses } from "@/components/ui/button";
 import { useAuthSession } from "@/hooks/use-auth-session";
 
 const WEEKLY_DATA = [
@@ -93,6 +94,7 @@ const RECENT_ACTIVITIES = [
 
 export default function DieuPhoiOverviewPage() {
   const { user } = useAuthSession();
+  const isReadOnlyManager = user?.vaiTro === VaiTro.QUAN_LY;
   const shortName = user?.hoTen
     ? user.hoTen.trim().split(/\s+/).slice(-2).join(" ")
     : "Ngọc Linh";
@@ -101,35 +103,41 @@ export default function DieuPhoiOverviewPage() {
     <div className="flex flex-col gap-6">
       {/* 1. Page heading */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <h1 className="text-[28px] sm:text-[32px] font-normal leading-[44px] text-[#172b4d]">
-          Chào buổi sáng, {shortName}
-        </h1>
+        <div className="flex flex-col gap-1">
+          <h1 className="text-[24px] sm:text-[28px] font-semibold leading-[36px] text-[#172b4d]">
+            Chào buổi sáng, {shortName}
+          </h1>
+          <p className="text-xs leading-[18px] text-[#52677d]">
+            Kỳ theo dõi: 01/11–24/11/2026
+          </p>
+        </div>
 
         <div className="flex items-center gap-3">
           <Badge variant="neutral">Thứ Ba, 24/11/2026</Badge>
-          <Link href="/dieu-phoi/yeu-cau/tao">
-            <Button variant="primary">+ Tạo yêu cầu</Button>
-          </Link>
+          {!isReadOnlyManager && (
+            <Link
+              href="/dieu-phoi/yeu-cau/tao"
+              className={buttonClasses("default")}
+            >
+              + Tạo yêu cầu
+            </Link>
+          )}
         </div>
       </div>
 
-      {/* 2. Date controls */}
-      <div className="flex flex-wrap items-center gap-2.5">
-        <Button variant="secondary">01/11–24/11/2026</Button>
-        <Button variant="secondary">Xuất báo cáo</Button>
-      </div>
-
-      {/* 3. KPI row */}
+      {/* 2. KPI row */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
         {KPI_CARDS.map((card) => (
           <div
             key={card.label}
-            className="bg-white border border-[#dbe4eb] rounded-[10px] px-6 py-4 flex flex-col gap-1.5"
+            className="bg-white border border-[#dce4eb] rounded-[12px] px-6 py-4 flex flex-col gap-1.5"
           >
             <p className="text-xs leading-[18px] text-[#52677d]">
               {card.label}
             </p>
-            <p className="text-2xl leading-10 text-[#172b4d]">{card.value}</p>
+            <p className="text-2xl font-semibold leading-8 text-[#172b4d]">
+              {card.value}
+            </p>
             <p className="text-xs leading-[18px] text-[#52677d]">{card.note}</p>
           </div>
         ))}
@@ -238,16 +246,16 @@ export default function DieuPhoiOverviewPage() {
               <table className="w-full min-w-[540px] border-collapse text-left text-xs">
                 <thead>
                   <tr className="bg-[#f1f5f9] border-b border-[#e3e8f0]">
-                    <th className="h-9 px-3.5 font-semibold text-[#172b4d]">
+                    <th scope="col" className="h-9 px-3.5 font-semibold text-[#172b4d]">
                       Học viên / môn học
                     </th>
-                    <th className="h-9 px-3.5 font-normal text-[#52677d]">
+                    <th scope="col" className="h-9 px-3.5 font-normal text-[#52677d]">
                       Gia sư
                     </th>
-                    <th className="h-9 px-3.5 font-normal text-[#52677d]">
+                    <th scope="col" className="h-9 px-3.5 font-normal text-[#52677d]">
                       Thời gian
                     </th>
-                    <th className="h-9 px-3.5 font-normal text-[#52677d]">
+                    <th scope="col" className="h-9 px-3.5 font-normal text-[#52677d]">
                       Xác nhận
                     </th>
                   </tr>
@@ -261,14 +269,9 @@ export default function DieuPhoiOverviewPage() {
                       <td className="h-8 px-3.5 text-[#52677d]">{row.tutor}</td>
                       <td className="h-8 px-3.5 text-[#52677d]">{row.time}</td>
                       <td className="h-8 px-3.5 text-[#52677d]">
-                        <span
-                          className={
-                            row.confirmed ? "text-[#116f7c]" : "text-[#b2730d]"
-                          }
-                        >
-                          ●
-                        </span>{" "}
-                        {row.status}
+                        <Badge variant={row.confirmed ? "success" : "warning"}>
+                          {row.status}
+                        </Badge>
                       </td>
                     </tr>
                   ))}
@@ -298,16 +301,17 @@ export default function DieuPhoiOverviewPage() {
                 <p className="flex-1 text-sm font-semibold leading-5 text-[#33465c]">
                   8 hồ sơ chờ xác minh
                 </p>
-                <span className="text-xs font-semibold leading-[18px] text-[#116f7c]">
-                  ● 8
-                </span>
+                <Badge variant="info">8</Badge>
               </div>
               <p className="text-xs leading-[18px] text-[#52677d]">
                 3 hồ sơ đã chờ hơn 24 giờ. Ưu tiên kiểm tra bằng cấp và lịch rảnh.
               </p>
-              <span className="text-xs font-semibold leading-[18px] text-[#116f7c]">
-                Mở hàng đợi xác minh →
-              </span>
+              <Link
+                href="/dieu-phoi/gia-su?tab=CHO_DUYET"
+                className="w-fit text-xs font-semibold leading-[18px] text-[#116f7c] hover:underline"
+              >
+                Mở hàng đợi xác minh
+              </Link>
             </div>
 
             <div className="h-px w-full bg-[#dce4eb]" />
@@ -318,11 +322,14 @@ export default function DieuPhoiOverviewPage() {
                 12 yêu cầu cần đề xuất gia sư
               </p>
               <p className="text-xs leading-[18px] text-[#52677d]">
-                Mở danh sách yêu cầu cần đề xuất
+                Mở danh sách yêu cầu đang tìm gia sư để chọn ứng viên phù hợp.
               </p>
-              <span className="text-xs font-semibold leading-[18px] text-[#116f7c]">
-                Ghép gia sư theo tiêu chí →
-              </span>
+              <Link
+                href="/dieu-phoi/yeu-cau"
+                className="w-fit text-xs font-semibold leading-[18px] text-[#116f7c] hover:underline"
+              >
+                Mở danh sách yêu cầu
+              </Link>
             </div>
 
             <div className="h-px w-full bg-[#dce4eb]" />
@@ -370,7 +377,7 @@ export default function DieuPhoiOverviewPage() {
           <div className="flex flex-col gap-4 text-xs leading-[18px] text-[#52677d]">
             {RECENT_ACTIVITIES.map((act) => (
               <div key={act.title}>
-                <p>{act.title}</p>
+                <p className="font-medium text-[#33465c]">{act.title}</p>
                 <p>{act.detail}</p>
               </div>
             ))}
@@ -400,12 +407,9 @@ export default function DieuPhoiOverviewPage() {
             </div>
           </div>
           <div className="h-px w-full bg-[#dce4eb]" />
-          <div className="text-sm leading-[22px] text-[#33465c] space-y-4">
-            <p>
-              2 phản hồi cần theo dõi · Không có khiếu nại nghiêm trọng mới.
-            </p>
-            <p className="text-[#33465c]">Xem báo cáo chất lượng →</p>
-          </div>
+          <p className="text-sm leading-[22px] text-[#33465c]">
+            2 phản hồi cần theo dõi · Không có khiếu nại nghiêm trọng mới.
+          </p>
         </section>
       </div>
     </div>

@@ -1,6 +1,9 @@
+"use client";
+
 import React from "react";
-import { TutorSidebar } from "@/components/layout/tutor-sidebar";
-import { DashboardHeader } from "@/components/layout/dashboard-header";
+import { VaiTro } from "@/api/generated/model";
+import { RoleGuard } from "@/components/auth/role-guard";
+import { PortalShell } from "@/components/layout/app-sidebar";
 
 export default function TutorPortalLayout({
   children,
@@ -8,13 +11,8 @@ export default function TutorPortalLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex min-h-screen w-full bg-[#f5f8fa]">
-      <TutorSidebar />
-
-      <div className="flex flex-1 flex-col min-w-0">
-        <DashboardHeader />
-        <main className="flex-1 p-6 lg:p-8">{children}</main>
-      </div>
-    </div>
+    <RoleGuard allowedRoles={[VaiTro.GIA_SU]}>
+      <PortalShell portal="tutor">{children}</PortalShell>
+    </RoleGuard>
   );
 }

@@ -72,9 +72,11 @@ export const TRANG_THAI_MON_HOC_LABEL: Record<TrangThaiMonHoc, string> = {
 export function homeForRole(role: VaiTro): string {
   switch (role) {
     case VaiTro.QUAN_LY:
-      return "/admin/settings";
+      return "/admin/accounts";
     case VaiTro.DIEU_PHOI:
       return "/dieu-phoi";
+    case VaiTro.PHU_HUYNH:
+      return "/gia-dinh/yeu-cau";
     case VaiTro.GIA_SU:
       return "/gia-su";
     default:
