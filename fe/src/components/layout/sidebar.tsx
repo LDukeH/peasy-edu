@@ -38,10 +38,10 @@ const COORDINATOR_GROUPS: NavGroup[] = [
     title: "ĐIỀU PHỐI",
     items: [
       { label: "Tổng quan", href: "/dieu-phoi", icon: LayoutDashboard },
-      { label: "Hồ sơ gia sư", href: null, icon: FileText },
+      { label: "Hồ sơ gia sư", href: "/dieu-phoi/gia-su", icon: FileText },
       { label: "Yêu cầu", href: "/dieu-phoi/yeu-cau", icon: Inbox, badge: "12" },
       { label: "Ghép gia sư", href: null, icon: Link2 },
-      { label: "Gia sư", href: null, icon: GraduationCap },
+      { label: "Gia sư", href: "/dieu-phoi/gia-su?tab=DANG_HOAT_DONG", icon: GraduationCap },
       { label: "Gia đình", href: "/dieu-phoi/ho-so", icon: Users },
     ],
   },
@@ -96,11 +96,15 @@ export function Sidebar() {
                 </p>
                 <div className="flex flex-col gap-1">
                   {group.items.map((item) => {
-                    const active = item.href
-                      ? item.href === "/dieu-phoi"
-                        ? pathname === item.href
-                        : pathname === item.href ||
-                          pathname.startsWith(`${item.href}/`)
+                    const baseHref = item.href?.split("?")[0] ?? null;
+                    const active = baseHref
+                      ? baseHref === "/dieu-phoi"
+                        ? pathname === "/dieu-phoi"
+                        : item.href === "/dieu-phoi/gia-su"
+                          ? pathname.startsWith("/dieu-phoi/gia-su")
+                          : item.href?.includes("?")
+                            ? false
+                            : pathname === baseHref || pathname.startsWith(`${baseHref}/`)
                       : false;
                     const Icon = item.icon;
                     const cls = cn(

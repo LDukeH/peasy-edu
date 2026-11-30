@@ -70,7 +70,16 @@ export const TRANG_THAI_MON_HOC_LABEL: Record<TrangThaiMonHoc, string> = {
 };
 
 export function homeForRole(role: VaiTro): string {
-  return role === VaiTro.QUAN_LY ? "/admin/settings" : "/welcome";
+  switch (role) {
+    case VaiTro.QUAN_LY:
+      return "/admin/settings";
+    case VaiTro.DIEU_PHOI:
+      return "/dieu-phoi";
+    case VaiTro.GIA_SU:
+      return "/gia-su";
+    default:
+      return "/welcome";
+  }
 }
 
 export function mapApiRoleToStoreRole(role: VaiTro): UserRole {
