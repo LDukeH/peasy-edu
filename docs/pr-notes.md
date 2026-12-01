@@ -129,35 +129,35 @@ Tài liệu tập trung các **lưu ý giao cắt giữa các thành viên** đ�
 ### 🎨 FE
 
 #### `W3-FE1` — Ghép gia sư, Đề xuất & Lời mời *(Nam)*
-- [ ] **API ghép gia sư đã chạy thật** *(từ PR #21 và `W3-BE1`)*: 7 endpoint hết trả `501`; `W3-BE1` không đổi `openapi.json` nên chỉ cần `gen:api` từ contract PR #21. Thay mock ở `fe/src/lib/yeu-cau/tutors.ts` (kể cả `tongDiem`, `duDieuKien`): BE tự lọc, tự tính điểm.
-- [ ] **Khung giờ của yêu cầu quyết định có gợi ý hay không** *(từ `W3-BE1`)*:
+- [ ] **API ghép gia sư đã chạy thật** *(từ PR #21 và PR #23)*: 7 endpoint hết trả `501`; `W3-BE1` không đổi `openapi.json` nên chỉ cần `gen:api` từ contract PR #21. Thay mock ở `fe/src/lib/yeu-cau/tutors.ts` (kể cả `tongDiem`, `duDieuKien`): BE tự lọc, tự tính điểm.
+- [ ] **Khung giờ của yêu cầu quyết định có gợi ý hay không** *(từ PR #23)*:
   - Gia sư khớp khi số **ngày khác nhau** dạy được ≥ `soBuoiMoiTuan` (hai khung cùng ngày tính 1 buổi). PH khai ít ngày hơn `soBuoiMoiTuan` → luôn 0 gợi ý, nên form YC cần cảnh báo.
   - Cả khung phải nằm trọn trong lịch rảnh (khung `08:00–11:30` cho buổi 90 phút thì gia sư phải rảnh cả 3,5 giờ); khung ngắn hơn `thoiLuongPhut` bị bỏ qua → nên cho nhập khung đúng bằng thời lượng buổi.
   - `diaChi` khi `TAI_NHA`: ngăn bằng dấu phẩy, ví dụ `12 Nguyễn Văn Đậu, Phường Bình Thạnh, TP.HCM` (hoặc có tiền tố Phường/Xã/Quận…). Viết liền không dấu phẩy, không tiền tố thì không khớp khu vực.
-- [ ] **`diemPhuHop` (0–100) chỉ để xếp hạng** *(từ `W3-BE1`)*: 50% kinh nghiệm (50 + 10 × số lớp đã dạy cùng môn, cùng cấp; tối đa 100) + 30% thù lao (100, trừ 2 điểm mỗi 1% vượt ngân sách; chưa khai = 50) + 20% còn trống lớp. YC không có ngân sách thì bỏ phần thù lao. Gia sư mới đúng ngân sách = 75.
-- [ ] **Trạng thái cập nhật "lười"** *(từ `W3-BE1`)*: lời mời quá 24 giờ chỉ thành `QUA_HAN` (và YC về `DANG_TIM_GS`) khi có người gọi API đề xuất/lời mời của YC đó; `GET /requests` có thể còn hiện `DA_DE_XUAT` tới lúc đó. Màn chi tiết YC nên gọi `GET /requests/:id/proposals` rồi dùng `trangThaiYeuCau` trong kết quả.
-- [ ] **Xử lý lỗi và ảnh** *(từ `W3-BE1`)*:
+- [ ] **`diemPhuHop` (0–100) chỉ để xếp hạng** *(từ PR #23)*: 50% kinh nghiệm (50 + 10 × số lớp đã dạy cùng môn, cùng cấp; tối đa 100) + 30% thù lao (100, trừ 2 điểm mỗi 1% vượt ngân sách; chưa khai = 50) + 20% còn trống lớp. YC không có ngân sách thì bỏ phần thù lao. Gia sư mới đúng ngân sách = 75.
+- [ ] **Trạng thái cập nhật "lười"** *(từ PR #23)*: lời mời quá 24 giờ chỉ thành `QUA_HAN` (và YC về `DANG_TIM_GS`) khi có người gọi API đề xuất/lời mời của YC đó; `GET /requests` có thể còn hiện `DA_DE_XUAT` tới lúc đó. Màn chi tiết YC nên gọi `GET /requests/:id/proposals` rồi dùng `trangThaiYeuCau` trong kết quả.
+- [ ] **Xử lý lỗi và ảnh** *(từ PR #23)*:
   - `409` khi người khác vừa thao tác (gửi đợt, chọn hồ sơ, nhận lời mời) → tải lại dữ liệu, hiện `message` của BE. Gia sư chưa khai tài khoản nhận thù lao mà `NHAN` → `409`, dẫn tới màn hồ sơ.
   - `anhChanDungUrl` hết hạn sau 5 phút và có thể `null` (ảnh seed, Storage lỗi) → hiện ảnh thay thế, không lưu URL.
   - `lyDo` bắt buộc khi `TU_CHOI`, không được gửi khi `CHON`/`NHAN` (`400`). Không có `loiNhan` và nháp đề xuất phía server.
-- [ ] **Tài khoản mẫu sau khi chạy `db:seed`** *(từ `W3-BE1`)*: PH/HV `0912000001`–`0912000005` (chưa gửi đợt · 3 hồ sơ chờ PH · chờ gia sư trả lời · gia sư đã nhận · gia sư từ chối), gia sư `09110000xx`; mật khẩu `SEED_MAT_KHAU_MAU`.
+- [ ] **Tài khoản mẫu sau khi chạy `db:seed`** *(từ PR #23)*: PH/HV `0912000001`–`0912000005` (chưa gửi đợt · 3 hồ sơ chờ PH · chờ gia sư trả lời · gia sư đã nhận · gia sư từ chối), gia sư `09110000xx`; mật khẩu `SEED_MAT_KHAU_MAU`.
 
 ### ⚙️ BE
 
 #### `W3-C2` — Contract: Lớp học, Lịch cố định & Sinh buổi *(BE2)*
 - [ ] **Quy ước `thu` theo chuẩn ISO** *(từ PR #10)*: Thống nhất dùng `1` = Thứ Hai … `6` = Thứ Bảy, `7` = Chủ nhật cho `LichHocCoDinh` để đồng bộ với `LichRanh` (`W2-C1`).
 - [ ] **Tuấn xác nhận: gia sư `NHAN` → YC chuyển `DANG_HOC_THU` ngay** *(từ PR #21, điểm 2)*: NV tạo lớp học thử sau đó qua `/classes`. Đề nghị `/classes` (lớp thử) kiểm YC ở `DANG_HOC_THU`, có đề xuất `CHON` + `NHAN` và gia sư của `PhanCong` đúng là gia sư đó.
-- [ ] **Tạo `LopHoc` và `PhanCong` CHINH trong cùng giao dịch** *(từ `W3-BE1`)*: gia sư đã `NHAN` mà YC chưa có lớp nào phân công gia sư đó thì đang "giữ chỗ" (tính 1 lớp và chiếm mọi khung của YC). Có `PhanCong` là hết giữ chỗ, lịch thật lấy từ `LichHocCoDinh` / `BuoiHoc`.
-- [ ] **Dữ liệu lớp mà việc ghép đang đọc** *(từ `W3-BE1`)*:
+- [ ] **Tạo `LopHoc` và `PhanCong` CHINH trong cùng giao dịch** *(từ PR #23)*: gia sư đã `NHAN` mà YC chưa có lớp nào phân công gia sư đó thì đang "giữ chỗ" (tính 1 lớp và chiếm mọi khung của YC). Có `PhanCong` là hết giữ chỗ, lịch thật lấy từ `LichHocCoDinh` / `BuoiHoc`.
+- [ ] **Dữ liệu lớp mà việc ghép đang đọc** *(từ PR #23)*:
   - Giới hạn số lớp: phân công CHINH còn hiệu lực (`hieuLucDenNgay` là mốc mở, > hôm nay) của lớp `HOC_THU`, `DANG_HOC`, `TAM_DUNG`. Dạy thay không tính vào số lớp nhưng vẫn chiếm lịch.
   - Lịch bận: `LichHocCoDinh` còn hiệu lực của các lớp trên + mọi `BuoiHoc` sắp tới khác `HUY`/`NGHI_CO_PHEP`/`NGHI_KHONG_PHEP`. Kết thúc/hủy lớp hoặc đổi lịch thì phải chuyển các buổi tương lai sang `HUY`, nếu không gia sư vẫn bị coi là bận.
   - Học thử không đạt (lớp → `HUY`): đưa YC về `DANG_TIM_GS`; gia sư đó không được gợi ý lại ở YC này.
-- [ ] **Khóa khi xếp lịch cho gia sư** *(từ `W3-BE1`)*: lúc gia sư `NHAN`, BE khóa dòng `YeuCau` rồi tới `GiaSu` (`updateMany` kèm điều kiện trạng thái). `/classes` nếu cũng khóa hai dòng này thì giữ cùng thứ tự để không deadlock.
-- [ ] **Dùng lại được** *(từ `W3-BE1`)*: `docThamSo` / `soNguyenDuong` / `soKhongAm` (`common/tham-so-nghiep-vu.ts`) và `khoangTuanCuaBuoi` (`modules/matching/quy-tac-ghep.ts`, đổi `BuoiHoc` UTC sang thứ + giờ Việt Nam).
+- [ ] **Khóa khi xếp lịch cho gia sư** *(từ PR #23)*: lúc gia sư `NHAN`, BE khóa dòng `YeuCau` rồi tới `GiaSu` (`updateMany` kèm điều kiện trạng thái). `/classes` nếu cũng khóa hai dòng này thì giữ cùng thứ tự để không deadlock.
+- [ ] **Dùng lại được** *(từ PR #23)*: `docThamSo` / `soNguyenDuong` / `soKhongAm` (`common/tham-so-nghiep-vu.ts`) và `khoangTuanCuaBuoi` (`modules/matching/quy-tac-ghep.ts`, đổi `BuoiHoc` UTC sang thứ + giờ Việt Nam).
 
 ### 🧱 Hạ tầng / Nền
 
-- [ ] **Chạy `db:seed` lên DB chung** *(từ `W3-BE1`)*: seed thêm 5 yêu cầu + đợt đề xuất mẫu (SĐT `0912000001`–`0912000005`), chạy lại không tạo trùng. Cần có gia sư mẫu (xem mục cặp khóa ở Tuần 2) và `SEED_MAT_KHAU_MAU`. Lời mời mẫu có hạn 24 giờ kể từ lúc seed nên chạy sát buổi demo/thử.
+- [ ] **Chạy `db:seed` lên DB chung** *(từ PR #23)*: seed thêm 5 yêu cầu + đợt đề xuất mẫu (SĐT `0912000001`–`0912000005`), chạy lại không tạo trùng. Cần có gia sư mẫu (xem mục cặp khóa ở Tuần 2) và `SEED_MAT_KHAU_MAU`. Lời mời mẫu có hạn 24 giờ kể từ lúc seed nên chạy sát buổi demo/thử.
 
 ---
 
@@ -166,7 +166,7 @@ Tài liệu tập trung các **lưu ý giao cắt giữa các thành viên** đ�
 - [ ] **Phân quyền hồ sơ gia sư (Bảng 9)** *(từ PR #10)*: `QUAN_LY` chỉ xem; sửa và duyệt/từ chối chỉ `DIEU_PHOI` (và `GIA_SU` tự sửa hồ sơ của mình).
 - [ ] **Backlog — Nộp lại hồ sơ sau khi bị từ chối** *(từ PR #10)*: Chuyển `BI_TU_CHOI → CHO_DUYET` chưa có API trong MVP, để vào backlog.
 - [ ] **Backlog — Đồng ý xử lý DLCN khi đăng ký qua `/api/auth/register`** *(từ `W2-BE2`)*: Tài khoản PH tạo từ `/api/auth/register` hiện có `dongYXuLyDuLieu = null`; `W2-BE2` tạm chỉ chặn `400` khi `dongYXuLyDuLieu === false` để không kẹt luồng tạo HV/YC. Cần bổ sung bước xác nhận đồng ý DLCN ở `/auth/register` hoặc API cập nhật riêng sau MVP.
-- [ ] **Backlog — Hủy yêu cầu ở `DA_DE_XUAT` / `DANG_HOC_THU`** *(từ `W3-BE1`)*: sơ đồ B1 cho phép nhưng `PATCH /requests/:id/status` hiện chỉ hủy được ở `MOI`, `DA_TU_VAN`, `DANG_TIM_GS`. Nếu mở thêm thì phải đóng lời mời đang chờ gia sư trong cùng giao dịch.
+- [ ] **Backlog — Hủy yêu cầu ở `DA_DE_XUAT` / `DANG_HOC_THU`** *(từ PR #23)*: sơ đồ B1 cho phép nhưng `PATCH /requests/:id/status` hiện chỉ hủy được ở `MOI`, `DA_TU_VAN`, `DANG_TIM_GS`. Nếu mở thêm thì phải đóng lời mời đang chờ gia sư trong cùng giao dịch.
 
 ---
 
@@ -178,7 +178,7 @@ Tài liệu tập trung các **lưu ý giao cắt giữa các thành viên** đ�
 | [#15](https://github.com/LDukeH/peasy-edu/pull/15) | `W2-BE1` | `feat/w2-be-tutors` | Đức (`broccoli2609`) | 2026-11-26 |
 | [#19](https://github.com/LDukeH/peasy-edu/pull/19) | `W2-BE2` | `feat/w2-be-parents-students-requests` | Tuấn (`kdr1416`) | 2026-11-29 |
 | [#21](https://github.com/LDukeH/peasy-edu/pull/21) | `W3-C1` | `contract/w3-matching` | Đức (`broccoli2609`) | 2026-11-30 |
-| *(điền số khi mở PR)* | `W3-BE1` | `feat/w3-be-matching` | Đức (`broccoli2609`) | 2026-12-01 |
+| [#23](https://github.com/LDukeH/peasy-edu/pull/23) | `W3-BE1` | `feat/w3-be-matching` | Đức (`broccoli2609`) | 2026-12-01 |
 
 ---
 
