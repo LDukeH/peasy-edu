@@ -129,7 +129,11 @@ Tài liệu tập trung các **lưu ý giao cắt giữa các thành viên** đ�
 ### ⚙️ BE
 
 #### `W3-C2` — Contract: Lớp học, Lịch cố định & Sinh buổi *(BE2)*
-- [ ] **Quy ước `thu` theo chuẩn ISO** *(từ PR #10)*: Thống nhất dùng `1` = Thứ Hai … `6` = Thứ Bảy, `7` = Chủ nhật cho `LichHocCoDinh` để đồng bộ với `LichRanh` (`W2-C1`).
+- [x] **Quy ước `thu` theo chuẩn ISO** *(từ PR #10)*: Thống nhất dùng `1` = Thứ Hai … `6` = Thứ Bảy, `7` = Chủ nhật cho `LichHocCoDinh` để đồng bộ với `LichRanh` (`W2-C1`).
+- [x] **Contract W3-C2** *(nhánh `contract/w3-classes-schedules`)*: 7 operation trên 5 path (`/api/classes`, `/api/classes/{id}`, `/api/classes/{id}/trial-result`, `/api/classes/{id}/schedules`, `/api/classes/{id}/schedules/generate`); controller hiện chỉ ném `501 Not Implemented`, không có service/business logic/Prisma mới. `PATCH /classes/:id` và `PATCH /classes/:id/status` đẩy sang Tuần 4.
+- [ ] **BE logic (`W3-BE2`) — Tạo lớp & kết quả học thử**: `POST /api/classes` gộp `loaiTao: HOC_THU | CHINH_THUC` (cả 2 đều đòi hỏi `YeuCau` đang ở `DANG_HOC_THU` sau khi gia sư `NHAN` ở `W3-C1`); nhận 1 mức `hocPhiMoiBuoi` chung cho mọi học viên trong `YeuCau` (bất biến `thuLaoMoiBuoi <= hocPhiMoiBuoi * soHocVien`). `CHINH_THUC` cấm `buoiHocThu`, mở thẳng `DANG_HOC` và chuyển `YeuCau → THANH_CONG`. `POST /api/classes/:id/trial-result` xử lý `DAT` (100% HP/100% TL, lớp → `DANG_HOC`, YC → `THANH_CONG`) và `KHONG_DAT` (0% HP/50% TL, lớp → `HUY`, YC → `DANG_TIM_GS`).
+- [ ] **BE logic (`W3-BE2`) — Bẫy `@@unique([lopHocId, thoiGianBatDau])` khi đổi lịch qua lại**: Index hiện tại trong `schema.prisma` không phải partial index (`WHERE trangThai != 'HUY'`). Khi đổi lịch cố định (`PUT /classes/:id/schedules`) rồi đổi ngược về khung cũ đã có buổi `HUY`, cần xử lý tránh lỗi `P2002` khi sinh buổi (tái kích hoạt/cập nhật bản ghi `HUY` hoặc đề xuất migration partial index).
+- [ ] **FE & BE (`W3-BE2`) — Ẩn giá chéo theo vai trò & S05**: Trên `GET /api/classes` và `GET /api/classes/:id`, `hocPhiMoiBuoi` trả `null` cho `GIA_SU` và `thuLaoMoiBuoi` trả `null` cho `PHU_HUYNH`. Lỗi trùng lịch S05 (`POST /classes`, `POST /classes/:id/schedules/generate`) trả `409` theo `ScheduleConflictErrorDto` (kế thừa `ErrorResponseDto`, thêm `code` + `chiTietTrung[]`, rollback toàn bộ); cảnh báo đệm di chuyển `< 30 phút` giữa 2 buổi `TAI_NHA` khác địa điểm trả trong `canhBao[]` ở `200`/`201`.
 
 ---
 
