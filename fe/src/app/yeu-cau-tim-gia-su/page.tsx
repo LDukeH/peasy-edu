@@ -36,6 +36,7 @@ import {
 } from "@/lib/subject-catalog";
 import { cn } from "@/lib/utils";
 import { PHONE_ERROR, isValidPhone, normalizePhone } from "@/lib/yeu-cau/data";
+import { isMockingEnabled } from "@/mocks/init";
 import {
   fmtIsoDate,
   taoYeuCau,
@@ -205,7 +206,9 @@ function PublicRequestIntakeContent() {
 
     const cleanPhone = normalizePhone(f.soDienThoai);
     // ISS-006: Không tự động gộp vào hồ sơ cũ theo SĐT chưa xác thực — trả cảnh báo 409 mời Đăng nhập
-    const existingLocal = timHoSoTheoSdt(cleanPhone, mock);
+    const existingLocal = isMockingEnabled
+      ? timHoSoTheoSdt(cleanPhone, mock)
+      : undefined;
     if (existingLocal) {
       setDuplicatePhoneConflict(true);
       return;
@@ -273,6 +276,10 @@ function PublicRequestIntakeContent() {
         window.scrollTo({ top: 0, behavior: "smooth" });
         return;
       }
+      if (!isMockingEnabled) {
+        setSubmitError("Không thể gửi yêu cầu. Vui lòng thử lại sau.");
+        return;
+      }
     } catch (err: unknown) {
       const status = (err as { status?: number; response?: { status?: number } })?.status ??
         (err as { response?: { status?: number } })?.response?.status;
@@ -280,7 +287,10 @@ function PublicRequestIntakeContent() {
         setDuplicatePhoneConflict(true);
         return;
       }
-      // Offline / demo fallback into local store
+      if (!isMockingEnabled) {
+        setSubmitError("Không thể gửi yêu cầu. Vui lòng thử lại sau.");
+        return;
+      }
     }
 
     const formSnapshot: YeuCauForm = {

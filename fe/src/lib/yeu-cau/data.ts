@@ -297,12 +297,30 @@ export function formatBudgetRange(min: number, max: number): string {
   return `${target.toLocaleString("vi-VN")} ₫`;
 }
 
+function formatLocalDateIso(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
 /** Tính nhãn khẩn cấp dựa trên SLA tiếp nhận hoặc ngày bắt đầu gần (OQ-06) */
 export function tinhNhanKhanCap(row: YeuCauRow): string | null {
   if (!choPhepTacDongYeuCau(row.trangThai)) return null;
   if (!row.phuTrach) return "Chưa phân công";
   if (row.trangThai === "MOI") return "Cần tư vấn (24h)";
-  if (row.ngayMuonBatDauIso && row.ngayMuonBatDauIso <= "2026-11-05") {
+  const today = new Date();
+  const latestUrgentDate = new Date(
+    today.getFullYear(),
+    today.getMonth(),
+    today.getDate() + 7,
+  );
+  const startDate = row.ngayMuonBatDauIso;
+  if (
+    startDate &&
+    startDate >= formatLocalDateIso(today) &&
+    startDate <= formatLocalDateIso(latestUrgentDate)
+  ) {
     return "Sắp đến ngày học";
   }
   return null;
