@@ -29,6 +29,11 @@ const phuHuynhUser: AuthUser = {
   tenDangNhap: '0901234567',
   vaiTro: VaiTro.PHU_HUYNH,
 };
+const quanLyUser: AuthUser = {
+  id: 3,
+  tenDangNhap: 'quanly01',
+  vaiTro: VaiTro.QUAN_LY,
+};
 
 const monToan = {
   id: 1,
@@ -428,6 +433,13 @@ describe('RequestsService', () => {
   });
 
   describe('update', () => {
+    it('QUAN_LY không được sửa yêu cầu', async () => {
+      await expect(
+        service.update(1, { nhuCau: { mucTieu: 'Mới' } }, quanLyUser),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(prisma.yeuCau.findUnique).not.toHaveBeenCalled();
+    });
+
     it('trạng thái không thuộc 3 trạng thái đầu → 409', async () => {
       prisma.yeuCau.findUnique.mockResolvedValue({
         ...banGhiYc,
@@ -437,6 +449,107 @@ describe('RequestsService', () => {
       await expect(
         service.update(1, { nhuCau: { mucTieu: 'Mới' } }, dieuPhoiUser),
       ).rejects.toBeInstanceOf(ConflictException);
+    });
+
+    it('điều phối viên có thể tự nhận yêu cầu chưa có người phụ trách', async () => {
+      const chuaPhanCong = { ...banGhiYc, nhanVienPhuTrachId: null };
+      prisma.yeuCau.findUnique.mockResolvedValue(chuaPhanCong);
+      tx.yeuCau.updateMany.mockResolvedValue({ count: 1 });
+      tx.yeuCau.findUniqueOrThrow.mockResolvedValue({
+        ...chuaPhanCong,
+        nhanVienPhuTrachId: 5,
+      });
+
+      await service.update(1, { nhanVienPhuTrachId: 5 }, dieuPhoiUser);
+
+      expect(tx.yeuCau.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            id: 1,
+            nhanVienPhuTrachId: null,
+          }),
+          data: expect.objectContaining({ nhanVienPhuTrachId: 5 }),
+        }),
+      );
+    });
+
+    it('không cho điều phối viên nhận yêu cầu chưa phân công cho người khác', async () => {
+      prisma.yeuCau.findUnique.mockResolvedValue({
+        ...banGhiYc,
+        nhanVienPhuTrachId: null,
+      });
+
+      await expect(
+        service.update(1, { nhanVienPhuTrachId: 6 }, dieuPhoiUser),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(tx.yeuCau.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('chỉ chủ sở hữu hiện tại được bàn giao và phải ghi lý do vào nhật ký', async () => {
+      prisma.yeuCau.findUnique.mockResolvedValue(banGhiYc);
+      prisma.nhanVien.findUnique.mockResolvedValue({
+        id: 6,
+        trangThai: 'HOAT_DONG',
+        taiKhoan: {
+          trangThai: 'HOAT_DONG',
+          vaiTro: { ma: VaiTro.DIEU_PHOI },
+        },
+      });
+      tx.yeuCau.updateMany.mockResolvedValue({ count: 1 });
+      tx.yeuCau.findUniqueOrThrow.mockResolvedValue({
+        ...banGhiYc,
+        nhanVienPhuTrachId: 6,
+      });
+
+      await service.update(
+        1,
+        { nhanVienPhuTrachId: 6, lyDo: '  Bàn giao ca trực  ' },
+        dieuPhoiUser,
+      );
+
+      expect(tx.yeuCau.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            nhanVienPhuTrachId: 5,
+          }),
+          data: expect.objectContaining({ nhanVienPhuTrachId: 6 }),
+        }),
+      );
+      const auditRows = tx.nhatKyThayDoi.createMany.mock.calls[0]?.[0].data;
+      expect(auditRows).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            truong: 'nhanVienPhuTrachId',
+            lyDo: 'Bàn giao ca trực',
+          }),
+        ]),
+      );
+    });
+
+    it('không cho điều phối viên khác bàn giao yêu cầu đang có chủ sở hữu', async () => {
+      prisma.yeuCau.findUnique.mockResolvedValue({
+        ...banGhiYc,
+        nhanVienPhuTrachId: 7,
+      });
+
+      await expect(
+        service.update(
+          1,
+          { nhanVienPhuTrachId: 6, lyDo: 'Bàn giao ca trực' },
+          dieuPhoiUser,
+        ),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(tx.yeuCau.updateMany).not.toHaveBeenCalled();
+      expect(tx.nhatKyThayDoi.createMany).not.toHaveBeenCalled();
+    });
+
+    it('yêu cầu lý do không rỗng khi bàn giao yêu cầu đang có người phụ trách', async () => {
+      prisma.yeuCau.findUnique.mockResolvedValue(banGhiYc);
+
+      await expect(
+        service.update(1, { nhanVienPhuTrachId: 6 }, dieuPhoiUser),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(tx.yeuCau.updateMany).not.toHaveBeenCalled();
     });
 
     it('kiểm tra TT 29 trên danh sách học viên của yêu cầu khi đổi môn', async () => {

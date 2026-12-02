@@ -160,6 +160,7 @@ describe('UpdateRequestDto', () => {
       { nhuCau: { mucTieu: 'Ôn thi' } },
       { nhuCau: { hinhThuc: 'TAI_NHA' } },
       { nhanVienPhuTrachId: 2 },
+      { nhanVienPhuTrachId: 2, lyDo: 'Bàn giao ca trực' },
       { nhuCau: { diaChi: null, ngayMuonBatDau: null, nganSachMoiBuoi: null } },
     ])
       expect(await loi(UpdateRequestDto, body)).toEqual([]);
@@ -175,6 +176,8 @@ describe('UpdateRequestDto', () => {
     { kenhTiepNhan: 'Zalo' },
     { trangThai: 'MOI' },
     { ma: 'YC00001' },
+    { nhanVienPhuTrachId: 2, lyDo: '   ' },
+    { nhanVienPhuTrachId: 2, lyDo: 'x'.repeat(501) },
   ])('chặn PATCH %j', async (b) => {
     expect(await loi(UpdateRequestDto, b)).not.toEqual([]);
   });

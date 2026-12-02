@@ -667,6 +667,12 @@ export class RequestsService {
     dto: UpdateRequestDto,
     user: AuthUser,
   ): Promise<RequestDetailDto> {
+    if (user.vaiTro !== VaiTro.DIEU_PHOI) {
+      throw new ForbiddenException(
+        'Chỉ nhân viên điều phối được sửa yêu cầu',
+      );
+    }
+
     const hienTai = await this.prisma.yeuCau.findUnique({
       where: { id },
       include: YEU_CAU_CHI_TIET_INCLUDE,
@@ -685,11 +691,49 @@ export class RequestsService {
       );
     }
 
+    const nhanVienMoiId = dto.nhanVienPhuTrachId;
+    const doiNguoiPhuTrach =
+      nhanVienMoiId !== undefined &&
+      nhanVienMoiId !== hienTai.nhanVienPhuTrachId;
+    const lyDo = dto.lyDo?.trim();
     if (
-      dto.nhanVienPhuTrachId !== undefined &&
-      dto.nhanVienPhuTrachId !== hienTai.nhanVienPhuTrachId
+      dto.lyDo !== undefined &&
+      (!lyDo || Array.from(lyDo).length > 500)
     ) {
-      await this.kiemTraNhanVienDieuPhoi(dto.nhanVienPhuTrachId);
+      throw new BadRequestException(
+        'Lý do bàn giao phải có nội dung và không quá 500 ký tự',
+      );
+    }
+    if (dto.lyDo !== undefined && !doiNguoiPhuTrach) {
+      throw new BadRequestException(
+        'Chỉ gửi lý do khi thay đổi người phụ trách',
+      );
+    }
+
+    if (doiNguoiPhuTrach) {
+      const nhanVienHienTai = await this.layNhanVienDieuPhoiCuaTaiKhoan(
+        user.id,
+      );
+      if (hienTai.nhanVienPhuTrachId === null) {
+        if (nhanVienMoiId !== nhanVienHienTai) {
+          throw new ForbiddenException(
+            'Bạn chỉ có thể nhận phụ trách yêu cầu cho chính mình',
+          );
+        }
+      } else {
+        if (hienTai.nhanVienPhuTrachId !== nhanVienHienTai) {
+          throw new ForbiddenException(
+            'Chỉ người đang phụ trách mới được bàn giao yêu cầu',
+          );
+        }
+        if (!lyDo) {
+          throw new BadRequestException(
+            'Cần nhập lý do bàn giao (1–500 ký tự)',
+          );
+        }
+      }
+
+      await this.kiemTraNhanVienDieuPhoi(nhanVienMoiId);
     }
 
     const nc = dto.nhuCau;
@@ -827,6 +871,9 @@ export class RequestsService {
             monHocId: hienTai.monHocId,
             capHoc: hienTai.capHoc,
           }),
+          ...(doiNguoiPhuTrach && {
+            nhanVienPhuTrachId: hienTai.nhanVienPhuTrachId,
+          }),
         },
         data: duLieuDb,
       });
@@ -845,6 +892,9 @@ export class RequestsService {
             truong: muc.truong,
             giaTriCu: muc.giaTriCu,
             giaTriMoi: muc.giaTriMoi,
+            ...(muc.truong === 'nhanVienPhuTrachId' && {
+              lyDo: lyDo ?? null,
+            }),
           }),
         ),
       });
@@ -1001,6 +1051,28 @@ export class RequestsService {
     ) {
       throw new BadRequestException(
         'Nhân viên phụ trách phải là nhân viên điều phối đang hoạt động',
+      );
+    }
+    return nv.id;
+  }
+
+  private async layNhanVienDieuPhoiCuaTaiKhoan(
+    taiKhoanId: number,
+  ): Promise<number> {
+    const nv = await this.prisma.nhanVien.findFirst({
+      where: {
+        taiKhoanId,
+        trangThai: TrangThaiTaiKhoan.HOAT_DONG,
+        taiKhoan: {
+          trangThai: TrangThaiTaiKhoan.HOAT_DONG,
+          vaiTro: { ma: VaiTro.DIEU_PHOI },
+        },
+      },
+      select: { id: true },
+    });
+    if (!nv) {
+      throw new ForbiddenException(
+        'Tài khoản không có hồ sơ nhân viên điều phối đang hoạt động',
       );
     }
     return nv.id;
