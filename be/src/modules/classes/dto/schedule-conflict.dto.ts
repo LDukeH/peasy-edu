@@ -1,5 +1,4 @@
-import { ApiProperty, OmitType } from '@nestjs/swagger';
-import { ErrorResponseDto } from '../../../common/dto/error-response.dto.js';
+import { ApiProperty } from '@nestjs/swagger';
 import {
   DoiTuongTrungLich,
   LoaiCanhBaoLich,
@@ -89,12 +88,16 @@ export class ScheduleConflictItemDto {
  * Phản hồi lỗi 409 Conflict mở rộng từ ErrorResponseDto cho màn hình trùng lịch S05.
  * Giữ nguyên statusCode/message/error để tương thích error handler chung của FE.
  */
-export class ScheduleConflictErrorDto extends OmitType(ErrorResponseDto, [
-  'statusCode',
-  'error',
-] as const) {
+export class ScheduleConflictErrorDto {
   @ApiProperty({ type: 'integer', example: 409 })
   statusCode: number;
+
+  @ApiProperty({
+    description: 'Thông báo lỗi tổng quát cho xung đột lịch hoặc sai trạng thái',
+    oneOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }],
+    example: 'Buổi học dự kiến bị trùng lịch gia sư',
+  })
+  message: string | string[];
 
   @ApiProperty({ example: 'Conflict' })
   error: string;

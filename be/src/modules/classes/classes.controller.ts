@@ -78,7 +78,7 @@ export class ClassesController {
   @ApiBadRequestResponse({
     type: ErrorResponseDto,
     description:
-      'Dữ liệu không hợp lệ, thiếu diaDiem/urlHocOnline theo hình thức, thiếu/thừa buoiHocThu theo loaiTao, hoặc vi phạm thuLaoMoiBuoi <= tổng học phí',
+      'Dữ liệu không hợp lệ, thiếu diaDiem/urlHocOnline theo hình thức, thiếu/thừa buoiHocThu theo loaiTao, thoiLuongPhut kế thừa từ yêu cầu gốc nằm ngoài [60, 90, 120, 150, 180], hoặc vi phạm thuLaoMoiBuoi <= tổng học phí',
   })
   @ApiUnauthorizedResponse(CHUA_DANG_NHAP)
   @ApiForbiddenResponse({

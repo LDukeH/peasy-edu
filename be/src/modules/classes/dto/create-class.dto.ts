@@ -193,7 +193,7 @@ export class CreateClassDto {
     type: 'integer',
     enum: [60, 90, 120, 150, 180],
     description:
-      'Thời lượng mỗi buổi (phút; mặc định kế thừa từ yêu cầu gốc nếu thuộc các mốc hợp lệ)',
+      'Thời lượng mỗi buổi (phút; mặc định kế thừa từ yêu cầu gốc, trả 400 nếu bỏ trống mà thoiLuongPhut của yêu cầu gốc nằm ngoài [60, 90, 120, 150, 180])',
     example: 90,
   })
   @IsOptional()

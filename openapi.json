@@ -3853,7 +3853,7 @@
             }
           },
           "400": {
-            "description": "Dữ liệu không hợp lệ, thiếu diaDiem/urlHocOnline theo hình thức, thiếu/thừa buoiHocThu theo loaiTao, hoặc vi phạm thuLaoMoiBuoi <= tổng học phí",
+            "description": "Dữ liệu không hợp lệ, thiếu diaDiem/urlHocOnline theo hình thức, thiếu/thừa buoiHocThu theo loaiTao, thoiLuongPhut kế thừa từ yêu cầu gốc nằm ngoài [60, 90, 120, 150, 180], hoặc vi phạm thuLaoMoiBuoi <= tổng học phí",
             "content": {
               "application/json": {
                 "schema": {
@@ -8683,7 +8683,7 @@
               150,
               180
             ],
-            "description": "Thời lượng mỗi buổi (phút; mặc định kế thừa từ yêu cầu gốc nếu thuộc các mốc hợp lệ)",
+            "description": "Thời lượng mỗi buổi (phút; mặc định kế thừa từ yêu cầu gốc, trả 400 nếu bỏ trống mà thoiLuongPhut của yêu cầu gốc nằm ngoài [60, 90, 120, 150, 180])",
             "example": 90
           },
           "ngayBatDau": {
@@ -9469,8 +9469,12 @@
       "ScheduleConflictErrorDto": {
         "type": "object",
         "properties": {
+          "statusCode": {
+            "type": "integer",
+            "example": 409
+          },
           "message": {
-            "description": "Thông báo lỗi; lỗi validate (400) trả về mảng, các lỗi khác trả về chuỗi",
+            "description": "Thông báo lỗi tổng quát cho xung đột lịch hoặc sai trạng thái",
             "oneOf": [
               {
                 "type": "string"
@@ -9482,13 +9486,7 @@
                 }
               }
             ],
-            "example": [
-              "soDienThoai phải gồm 10 chữ số, bắt đầu bằng 0"
-            ]
-          },
-          "statusCode": {
-            "type": "integer",
-            "example": 409
+            "example": "Buổi học dự kiến bị trùng lịch gia sư"
           },
           "error": {
             "type": "string",
@@ -9512,8 +9510,8 @@
           }
         },
         "required": [
-          "message",
           "statusCode",
+          "message",
           "error",
           "code",
           "chiTietTrung"
