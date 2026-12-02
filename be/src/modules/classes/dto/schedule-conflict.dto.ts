@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, OmitType } from '@nestjs/swagger';
 import { ErrorResponseDto } from '../../../common/dto/error-response.dto.js';
 import {
   DoiTuongTrungLich,
@@ -89,7 +89,16 @@ export class ScheduleConflictItemDto {
  * Phản hồi lỗi 409 Conflict mở rộng từ ErrorResponseDto cho màn hình trùng lịch S05.
  * Giữ nguyên statusCode/message/error để tương thích error handler chung của FE.
  */
-export class ScheduleConflictErrorDto extends ErrorResponseDto {
+export class ScheduleConflictErrorDto extends OmitType(ErrorResponseDto, [
+  'statusCode',
+  'error',
+] as const) {
+  @ApiProperty({ type: 'integer', example: 409 })
+  statusCode: number;
+
+  @ApiProperty({ example: 'Conflict' })
+  error: string;
+
   @ApiProperty({
     enum: MaLoiTrungLich,
     enumName: 'MaLoiTrungLich',
@@ -102,7 +111,7 @@ export class ScheduleConflictErrorDto extends ErrorResponseDto {
   @ApiProperty({
     type: [ScheduleConflictItemDto],
     description:
-      'Danh sách các ca trùng (gia sư và/hoặc học viên). Mảng rỗng khi rơi vào fallback DB 23P01 hoặc lỗi trạng thái.',
+      'Danh sách các ca trùng (gia sư và/hoặc học viên). Mảng rỗng khi lỗi trạng thái (TRANG_THAI_KHONG_HOP_LE); khi rơi vào fallback DB 23P01 (LICH_TRUNG_DB) có thể rỗng hoặc chỉ chứa khung đề xuất (các trường buổi đang trùng = null).',
   })
   chiTietTrung: ScheduleConflictItemDto[];
 }

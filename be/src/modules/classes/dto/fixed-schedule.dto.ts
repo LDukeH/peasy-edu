@@ -14,16 +14,12 @@ import {
   ValidateBy,
   ValidateNested,
 } from 'class-validator';
-import { NGAY_YYYY_MM_DD } from '../../../common/dto/ngay.js';
+import { GIO_PHUT_REGEX, NGAY_YYYY_MM_DD } from '../../../common/dto/ngay.js';
+import { laObjectThuan } from '../../../common/dto/object.js';
 import { ClassSessionSummaryDto } from './class-session-summary.dto.js';
 import { TravelBufferWarningDto } from './schedule-conflict.dto.js';
 
-/** Giờ dạng HH:mm (24 giờ), giờ Việt Nam. */
-export const GIO_PHUT_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
-
-function laObjectThuan(value: unknown): boolean {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
+export { GIO_PHUT_REGEX };
 
 /** Chặn mảng lồng, null hoặc giá trị nguyên thủy trong mảng DTO lồng nhau. */
 function PhanTuLaObject(): PropertyDecorator {
@@ -163,13 +159,13 @@ export class ReplaceClassSchedulesDto {
   @ApiProperty({
     type: [FixedScheduleInputDto],
     minItems: 1,
-    maxItems: 5,
+    maxItems: 7,
     description:
-      'Toàn bộ khung giờ cố định hằng tuần (1–5 buổi/tuần, số phần tử phải khớp soBuoiMoiTuan của lớp, không chồng giờ cùng thứ)',
+      'Toàn bộ khung giờ cố định hằng tuần (1–7 buổi/tuần, số phần tử phải khớp soBuoiMoiTuan của lớp, không chồng giờ cùng thứ)',
   })
   @IsArray()
   @ArrayMinSize(1)
-  @ArrayMaxSize(5)
+  @ArrayMaxSize(7)
   @PhanTuLaObject()
   @ValidateNested({ each: true })
   @Type(() => FixedScheduleInputDto)

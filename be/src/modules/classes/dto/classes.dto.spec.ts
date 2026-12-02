@@ -42,8 +42,9 @@ describe('CreateClassDto', () => {
         loaiTao: 'HOC_THU',
         hinhThuc: 'ONLINE',
         urlHocOnline: 'https://meet.google.com/abc-defg-hij',
-        soBuoiMoiTuan: 2,
+        soBuoiMoiTuan: 7,
         thoiLuongPhut: 90,
+        mucTieu: 'a'.repeat(2000),
         buoiHocThu: {
           ngay: '2026-12-05',
           gioBatDau: '18:00',
@@ -88,15 +89,16 @@ describe('CreateClassDto', () => {
     }
   });
 
-  it('chặn đơn giá, số buổi/tuần, thời lượng, URL không hợp lệ và trường lạ', async () => {
+  it('chặn đơn giá, số buổi/tuần, thời lượng, URL, mục tiêu không hợp lệ và trường lạ', async () => {
     expect(
       await loi(CreateClassDto, {
         ...CREATE_HOC_THU_HOP_LE,
         hocPhiMoiBuoi: 500,
         thuLaoMoiBuoi: 0,
-        soBuoiMoiTuan: 6,
+        soBuoiMoiTuan: 8,
         thoiLuongPhut: 45,
         urlHocOnline: 'meet.google.com/abc',
+        mucTieu: 'a'.repeat(2001),
       }),
     ).toEqual([
       'hocPhiMoiBuoi',
@@ -104,7 +106,17 @@ describe('CreateClassDto', () => {
       'urlHocOnline',
       'soBuoiMoiTuan',
       'thoiLuongPhut',
+      'mucTieu',
     ]);
+
+    expect(
+      await loi(CreateClassDto, {
+        ...CREATE_HOC_THU_HOP_LE,
+        hocPhiMoiBuoi: 2_147_483_648,
+        thuLaoMoiBuoi: 2_147_483_648,
+        urlHocOnline: 'ftp://meet.example.com/room',
+      }),
+    ).toEqual(['hocPhiMoiBuoi', 'thuLaoMoiBuoi', 'urlHocOnline']);
 
     expect(
       await loi(CreateClassDto, {
@@ -202,24 +214,10 @@ describe('ListSchedulesQueryDto', () => {
 });
 
 describe('ReplaceClassSchedulesDto', () => {
-  it('nhận 1–5 khung giờ hợp lệ chuẩn ISO thu 1..7', async () => {
+  it('nhận 1–7 khung giờ hợp lệ chuẩn ISO thu 1..7', async () => {
     expect(
       await loi(ReplaceClassSchedulesDto, {
         hieuLucTuNgay: '2026-12-07',
-        lichHoc: [
-          { thu: 1, gioBatDau: '18:00', gioKetThuc: '19:30' },
-          { thu: 7, gioBatDau: '09:00', gioKetThuc: '10:30' },
-        ],
-      }),
-    ).toEqual([]);
-  });
-
-  it('chặn mảng rỗng, quá 5 khung, phần tử không phải object, thu ngoài 1..7 hoặc giờ sai', async () => {
-    expect(await loi(ReplaceClassSchedulesDto, { lichHoc: [] })).toEqual([
-      'lichHoc',
-    ]);
-    expect(
-      await loi(ReplaceClassSchedulesDto, {
         lichHoc: [
           { thu: 1, gioBatDau: '18:00', gioKetThuc: '19:30' },
           { thu: 2, gioBatDau: '18:00', gioKetThuc: '19:30' },
@@ -227,6 +225,27 @@ describe('ReplaceClassSchedulesDto', () => {
           { thu: 4, gioBatDau: '18:00', gioKetThuc: '19:30' },
           { thu: 5, gioBatDau: '18:00', gioKetThuc: '19:30' },
           { thu: 6, gioBatDau: '18:00', gioKetThuc: '19:30' },
+          { thu: 7, gioBatDau: '09:00', gioKetThuc: '10:30' },
+        ],
+      }),
+    ).toEqual([]);
+  });
+
+  it('chặn mảng rỗng, quá 7 khung, phần tử không phải object, thu ngoài 1..7 hoặc giờ sai', async () => {
+    expect(await loi(ReplaceClassSchedulesDto, { lichHoc: [] })).toEqual([
+      'lichHoc',
+    ]);
+    expect(
+      await loi(ReplaceClassSchedulesDto, {
+        lichHoc: [
+          { thu: 1, gioBatDau: '08:00', gioKetThuc: '09:30' },
+          { thu: 1, gioBatDau: '18:00', gioKetThuc: '19:30' },
+          { thu: 2, gioBatDau: '18:00', gioKetThuc: '19:30' },
+          { thu: 3, gioBatDau: '18:00', gioKetThuc: '19:30' },
+          { thu: 4, gioBatDau: '18:00', gioKetThuc: '19:30' },
+          { thu: 5, gioBatDau: '18:00', gioKetThuc: '19:30' },
+          { thu: 6, gioBatDau: '18:00', gioKetThuc: '19:30' },
+          { thu: 7, gioBatDau: '09:00', gioKetThuc: '10:30' },
         ],
       }),
     ).toEqual(['lichHoc']);

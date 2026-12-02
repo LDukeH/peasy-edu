@@ -17,17 +17,13 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
-import { NGAY_YYYY_MM_DD } from '../../../common/dto/ngay.js';
+import { GIO_PHUT_REGEX, NGAY_YYYY_MM_DD } from '../../../common/dto/ngay.js';
+import { laObjectThuan } from '../../../common/dto/object.js';
 import { LoaiTaoLop } from '../../../common/enums/lop-hoc.enum.js';
 import { HinhThucHoc } from '../../../common/enums/yeu-cau.enum.js';
 import { ClassSessionSummaryDto } from './class-session-summary.dto.js';
 import { ClassDetailDto } from './class.dto.js';
-import { GIO_PHUT_REGEX } from './fixed-schedule.dto.js';
 import { TravelBufferWarningDto } from './schedule-conflict.dto.js';
-
-function laObjectThuan(value: unknown): boolean {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 /**
  * buoiHocThu bắt buộc là object khi loaiTao = HOC_THU (hoặc bỏ trống);
@@ -123,23 +119,27 @@ export class CreateClassDto {
   @ApiProperty({
     type: 'integer',
     minimum: 1000,
+    maximum: 2147483647,
     description:
       'Học phí mỗi buổi (VNĐ), áp dụng chung cho mọi học viên thuộc yêu cầu (MVP)',
     example: 250000,
   })
   @IsInt()
   @Min(1000)
+  @Max(2_147_483_647)
   hocPhiMoiBuoi: number;
 
   @ApiProperty({
     type: 'integer',
     minimum: 1000,
+    maximum: 2147483647,
     description:
       'Thù lao gia sư mỗi buổi (VNĐ); phải thỏa bất biến thuLaoMoiBuoi <= hocPhiMoiBuoi * soHocVien',
     example: 180000,
   })
   @IsInt()
   @Min(1000)
+  @Max(2_147_483_647)
   thuLaoMoiBuoi: number;
 
   @ApiPropertyOptional({
@@ -172,27 +172,28 @@ export class CreateClassDto {
   })
   @IsOptional()
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
-  @IsUrl({ require_protocol: true })
+  @IsUrl({ protocols: ['http', 'https'], require_protocol: true })
   @MaxLength(500)
   urlHocOnline?: string;
 
   @ApiPropertyOptional({
     type: 'integer',
     minimum: 1,
-    maximum: 5,
+    maximum: 7,
     description: 'Số buổi/tuần (mặc định kế thừa từ yêu cầu gốc)',
     example: 2,
   })
   @IsOptional()
   @IsInt()
   @Min(1)
-  @Max(5)
+  @Max(7)
   soBuoiMoiTuan?: number;
 
   @ApiPropertyOptional({
     type: 'integer',
     enum: [60, 90, 120, 150, 180],
-    description: 'Thời lượng mỗi buổi (phút; mặc định kế thừa từ yêu cầu gốc)',
+    description:
+      'Thời lượng mỗi buổi (phút; mặc định kế thừa từ yêu cầu gốc nếu thuộc các mốc hợp lệ)',
     example: 90,
   })
   @IsOptional()
@@ -212,12 +213,12 @@ export class CreateClassDto {
   ngayBatDau: string;
 
   @ApiPropertyOptional({
-    maxLength: 500,
+    maxLength: 2000,
     example: 'Củng cố kiến thức hình học lớp 8',
   })
   @IsOptional()
   @IsString()
-  @MaxLength(500)
+  @MaxLength(2000)
   mucTieu?: string;
 
   @ApiPropertyOptional({
