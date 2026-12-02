@@ -9,9 +9,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-
-/** Giờ dạng HH:mm (24 giờ), giờ Việt Nam. */
-const GIO_PHUT = /^([01]\d|2[0-3]):[0-5]\d$/;
+import { GIO_PHUT_REGEX } from '../../../common/dto/ngay.js';
 
 /** Một khung giờ rảnh lặp lại hằng tuần (Mục 4.2.5, 6.2). */
 export class LichRanhInputDto {
@@ -31,18 +29,18 @@ export class LichRanhInputDto {
 
   @ApiProperty({
     description: 'Giờ bắt đầu HH:mm (giờ Việt Nam)',
-    pattern: GIO_PHUT.source,
+    pattern: GIO_PHUT_REGEX.source,
     example: '18:00',
   })
-  @Matches(GIO_PHUT, { message: 'gioBatDau phải có dạng HH:mm' })
+  @Matches(GIO_PHUT_REGEX, { message: 'gioBatDau phải có dạng HH:mm' })
   gioBatDau: string;
 
   @ApiProperty({
     description: 'Giờ kết thúc HH:mm, phải sau giờ bắt đầu trong cùng ngày',
-    pattern: GIO_PHUT.source,
+    pattern: GIO_PHUT_REGEX.source,
     example: '21:00',
   })
-  @Matches(GIO_PHUT, { message: 'gioKetThuc phải có dạng HH:mm' })
+  @Matches(GIO_PHUT_REGEX, { message: 'gioKetThuc phải có dạng HH:mm' })
   gioKetThuc: string;
 }
 
