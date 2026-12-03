@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Check, Circle } from "lucide-react";
 import { buttonClasses } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { useHocThu } from "@/lib/lop/store";
 import { QuyTrinhStepper } from "@/components/yeu-cau/quy-trinh-stepper";
 import {
   TRANG_THAI_YEU_CAU_LABEL,
@@ -71,6 +72,7 @@ export function DaGuiYeuCau({ record }: { record: YeuCauRecord }) {
       : y.nganSachMax !== null
         ? `${y.nganSachMax.toLocaleString("vi-VN")} ₫`
         : "—";
+  const hocThu = useHocThu(record.ma);
   const dangCho = record.trangThai === "MOI" || record.trangThai === "DA_TU_VAN";
   const guiLuc = record.guiLucText ?? record.ngayTiepNhan;
 
@@ -155,7 +157,12 @@ export function DaGuiYeuCau({ record }: { record: YeuCauRecord }) {
       </div>
 
       <div className="flex flex-wrap items-center gap-4">
-        <Link href="/gia-dinh/yeu-cau" className={buttonClasses("default")}>Xem tất cả yêu cầu</Link>
+        {hocThu && (
+          <Link href={`/gia-dinh/yeu-cau/${record.ma}/hoc-thu`} className={buttonClasses("default")}>
+            {hocThu.giaDinhXacNhanLuc ? "Xem lịch học thử" : "Xác nhận lịch học thử"}
+          </Link>
+        )}
+        <Link href="/gia-dinh/yeu-cau" className={buttonClasses(hocThu ? "outline" : "default")}>Xem tất cả yêu cầu</Link>
         <Link href="/gia-dinh/yeu-cau/tao" className="text-sm text-[#116f7c] hover:underline">Tạo yêu cầu khác</Link>
       </div>
     </div>

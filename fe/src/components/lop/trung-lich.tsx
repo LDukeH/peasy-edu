@@ -1,0 +1,298 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { AlertTriangle } from "lucide-react";
+import { Button, buttonClasses } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
+import { Notice } from "@/components/ui/notice";
+import { cn } from "@/lib/utils";
+import { Card, Chip, KhongTimThay } from "@/components/lop/ui";
+import {
+  TRUNG_LICH_MINH_HOA,
+  goiYTrong,
+  gioTuPhut,
+  khungGio,
+  laNgayHopLe,
+  phutTuGio,
+  thuNgayVN,
+  timXungDot,
+  THU_LABEL,
+  thuCuaNgay,
+  type BuoiDeXuat,
+  type TrungLichCtx,
+  type XungDot,
+} from "@/lib/lop/data";
+import { huyTrungLich, kiemTraVaLuuDeXuat, useLopState, useTrungLich } from "@/lib/lop/store";
+import { useStoreReady } from "@/lib/yeu-cau/store";
+
+const inputCls = (loi: boolean) =>
+  cn(
+    "w-full rounded-lg bg-white px-3 py-2.5 text-sm leading-[22px] text-[#172b4d]",
+    loi ? "border-[1.5px] border-[#b81c1c]" : "border border-[#bac7d6]",
+  );
+
+/** Trục thời gian: lịch có sẵn, phần giao nhau và lịch đề xuất. */
+function DongThoiGian({ xd, de }: { xd: XungDot; de: BuoiDeXuat }) {
+  const s = phutTuGio(xd.buoi.gioBd);
+  const e = phutTuGio(xd.buoi.gioKt);
+  const bd = phutTuGio(de.gioBd);
+  const kt = phutTuGio(de.gioKt);
+  const lo = Math.floor(Math.min(s, bd) / 30) * 30;
+  const hi = Math.ceil(Math.max(e, kt) / 30) * 30;
+  const pos = (p: number) => ((p - lo) / (hi - lo)) * 100;
+  const bar = (tu: number, den: number) => ({ left: `${pos(tu)}%`, width: `${pos(den) - pos(tu)}%` });
+
+  // Nhãn trục: các mốc khác nhau, bỏ nhãn quá sát nhãn trước.
+  const moc = Array.from(new Set([s, bd, e, kt, xd.tuPhut, xd.denPhut])).sort((a, b) => a - b);
+  const nhan: number[] = [];
+  for (const m of moc) if (nhan.length === 0 || pos(m) - pos(nhan[nhan.length - 1]) >= 9) nhan.push(m);
+
+  return (
+    <div
+      role="img"
+      aria-label={`Lịch có sẵn ${khungGio(xd.buoi.gioBd, xd.buoi.gioKt)} chồng ${xd.phutTrung} phút với lịch đề xuất ${khungGio(de.gioBd, de.gioKt)}`}
+      className="flex flex-col gap-2 rounded-[8px] bg-[#f5f8fa] px-4 py-4"
+    >
+      <div className="relative h-5 text-xs text-[#52677d]" aria-hidden>
+        {nhan.map((m) => (
+          <span key={m} className="absolute -translate-x-1/2 whitespace-nowrap first:translate-x-0 last:-translate-x-full" style={{ left: `${pos(m)}%` }}>
+            {gioTuPhut(m)}
+          </span>
+        ))}
+      </div>
+      <div className="relative h-8" aria-hidden>
+        <div className="absolute inset-y-0 flex items-center rounded-[4px] bg-[#ddf2f4] px-2 text-xs font-semibold text-[#116f7c]" style={bar(s, e)}>
+          <span className="truncate">{xd.lopMa} · {khungGio(xd.buoi.gioBd, xd.buoi.gioKt)}</span>
+        </div>
+        <div className="absolute inset-y-0 rounded-r-[4px] bg-[#fdeeee]" style={bar(xd.tuPhut, xd.denPhut)} />
+      </div>
+      <div className="relative h-8" aria-hidden>
+        <div className="absolute inset-y-0 flex items-center whitespace-nowrap rounded-[4px] bg-[#fdeeee] px-2 text-xs font-semibold text-[#9f2424]" style={bar(xd.tuPhut, xd.denPhut)}>
+          <span className="truncate">Phần giao nhau · {khungGio(gioTuPhut(xd.tuPhut), gioTuPhut(xd.denPhut))}</span>
+        </div>
+      </div>
+      <div className="relative h-8" aria-hidden>
+        <div className="absolute inset-y-0 flex items-center rounded-[4px] bg-[#fdeeee] px-2 text-xs font-semibold text-[#9f2424]" style={bar(bd, kt)}>
+          <span className="truncate">{de.lopMa} · {khungGio(de.gioBd, de.gioKt)}</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ManHinh({ ctx, minhHoa, onBack }: { ctx: TrungLichCtx; minhHoa: boolean; onBack: () => void }) {
+  const router = useRouter();
+  const { buoi, lop } = useLopState();
+  const [daKiem, setDaKiem] = useState<BuoiDeXuat>(ctx.pending[ctx.index]);
+  const [ngay, setNgay] = useState(daKiem.ngay);
+  const [gioBd, setGioBd] = useState(daKiem.gioBd);
+  const [gioKt, setGioKt] = useState(daKiem.gioKt);
+  const [loi, setLoi] = useState("");
+  const [thongBao, setThongBao] = useState<{ tone: "success" | "warning"; text: string } | null>(null);
+
+  const xd = timXungDot(daKiem, ctx, buoi, lop);
+  const goiY = xd ? goiYTrong(daKiem, xd) : null;
+  const vi = xd?.vi === "GIA_SU" ? `Gia sư ${ctx.giaSuTen} (${ctx.giaSuMa})` : `Học viên ${ctx.hocVienTen} (${ctx.hocVienMa})`;
+  const soBuoiConLai = ctx.pending.length;
+
+  const kiemTra = () => {
+    setThongBao(null);
+    if (!laNgayHopLe(ngay)) return setLoi("Chọn ngày học hợp lệ.");
+    if (Number.isNaN(phutTuGio(gioBd)) || Number.isNaN(phutTuGio(gioKt))) return setLoi("Nhập đủ giờ bắt đầu và giờ kết thúc.");
+    if (phutTuGio(gioKt) <= phutTuGio(gioBd)) return setLoi("Giờ kết thúc phải sau giờ bắt đầu.");
+    setLoi("");
+    const daSua: BuoiDeXuat = { ...daKiem, ngay, gioBd, gioKt };
+
+    if (minhHoa) {
+      // Chế độ minh hoạ: chỉ kiểm tra cục bộ, không ghi dữ liệu.
+      const con = timXungDot(daSua, ctx, buoi, lop);
+      setDaKiem(daSua);
+      if (!con) setThongBao({ tone: "success", text: "Không còn trùng lịch. (Dữ liệu minh hoạ — không có gì được lưu.)" });
+      return;
+    }
+    // → BE: PATCH/POST buổi học; 409 + bản ghi trùng nếu vẫn trùng giờ
+    const r = kiemTraVaLuuDeXuat(daSua);
+    if (r.ok) {
+      router.push(`/dieu-phoi/lop/${r.lopMa}`);
+    } else if (r.reason === "VAN_TRUNG") {
+      // ctx trong store đã được cập nhật → `key` ở component cha dựng lại màn với buổi trùng kế tiếp.
+    } else {
+      setLoi("Không còn lịch nào đang chờ xử lý. Hãy sinh buổi lại từ trang chi tiết lớp.");
+    }
+  };
+
+  return (
+    <div className="mx-auto flex max-w-[1180px] flex-col gap-5">
+      <div className="grid grid-cols-1 items-center gap-3 sm:grid-cols-[1fr_auto_1fr]">
+        <Button variant="outline" className="self-start sm:justify-self-start" onClick={onBack}>← Quay lại</Button>
+        <h1 className="text-center text-[28px] font-semibold leading-[40px] text-[#172b4d]">Trùng lịch, không thể lưu</h1>
+        <div className="sm:justify-self-end"><Chip tone="warning">Cảnh báo trùng lịch</Chip></div>
+      </div>
+
+      {xd ? (
+        <div role="alert" className="flex flex-col gap-1 rounded-[8px] bg-[#fdeeee] px-5 py-4 text-sm leading-[22px] text-[#9f2424]">
+          <p className="font-semibold">
+            Khung giờ trùng từ {gioTuPhut(xd.tuPhut)} đến {gioTuPhut(xd.denPhut)} ({xd.phutTrung} phút)
+          </p>
+          <p>
+            {vi} đã có lớp {xd.lopMa} ({THU_LABEL[thuCuaNgay(xd.buoi.ngay)]} {khungGio(xd.buoi.gioBd, xd.buoi.gioKt)}), chồng {xd.phutTrung} phút với lịch đề xuất {daKiem.lopMa} ({khungGio(daKiem.gioBd, daKiem.gioKt)}).
+          </p>
+        </div>
+      ) : (
+        <Notice tone="success" title="Không còn trùng lịch">Lịch đề xuất không chồng giờ với lịch đã có.</Notice>
+      )}
+
+      {ctx.pending.length > 1 && (
+        <p className="text-xs text-[#52677d]">
+          Lô đang sinh có {soBuoiConLai} buổi — chưa lưu buổi nào cho đến khi xử lý hết các buổi trùng. Đang xử lý buổi {ctx.pending[ctx.index].so} · {thuNgayVN(ctx.pending[ctx.index].ngay)}.
+        </p>
+      )}
+
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[1fr_320px]">
+        <div className="flex min-w-0 flex-col gap-5">
+          <Card title="Hai lịch đang chồng nhau">
+            {xd ? (
+              <>
+                <div className="overflow-x-auto rounded-[8px] border border-[#dce4eb]">
+                  <table className="w-full min-w-[480px] border-collapse text-sm">
+                    <thead>
+                      <tr className="bg-[#eaf0f5] text-left text-[#172b4d]">
+                        <th className="px-4 py-3.5 font-semibold">Bản ghi</th>
+                        <th className="px-4 py-3.5 font-semibold">Thời gian · {thuNgayVN(daKiem.ngay)}</th>
+                        <th className="px-4 py-3.5 font-semibold">Kết quả</th>
+                      </tr>
+                    </thead>
+                    <tbody className="text-[#33465c]">
+                      <tr className="bg-white">
+                        <td className="px-4 py-4 font-semibold text-[#172b4d]">{xd.lopMa} · Lịch có sẵn</td>
+                        <td className="px-4 py-4">{khungGio(xd.buoi.gioBd, xd.buoi.gioKt)}</td>
+                        <td className="px-4 py-4">Giữ nguyên</td>
+                      </tr>
+                      <tr className="border-t border-[#eaf0f5] bg-[#f9fbfc]">
+                        <td className="px-4 py-4 font-semibold text-[#172b4d]">{daKiem.lopMa} · Đề xuất</td>
+                        <td className="px-4 py-4">{khungGio(daKiem.gioBd, daKiem.gioKt)}</td>
+                        <td className="px-4 py-4">Không thể lưu</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+                <DongThoiGian xd={xd} de={daKiem} />
+              </>
+            ) : (
+              <p className="text-sm text-[#52677d]">Không có lịch nào chồng với đề xuất {khungGio(daKiem.gioBd, daKiem.gioKt)}.</p>
+            )}
+          </Card>
+
+          <Card title="Quy tắc xác định chồng giờ">
+            <p className="text-sm font-semibold leading-[22px] text-[#33465c]">
+              Hai lịch bị coi là chồng giờ khi lịch này bắt đầu trước lúc lịch kia kết thúc, và ngược lại.
+            </p>
+            <p className="text-sm leading-[22px] text-[#33465c]">Không lưu hai buổi chồng giờ của cùng gia sư hoặc cùng học viên.</p>
+          </Card>
+        </div>
+
+        <aside className="flex flex-col gap-5">
+          <Card title="Xử lý đề xuất" className="gap-4">
+            <div>{xd ? <Chip tone="danger">Bị chặn lưu</Chip> : <Chip tone="success">Có thể lưu</Chip>}</div>
+            <Field label="Gia sư" value={`${ctx.giaSuMa} · ${ctx.giaSuTen}`} readOnly />
+            <Field
+              label="Ngày học *"
+              type="date"
+              value={ngay}
+              onChange={(e) => setNgay(e.target.value)}
+              hint={laNgayHopLe(ngay) ? thuNgayVN(ngay) : undefined}
+            />
+            <div className="flex flex-col gap-1.5">
+              <p id="khung-gio-label" className="text-xs leading-[18px] text-[#52677d]">Khung giờ đề xuất *</p>
+              <div className="grid grid-cols-2 gap-2" role="group" aria-labelledby="khung-gio-label">
+                <input
+                  type="time"
+                  aria-label="Giờ bắt đầu"
+                  value={gioBd}
+                  onChange={(e) => setGioBd(e.target.value)}
+                  aria-invalid={!!xd}
+                  className={inputCls(!!xd)}
+                />
+                <input
+                  type="time"
+                  aria-label="Giờ kết thúc"
+                  value={gioKt}
+                  onChange={(e) => setGioKt(e.target.value)}
+                  aria-invalid={!!xd}
+                  className={inputCls(!!xd)}
+                />
+              </div>
+              {xd && goiY && (
+                <p role="alert" className="text-xs leading-[18px] text-[#b81c1c]">
+                  Trùng {gioTuPhut(xd.tuPhut)}–{gioTuPhut(xd.denPhut)} · Gợi ý trống: {goiY.gioBd}–{goiY.gioKt}
+                </p>
+              )}
+              {xd && goiY && (
+                <button
+                  type="button"
+                  className="self-start text-xs font-semibold text-[#116f7c] hover:underline"
+                  onClick={() => {
+                    setGioBd(goiY.gioBd);
+                    setGioKt(goiY.gioKt);
+                  }}
+                >
+                  Dùng khung giờ gợi ý
+                </button>
+              )}
+            </div>
+            {loi && <p role="alert" className="text-xs leading-[18px] text-[#b81c1c]">{loi}</p>}
+            {thongBao && <Notice tone={thongBao.tone} small>{thongBao.text}</Notice>}
+            <Button onClick={kiemTra}>Kiểm tra &amp; Lưu lại</Button>
+          </Card>
+
+          <section className="flex flex-col gap-1 rounded-[12px] bg-[#fff7de] px-5 py-4 text-sm leading-[22px] text-[#7a440a]">
+            <p className="flex items-center gap-2 font-semibold"><AlertTriangle className="h-4 w-4 shrink-0" aria-hidden /> Cảnh báo di chuyển là quy tắc riêng</p>
+            <p>Khác địa điểm, cách nhau dưới 30 phút: chỉ cảnh báo, không chặn xếp lịch.</p>
+          </section>
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+/** Màn S05 · Trùng lịch, không thể lưu — đọc ngữ cảnh do "Sinh buổi 4 tuần" để lại trong store. */
+export function TrungLichKhongTheLuu() {
+  const ready = useStoreReady();
+  const router = useRouter();
+  const ctx = useTrungLich();
+  const [minhHoa, setMinhHoa] = useState(false);
+
+  if (!ready) return null;
+  if (ctx) {
+    return (
+      <ManHinh
+        key={`${ctx.lopMa}-${ctx.luot}`}
+        ctx={ctx}
+        minhHoa={false}
+        onBack={() => {
+          huyTrungLich();
+          router.push(`/dieu-phoi/lop/${ctx.lopMa}`);
+        }}
+      />
+    );
+  }
+  if (minhHoa) {
+    return <ManHinh key="minh-hoa" ctx={TRUNG_LICH_MINH_HOA} minhHoa onBack={() => setMinhHoa(false)} />;
+  }
+  return (
+    <div className="mx-auto flex max-w-[640px] flex-col gap-4">
+      <KhongTimThay
+        tieuDe="Không có lịch nào đang bị chặn"
+        moTa="Màn này mở khi “Sinh buổi 4 tuần” phát hiện buổi trùng giờ của cùng gia sư hoặc học viên."
+        href="/dieu-phoi/lop"
+        nhanLienKet="Về danh sách lớp học"
+      />
+      <div className="flex flex-wrap items-center justify-center gap-3 text-sm">
+        <Link href="/dieu-phoi/lop/LP00824" className={buttonClasses("outline")}>Mở LP00824 để thử sinh buổi</Link>
+        <Button variant="outline" onClick={() => setMinhHoa(true)}>Xem dữ liệu minh hoạ</Button>
+      </div>
+    </div>
+  );
+}

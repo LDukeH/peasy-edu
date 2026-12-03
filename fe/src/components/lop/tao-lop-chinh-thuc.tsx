@@ -1,0 +1,255 @@
+"use client";
+
+import { useState, type ReactNode } from "react";
+import Link from "next/link";
+import { Check } from "lucide-react";
+import { Button, buttonClasses } from "@/components/ui/button";
+import { Field, SelectField, TextareaField } from "@/components/ui/field";
+import { Notice } from "@/components/ui/notice";
+import { cn } from "@/lib/utils";
+import { Card, Chip, Dong, KhongTimThay } from "@/components/lop/ui";
+import { QuyTrinhStepper } from "@/components/yeu-cau/quy-trinh-stepper";
+import { DANH_SACH_GIA_SU } from "@/lib/yeu-cau/tutors";
+import { TRANG_THAI_YEU_CAU_LABEL, buocHienTai } from "@/lib/yeu-cau/data";
+import { DIEU_PHOI_HIEN_TAI, useStoreReady, useYeuCau, type YeuCauRecord } from "@/lib/yeu-cau/store";
+import {
+  CAC_THU,
+  THOI_LUONG_OPTIONS,
+  congPhut,
+  formatTien,
+  laNgayHopLe,
+  ngayVN,
+  phutTuGio,
+  sinhBuoiTheoLich,
+  type HocThuRecord,
+  type LopRecord,
+} from "@/lib/lop/data";
+import { taoLopChinhThuc, useHocThu, useLopTheoYeuCau, useNextLopMa } from "@/lib/lop/store";
+
+export function TaoLopChinhThucTheoMa({ ma }: { ma: string }) {
+  const ready = useStoreReady();
+  const yc = useYeuCau(ma);
+  const hocThu = useHocThu(ma);
+  const lop = useLopTheoYeuCau(ma);
+  if (!ready) return null;
+  if (!yc) return <KhongTimThay tieuDe={`Không tìm thấy yêu cầu ${ma}`} href="/dieu-phoi/yeu-cau" nhanLienKet="Về danh sách yêu cầu" />;
+  if (!hocThu && !lop) {
+    return (
+      <KhongTimThay
+        tieuDe={`Yêu cầu ${yc.ma} chưa có buổi học thử`}
+        moTa="Cần lên lịch và ghi nhận kết quả học thử đạt trước khi mở lớp chính thức."
+        href={`/dieu-phoi/yeu-cau/${yc.ma}/hoc-thu`}
+        nhanLienKet="Lên lịch học thử"
+      />
+    );
+  }
+  return <NoiDung key={yc.ma} yc={yc} hocThu={hocThu} lopDaTao={lop} />;
+}
+
+const mapThu = (khung: string[]) => Array.from(new Set(khung.map((k) => Number(k.match(/^Thứ\s*(\d)/)?.[1])).filter((n) => n >= 2 && n <= 7)));
+
+/** Số buổi rơi vào tháng của ngày bắt đầu (để tạm tính học phí tháng). */
+function soBuoiTrongThang(ngayBd: string, thu: number[], gioBd: string, thoiLuong: number): number {
+  if (!laNgayHopLe(ngayBd) || thu.length === 0 || Number.isNaN(phutTuGio(gioBd))) return 0;
+  const [y, m] = [Number(ngayBd.slice(0, 4)), Number(ngayBd.slice(5, 7))];
+  const cuoiThang = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const soNgay = cuoiThang - Number(ngayBd.slice(8)) + 1;
+  const lich = thu.map((t) => ({ thu: t, gioBd, gioKt: congPhut(gioBd, thoiLuong) }));
+  return sinhBuoiTheoLich("LP", lich, "", ngayBd, 1, soNgay).length;
+}
+
+function NoiDung({ yc, hocThu, lopDaTao }: { yc: YeuCauRecord; hocThu?: HocThuRecord; lopDaTao?: LopRecord }) {
+  const by = DIEU_PHOI_HIEN_TAI.ten;
+  const maDuKien = useNextLopMa();
+  const khoa = !!lopDaTao;
+  const gs = DANH_SACH_GIA_SU.find((g) => g.id === (lopDaTao?.giaSuId ?? hocThu?.giaSuId));
+  const form = yc.form;
+  const taiNhaMacDinh = (form?.hinhThuc ?? "TAI_NHA") === "TAI_NHA";
+  const diaDiemTaiNha = `Tại nhà gia đình · ${yc.diaChi}`;
+
+  const [ten, setTen] = useState(lopDaTao?.ten ?? `${yc.mon} ${yc.lop} · ${yc.hocVien}`);
+  const [mucTieu, setMucTieu] = useState(lopDaTao?.mucTieu ?? form?.mucTieu ?? yc.detail?.mucTieuNgan ?? "");
+  const [ngayBd, setNgayBd] = useState(lopDaTao?.ngayBatDau ?? form?.batDau ?? "");
+  const [thoiLuong, setThoiLuong] = useState(lopDaTao?.thoiLuongPhut ?? (parseInt(form?.soBuoi.match(/(\d+)\s*phút/)?.[1] ?? "", 10) || 90));
+  const [thu, setThu] = useState<number[]>(lopDaTao?.lich.map((l) => l.thu) ?? (form ? mapThu(form.khungGio) : []));
+  const [gioBd, setGioBd] = useState(lopDaTao?.lich[0]?.gioBd ?? form?.khungGio[0]?.match(/(\d{2}:\d{2})/)?.[1] ?? "18:30");
+  const [hinhThuc, setHinhThuc] = useState<"TAI_NHA" | "ONLINE">(lopDaTao?.hinhThuc ?? (taiNhaMacDinh ? "TAI_NHA" : "ONLINE"));
+  const [diaDiem, setDiaDiem] = useState(lopDaTao?.diaDiem ?? (taiNhaMacDinh ? diaDiemTaiNha : "Trực tuyến"));
+  const [hocPhi, setHocPhi] = useState(String(lopDaTao?.hocPhiBuoi ?? hocThu?.phi ?? gs?.hocPhi90 ?? 250000));
+  const [thuLao, setThuLao] = useState(String(lopDaTao?.thuLaoBuoi ?? Math.round(Number(hocThu?.phi ?? gs?.hocPhi90 ?? 250000) * 0.8)));
+  const [quyTac, setQuyTac] = useState(lopDaTao?.quyTacPhieu ?? "Chỉ tính buổi đã xác nhận.");
+  const [han, setHan] = useState(lopDaTao?.hanThanhToan ?? "");
+  const [buoiThu, setBuoiThu] = useState(lopDaTao?.buoiHocThu ?? `Tính riêng ${formatTien(hocThu?.phi ?? 0)} · Không cộng trùng`);
+  const [loi, setLoi] = useState<Record<string, string>>({});
+  const [loiChung, setLoiChung] = useState("");
+
+  const thoiLuongHopLe = (THOI_LUONG_OPTIONS as readonly number[]).includes(thoiLuong) ? thoiLuong : 90;
+  const gioKt = congPhut(gioBd, thoiLuongHopLe);
+  const hocPhiSo = Number(hocPhi);
+  const soBuoi = soBuoiTrongThang(ngayBd, thu, gioBd, thoiLuongHopLe);
+  const thangBd = laNgayHopLe(ngayBd) ? Number(ngayBd.slice(5, 7)) : null;
+  const daDatHocThu = hocThu?.ketQua?.ketQua === "DAT";
+  const chuaDat = !khoa && !daDatHocThu;
+  const maLop = lopDaTao?.ma ?? maDuKien;
+
+  const doiHinhThuc = (v: "TAI_NHA" | "ONLINE") => {
+    setHinhThuc(v);
+    setDiaDiem(v === "ONLINE" ? "Trực tuyến" : diaDiemTaiNha);
+  };
+
+  const luu = () => {
+    const e: Record<string, string> = {};
+    if (!ten.trim()) e.ten = "Nhập tên lớp.";
+    if (!mucTieu.trim()) e.mucTieu = "Nhập mục tiêu học tập.";
+    if (!laNgayHopLe(ngayBd)) e.ngayBd = "Chọn ngày bắt đầu.";
+    if (thu.length === 0) e.thu = "Chọn ít nhất một ngày trong tuần.";
+    if (Number.isNaN(phutTuGio(gioBd))) e.gioBd = "Nhập giờ bắt đầu.";
+    if (!diaDiem.trim()) e.diaDiem = "Nhập địa điểm học.";
+    if (hocPhi.trim() === "" || !Number.isInteger(hocPhiSo) || hocPhiSo <= 0) e.hocPhi = "Học phí là số nguyên dương (₫).";
+    const thuLaoSo = Number(thuLao);
+    if (thuLao.trim() === "" || !Number.isInteger(thuLaoSo) || thuLaoSo < 0) e.thuLao = "Thù lao là số nguyên không âm (₫).";
+    else if (thuLaoSo > hocPhiSo) e.thuLao = "Thù lao gia sư không được vượt học phí gia đình.";
+    if (!laNgayHopLe(han)) e.han = "Chọn hạn thanh toán.";
+    else if (laNgayHopLe(ngayBd) && han < ngayBd) e.han = "Hạn thanh toán không được trước ngày bắt đầu.";
+    setLoi(e);
+    setLoiChung("");
+    if (Object.keys(e).length) return;
+    // → BE: POST /classes (chưa có endpoint) — BE cấp mã LPxxxxx và chuyển yêu cầu sang THANH_CONG
+    const r = taoLopChinhThuc(
+      yc,
+      { ten, mucTieu, giaSuId: hocThu?.giaSuId ?? "", ngayBatDau: ngayBd, thoiLuongPhut: thoiLuongHopLe, thu, gioBd, hinhThuc, diaDiem, hocPhiBuoi: hocPhiSo, thuLaoBuoi: thuLaoSo, quyTacPhieu: quyTac, hanThanhToan: han, buoiHocThu: buoiThu },
+      by,
+    );
+    if (!r.ok) setLoiChung(r.error === "DA_CO_LOP" ? `Yêu cầu này đã có lớp ${r.lop.ma}.` : "Cần ghi nhận kết quả học thử đạt trước khi tạo lớp.");
+  };
+
+  return (
+    <div className="mx-auto flex max-w-[1180px] flex-col gap-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-[32px] font-semibold leading-[44px] text-[#172b4d]">Tạo lớp từ {yc.ma}</h1>
+        <div className="flex flex-wrap items-center gap-2">
+          {hocThu && <Chip tone="success">{hocThu.ma} {hocThu.ketQua?.ketQua === "DAT" ? "hoàn thành" : "chưa có kết quả"}</Chip>}
+          {daDatHocThu && <Chip tone="info">Gia đình đồng ý tiếp tục</Chip>}
+        </div>
+      </div>
+
+      <QuyTrinhStepper step={khoa ? 4 : buocHienTai(yc.trangThai)} />
+
+      {khoa && lopDaTao && (
+        <Notice tone="success" small title={`✓ Đã tạo lớp ${lopDaTao.ma} thành công`}>
+          Lịch định kỳ từ {ngayVN(lopDaTao.ngayBatDau)} đã được lưu. Gia đình và gia sư sẽ thấy lớp trong cổng riêng.
+        </Notice>
+      )}
+      {chuaDat && (
+        <Notice tone="warning" small title="Chưa thể tạo lớp">
+          Cần ghi nhận kết quả học thử <b>Đạt</b> trước.{" "}
+          <Link href={`/dieu-phoi/yeu-cau/${yc.ma}/hoc-thu`} className="font-semibold underline">Mở màn học thử</Link>
+        </Notice>
+      )}
+      {loiChung && <Notice tone="error" small>{loiChung}</Notice>}
+
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[1fr_330px]">
+        <fieldset disabled={khoa} className="flex min-w-0 flex-col gap-5">
+          <Card title="Thông tin lớp">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field label="Mã lớp" value={maLop} readOnly />
+              <Field label="Tên lớp *" value={ten} error={loi.ten} onChange={(e) => setTen(e.target.value)} />
+              <Field label="Học viên" value={`${yc.hocVien} · ${yc.hocVienMa ?? `HV${yc.phuHuynhMa.slice(2)}`} · Lớp ${yc.lop}`} readOnly />
+              <Field label="Phụ huynh" value={`${yc.phuHuynh} · ${yc.phuHuynhMa}`} readOnly />
+            </div>
+            <div className="flex flex-col gap-0.5">
+              <p className="text-sm font-semibold text-[#172b4d]">{gs?.ten ?? "Chưa chọn gia sư"}</p>
+              <p className="text-xs text-[#52677d]">Gia sư {gs?.mon[0] ?? yc.mon} · Đã xác minh</p>
+            </div>
+            <Field label="Mục tiêu *" value={mucTieu} error={loi.mucTieu} onChange={(e) => setMucTieu(e.target.value)} />
+          </Card>
+
+          <Card title="Lịch học định kỳ">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field label="Ngày bắt đầu *" type="date" value={ngayBd} error={loi.ngayBd} onChange={(e) => setNgayBd(e.target.value)} />
+              <SelectField variant="auth" label="Thời lượng / buổi" value={String(thoiLuongHopLe)} onChange={(e) => setThoiLuong(Number(e.target.value))}>
+                {THOI_LUONG_OPTIONS.map((p) => <option key={p} value={p}>{p} phút</option>)}
+              </SelectField>
+              <div className="flex flex-col gap-1.5">
+                <p id="thu-label" className="text-xs leading-[18px] text-[#52677d]">Ngày trong tuần *</p>
+                <div role="group" aria-labelledby="thu-label" className={cn("flex flex-wrap gap-x-4 gap-y-2 rounded-lg border px-3 py-2.5", loi.thu ? "border-[1.5px] border-[#b81c1c]" : "border-[#dce4eb]")}>
+                  {CAC_THU.map((t) => (
+                    <label key={t} className="flex cursor-pointer items-center gap-1.5 text-xs text-[#33465c]">
+                      <input
+                        type="checkbox"
+                        className="size-4 accent-[#116f7c]"
+                        checked={thu.includes(t)}
+                        onChange={(e) => setThu((cur) => (e.target.checked ? [...cur, t] : cur.filter((x) => x !== t)))}
+                      />
+                      {t === 8 ? "CN" : `Thứ ${t}`}
+                    </label>
+                  ))}
+                </div>
+                {loi.thu && <p role="alert" className="text-xs text-[#b81c1c]">{loi.thu}</p>}
+              </div>
+              <Field label="Giờ bắt đầu *" type="time" value={gioBd} error={loi.gioBd} hint={`Khung giờ: ${gioBd}–${gioKt}`} onChange={(e) => setGioBd(e.target.value)} />
+            </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <SelectField variant="auth" label="Hình thức" value={hinhThuc} onChange={(e) => doiHinhThuc(e.target.value as "TAI_NHA" | "ONLINE")}>
+                <option value="TAI_NHA">Gia sư 1:1 tại nhà</option>
+                <option value="ONLINE">Trực tuyến</option>
+              </SelectField>
+              <Field label="Địa điểm *" value={diaDiem} error={loi.diaDiem} onChange={(e) => setDiaDiem(e.target.value)} />
+            </div>
+          </Card>
+
+          <Card title="Học phí & quy tắc tính phí">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field label="Học phí gia đình / buổi (₫) *" inputMode="numeric" value={hocPhi} error={loi.hocPhi} hint={hocPhiSo > 0 ? `${formatTien(hocPhiSo)} / ${thoiLuongHopLe} phút` : undefined} onChange={(e) => setHocPhi(e.target.value.replace(/[^\d]/g, ""))} />
+              <Field label="Thù lao gia sư / buổi (₫) *" inputMode="numeric" value={thuLao} error={loi.thuLao} hint={Number(thuLao) > 0 ? `${formatTien(Number(thuLao))} / ${thoiLuongHopLe} phút` : undefined} onChange={(e) => setThuLao(e.target.value.replace(/[^\d]/g, ""))} />
+            </div>
+            <TextareaField variant="auth" label="Quy tắc phiếu học phí" rows={2} value={quyTac} onChange={(e) => setQuyTac(e.target.value)} />
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field label="Hạn thanh toán *" type="date" value={han} error={loi.han} onChange={(e) => setHan(e.target.value)} />
+              <Field label="Buổi học thử" value={buoiThu} onChange={(e) => setBuoiThu(e.target.value)} />
+            </div>
+          </Card>
+        </fieldset>
+
+        <aside className="flex flex-col gap-5">
+          <Card title="Thông tin đã xác nhận">
+            <dl className="flex flex-col gap-4">
+              <Dong nhan="Gia đình / gia sư" giaTri={`${yc.phuHuynh} / ${gs?.ten ?? "—"}`} />
+              <Dong nhan="Môn học" giaTri={`${yc.mon} lớp ${yc.lop} · ${thu.length} buổi / tuần`} />
+              <Dong
+                nhan={`Tạm tính tháng ${thangBd ?? "—"}`}
+                giaTri={soBuoi > 0 && hocPhiSo > 0 ? `${soBuoi} buổi × ${formatTien(hocPhiSo)} = ${formatTien(soBuoi * hocPhiSo)}` : "Chọn ngày bắt đầu và lịch để tính"}
+              />
+            </dl>
+            <ul className="flex flex-col gap-2 border-t border-[#eaf0f5] pt-4 text-xs text-[#33465c]">
+              <Tick on={(!!hocThu?.giaDinhXacNhanLuc && !!hocThu?.giaSuNhanLuc) || khoa}>Hai bên đã đồng ý lịch học</Tick>
+              <Tick on={daDatHocThu || khoa}>Đã xác nhận học phí và thù lao</Tick>
+              <Tick on>Không thu phí buổi chưa xác nhận</Tick>
+            </ul>
+            {khoa && lopDaTao ? (
+              <div className="flex flex-col gap-3">
+                <Button disabled><Check className="mr-1.5 h-4 w-4" aria-hidden /> Thông tin đã lưu</Button>
+                <Link href={`/dieu-phoi/lop/${lopDaTao.ma}`} className={cn(buttonClasses("outline"), "justify-center")}>Xem lớp {lopDaTao.ma}</Link>
+              </div>
+            ) : (
+              <Button onClick={luu} disabled={chuaDat}>Tạo lớp chính thức</Button>
+            )}
+            {hocThu && !khoa && (
+              <Link href={`/dieu-phoi/yeu-cau/${yc.ma}/hoc-thu`} className="text-xs text-[#116f7c] hover:underline">← Quay lại màn học thử</Link>
+            )}
+          </Card>
+          <p className="text-xs text-[#52677d]">Yêu cầu: {TRANG_THAI_YEU_CAU_LABEL[yc.trangThai]} · Bắt đầu {ngayBd ? ngayVN(ngayBd) : "—"}</p>
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+function Tick({ on, children }: { on: boolean; children: ReactNode }) {
+  return (
+    <li className="flex items-center gap-2">
+      <input type="checkbox" checked={on} readOnly disabled className="size-4 accent-[#116f7c]" aria-label={String(children)} />
+      {children}
+    </li>
+  );
+}
