@@ -215,7 +215,7 @@ describe('RequestsService', () => {
           data: expect.objectContaining({
             ma: 'YC00001',
             kenhTiepNhan: 'WEBSITE',
-            nhanVienPhuTrachId: 5,
+            nhanVienPhuTrachId: null,
             trangThai: TrangThaiYeuCau.MOI,
           }),
         }),
@@ -312,12 +312,6 @@ describe('RequestsService', () => {
       );
 
       prisma.taiKhoan.findFirst.mockResolvedValue(null);
-      prisma.nhanVien.findFirst.mockResolvedValue(null);
-      await expect(service.submit(submitPhuHuynh)).rejects.toBeInstanceOf(
-        ConflictException,
-      );
-
-      prisma.nhanVien.findFirst.mockResolvedValue({ id: 5 });
       tx.taiKhoan.create.mockRejectedValue(loiPrisma('P2002', ['tenDangNhap']));
       await expect(service.submit(submitPhuHuynh)).rejects.toBeInstanceOf(
         ConflictException,
@@ -456,6 +450,10 @@ describe('RequestsService', () => {
       prisma.yeuCau.findUnique.mockResolvedValue(chuaPhanCong);
       tx.yeuCau.updateMany.mockResolvedValue({ count: 1 });
       tx.yeuCau.findUniqueOrThrow.mockResolvedValue({
+        ...banGhiYc,
+        nhanVienPhuTrachId: 5,
+      });
+      tx.yeuCau.findUniqueOrThrow.mockResolvedValue({
         ...chuaPhanCong,
         nhanVienPhuTrachId: 5,
       });
@@ -498,6 +496,10 @@ describe('RequestsService', () => {
       tx.yeuCau.updateMany.mockResolvedValue({ count: 1 });
       tx.yeuCau.findUniqueOrThrow.mockResolvedValue({
         ...banGhiYc,
+        nhanVienPhuTrachId: 5,
+      });
+      tx.yeuCau.findUniqueOrThrow.mockResolvedValue({
+        ...banGhiYc,
         nhanVienPhuTrachId: 6,
       });
 
@@ -527,10 +529,15 @@ describe('RequestsService', () => {
     });
 
     it('không cho điều phối viên khác bàn giao yêu cầu đang có chủ sở hữu', async () => {
-      prisma.yeuCau.findUnique.mockResolvedValue({
-        ...banGhiYc,
-        nhanVienPhuTrachId: 7,
-      });
+      prisma.yeuCau.findUnique
+        .mockResolvedValueOnce({
+          ...banGhiYc,
+          nhanVienPhuTrachId: 7,
+        })
+        .mockResolvedValueOnce({
+          ...banGhiYc,
+          nhanVienPhuTrachId: 5,
+        });
 
       await expect(
         service.update(
@@ -541,6 +548,49 @@ describe('RequestsService', () => {
       ).rejects.toBeInstanceOf(ForbiddenException);
       expect(tx.yeuCau.updateMany).not.toHaveBeenCalled();
       expect(tx.nhatKyThayDoi.createMany).not.toHaveBeenCalled();
+    });
+
+    it('cho phép điều phối viên nhận yêu cầu khi người phụ trách cũ không còn là DIEU_PHOI hoạt động', async () => {
+      prisma.yeuCau.findUnique
+        .mockResolvedValueOnce({
+          ...banGhiYc,
+          nhanVienPhuTrachId: 7,
+        })
+        .mockResolvedValueOnce({
+          ...banGhiYc,
+          nhanVienPhuTrachId: 5,
+        });
+      prisma.nhanVien.findUnique
+        .mockResolvedValueOnce({
+          id: 7,
+          trangThai: 'KHOA',
+          taiKhoan: {
+            trangThai: 'KHOA',
+            vaiTro: { ma: VaiTro.DIEU_PHOI },
+          },
+        })
+        .mockResolvedValueOnce({
+          id: 5,
+          trangThai: 'HOAT_DONG',
+          taiKhoan: {
+            trangThai: 'HOAT_DONG',
+            vaiTro: { ma: VaiTro.DIEU_PHOI },
+          },
+        });
+      tx.yeuCau.updateMany.mockResolvedValue({ count: 1 });
+      tx.yeuCau.findUniqueOrThrow.mockResolvedValue({
+        ...banGhiYc,
+        nhanVienPhuTrachId: 5,
+      });
+
+      const res = await service.update(
+        1,
+        { nhanVienPhuTrachId: 5, lyDo: 'NV cũ đã nghỉ, tiếp nhận xử lý' },
+        dieuPhoiUser,
+      );
+
+      expect(res.nhanVienPhuTrachId).toBe(5);
+      expect(tx.nhatKyThayDoi.createMany).toHaveBeenCalledTimes(1);
     });
 
     it('yêu cầu lý do không rỗng khi bàn giao yêu cầu đang có người phụ trách', async () => {
@@ -584,6 +634,10 @@ describe('RequestsService', () => {
       expect(tx.nhatKyThayDoi.createMany).not.toHaveBeenCalled();
 
       tx.yeuCau.updateMany.mockResolvedValue({ count: 1 });
+      tx.yeuCau.findUniqueOrThrow.mockResolvedValue({
+        ...banGhiYc,
+        nhanVienPhuTrachId: 5,
+      });
       tx.yeuCau.findUniqueOrThrow.mockResolvedValue({
         ...banGhiYc,
         hinhThuc: HinhThucHoc.ONLINE,
@@ -676,6 +730,10 @@ describe('RequestsService', () => {
     it('chuyển trạng thái sang HUY kèm lyDoHuy ghi đúng NhatKyThayDoi', async () => {
       prisma.yeuCau.findUnique.mockResolvedValue(banGhiYc);
       tx.yeuCau.updateMany.mockResolvedValue({ count: 1 });
+      tx.yeuCau.findUniqueOrThrow.mockResolvedValue({
+        ...banGhiYc,
+        nhanVienPhuTrachId: 5,
+      });
       tx.yeuCau.findUniqueOrThrow.mockResolvedValue({
         ...banGhiYc,
         trangThai: TrangThaiYeuCau.HUY,

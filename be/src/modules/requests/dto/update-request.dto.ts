@@ -27,7 +27,7 @@ export class UpdateRequestDto {
     minLength: 1,
     maxLength: 500,
     description:
-      'Bắt buộc khi bàn giao yêu cầu đang có người phụ trách; không gửi khi chỉ sửa nhu cầu hoặc nhận yêu cầu chưa có người phụ trách.',
+      'Bắt buộc khi bàn giao yêu cầu đang có người phụ trách; không gửi khi chỉ sửa nhu cầu hoặc tự nhận yêu cầu chưa có người phụ trách.',
   })
   @ValidateIf((_o, v) => v !== undefined)
   @ValidateBy({

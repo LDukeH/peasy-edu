@@ -199,7 +199,7 @@ export class RequestsService {
       : (dangKy as SubmitSelfRegistrationDto).banThan.soDienThoai;
 
     await this.kiemTraTrungSoDienThoai(soDienThoaiDangNhap);
-    const nhanVienPhuTrachId = await this.chonNhanVienDieuPhoiMacDinh();
+    const nhanVienPhuTrachId = null;
     const matKhauHash = await bcrypt.hash(dangKy.matKhau, BCRYPT_ROUNDS);
     const thoiDiem = new Date();
     const diaChiYeuCau =
@@ -394,7 +394,7 @@ export class RequestsService {
   ): Promise<RequestDetailDto> {
     const laPhuHuynh = user.vaiTro === VaiTro.PHU_HUYNH;
     let kenhTiepNhan: string;
-    let nhanVienPhuTrachId: number;
+    let nhanVienPhuTrachId: number | null;
     let payer: {
       id: number;
       phuHuynhId: number | null;
@@ -446,7 +446,7 @@ export class RequestsService {
       }
 
       kenhTiepNhan = 'WEBSITE';
-      nhanVienPhuTrachId = await this.chonNhanVienDieuPhoiMacDinh();
+      nhanVienPhuTrachId = null;
     } else {
       if (!dto.kenhTiepNhan || !dto.kenhTiepNhan.trim()) {
         throw new BadRequestException(
@@ -629,6 +629,9 @@ export class RequestsService {
     if (query.nhanVienPhuTrachId !== undefined) {
       dieuKien.push({ nhanVienPhuTrachId: query.nhanVienPhuTrachId });
     }
+    if (query.chuaPhanCong === true) {
+      dieuKien.push({ nhanVienPhuTrachId: null });
+    }
     if (tuKhoa) {
       dieuKien.push({ ma: { contains: tuKhoa, mode: 'insensitive' } });
     }
@@ -696,14 +699,6 @@ export class RequestsService {
       nhanVienMoiId !== undefined &&
       nhanVienMoiId !== hienTai.nhanVienPhuTrachId;
     const lyDo = dto.lyDo?.trim();
-    if (
-      dto.lyDo !== undefined &&
-      (!lyDo || Array.from(lyDo).length > 500)
-    ) {
-      throw new BadRequestException(
-        'Lý do bàn giao phải có nội dung và không quá 500 ký tự',
-      );
-    }
     if (dto.lyDo !== undefined && !doiNguoiPhuTrach) {
       throw new BadRequestException(
         'Chỉ gửi lý do khi thay đổi người phụ trách',
@@ -721,7 +716,12 @@ export class RequestsService {
           );
         }
       } else {
-        if (hienTai.nhanVienPhuTrachId !== nhanVienHienTai) {
+        if (
+          hienTai.nhanVienPhuTrachId !== nhanVienHienTai &&
+          (await this.laNhanVienDieuPhoiDangHoatDong(
+            hienTai.nhanVienPhuTrachId,
+          ))
+        ) {
           throw new ForbiddenException(
             'Chỉ người đang phụ trách mới được bàn giao yêu cầu',
           );
@@ -1028,6 +1028,27 @@ export class RequestsService {
       );
     }
     return nv.id;
+  }
+
+  private async laNhanVienDieuPhoiDangHoatDong(id: number): Promise<boolean> {
+    const nv = await this.prisma.nhanVien.findUnique({
+      where: { id },
+      select: {
+        trangThai: true,
+        taiKhoan: {
+          select: {
+            trangThai: true,
+            vaiTro: { select: { ma: true } },
+          },
+        },
+      },
+    });
+    return Boolean(
+      nv &&
+        nv.trangThai === TrangThaiTaiKhoan.HOAT_DONG &&
+        nv.taiKhoan?.trangThai === TrangThaiTaiKhoan.HOAT_DONG &&
+        nv.taiKhoan.vaiTro.ma === VaiTro.DIEU_PHOI,
+    );
   }
 
   private async kiemTraNhanVienDieuPhoi(nhanVienId: number): Promise<number> {
