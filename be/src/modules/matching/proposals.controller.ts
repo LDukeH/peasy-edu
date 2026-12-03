@@ -4,7 +4,6 @@ import {
   Get,
   HttpCode,
   HttpStatus,
-  NotImplementedException,
   Param,
   ParseIntPipe,
   Post,
@@ -24,7 +23,11 @@ import {
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import type { AuthUser } from '../../common/auth/auth-user.js';
-import { CurrentUser, Roles } from '../../common/auth/auth.decorators.js';
+import {
+  CuaMinh,
+  CurrentUser,
+  Roles,
+} from '../../common/auth/auth.decorators.js';
 import { ErrorResponseDto } from '../../common/dto/error-response.dto.js';
 import { VaiTro } from '../../common/enums/tai-khoan.enum.js';
 import { CreateProposalBatchDto } from './dto/create-proposal-batch.dto.js';
@@ -38,8 +41,7 @@ import {
   TutorInvitationDto,
   TutorInvitationListDto,
 } from './dto/tutor-invitation.dto.js';
-
-const CHUA_CAI_DAT = 'Chưa cài đặt – logic thuộc task W3-BE1';
+import { ProposalsService } from './proposals.service.js';
 
 const ID_DE_XUAT = {
   name: 'id',
@@ -65,6 +67,8 @@ const KHONG_PHAI_LOI_MOI_CUA_MINH = {
 @ApiTags('Proposals')
 @Controller('proposals')
 export class ProposalsController {
+  constructor(private readonly proposals: ProposalsService) {}
+
   @Post()
   @Roles(VaiTro.DIEU_PHOI)
   @ApiCookieAuth()
@@ -77,7 +81,7 @@ export class ProposalsController {
   @ApiBadRequestResponse({
     type: ErrorResponseDto,
     description:
-      'Dữ liệu không hợp lệ: giaSuIds rỗng, quá 3 phần tử, trùng nhau hoặc không phải số nguyên dương',
+      'Dữ liệu không hợp lệ: giaSuIds rỗng, vượt tham số de_xuat_so_ho_so_toi_da, trùng nhau hoặc không phải số nguyên dương',
   })
   @ApiUnauthorizedResponse(CHUA_DANG_NHAP)
   @ApiForbiddenResponse({
@@ -94,16 +98,17 @@ export class ProposalsController {
       'YC không ở DANG_TIM_GS; hoặc có gia sư không còn đủ tiêu chí cứng / đã có đề xuất ở YC này (thông báo nêu mã gia sư)',
   })
   create(
-    @Body() _dto: CreateProposalBatchDto,
-    @CurrentUser() _user: AuthUser,
-  ): RequestProposalsDto {
-    throw new NotImplementedException(CHUA_CAI_DAT);
+    @Body() dto: CreateProposalBatchDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<RequestProposalsDto> {
+    return this.proposals.create(dto, user);
   }
 
   @Post(':id/parent-response')
   @HttpCode(HttpStatus.OK)
   @Roles(VaiTro.PHU_HUYNH, VaiTro.DIEU_PHOI)
   @ApiCookieAuth()
+  @CuaMinh('DE_XUAT')
   @ApiParam(ID_DE_XUAT)
   @ApiOperation({
     summary: 'Phụ huynh chọn hoặc từ chối một hồ sơ đề xuất',
@@ -132,11 +137,11 @@ export class ProposalsController {
       'YC không ở DA_DE_XUAT; hồ sơ thuộc đợt cũ hoặc PH đã trả lời; đang có hồ sơ khác được chọn chờ gia sư hoặc đã được nhận',
   })
   respondAsParent(
-    @Param('id', ParseIntPipe) _id: number,
-    @Body() _dto: ParentRespondProposalDto,
-    @CurrentUser() _user: AuthUser,
-  ): RequestProposalsDto {
-    throw new NotImplementedException(CHUA_CAI_DAT);
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: ParentRespondProposalDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<RequestProposalsDto> {
+    return this.proposals.respondAsParent(id, dto, user);
   }
 
   @Get('invitations')
@@ -158,15 +163,16 @@ export class ProposalsController {
     description: 'Không phải vai trò GIA_SU',
   })
   findMyInvitations(
-    @Query() _query: ListInvitationsQueryDto,
-    @CurrentUser() _user: AuthUser,
-  ): TutorInvitationListDto {
-    throw new NotImplementedException(CHUA_CAI_DAT);
+    @Query() query: ListInvitationsQueryDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<TutorInvitationListDto> {
+    return this.proposals.findMyInvitations(query, user);
   }
 
   @Get('invitations/:id')
   @Roles(VaiTro.GIA_SU)
   @ApiCookieAuth()
+  @CuaMinh('DE_XUAT')
   @ApiParam(ID_DE_XUAT)
   @ApiOperation({
     summary: 'Chi tiết một lời mời nhận lớp',
@@ -181,16 +187,17 @@ export class ProposalsController {
   @ApiUnauthorizedResponse(CHUA_DANG_NHAP)
   @ApiForbiddenResponse(KHONG_PHAI_LOI_MOI_CUA_MINH)
   findInvitation(
-    @Param('id', ParseIntPipe) _id: number,
-    @CurrentUser() _user: AuthUser,
-  ): TutorInvitationDto {
-    throw new NotImplementedException(CHUA_CAI_DAT);
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: AuthUser,
+  ): Promise<TutorInvitationDto> {
+    return this.proposals.findInvitation(id, user);
   }
 
   @Post(':id/tutor-response')
   @HttpCode(HttpStatus.OK)
   @Roles(VaiTro.GIA_SU)
   @ApiCookieAuth()
+  @CuaMinh('DE_XUAT')
   @ApiParam(ID_DE_XUAT)
   @ApiOperation({
     summary: 'Gia sư nhận hoặc từ chối lời mời',
@@ -211,10 +218,10 @@ export class ProposalsController {
       'Đã trả lời hoặc quá hạn; YC không còn ở DA_DE_XUAT; khi NHAN: gia sư không còn hoạt động, chưa khai báo tài khoản nhận thù lao, đã đủ số lớp tối đa hoặc lịch đã bị trùng',
   })
   respondAsTutor(
-    @Param('id', ParseIntPipe) _id: number,
-    @Body() _dto: TutorRespondProposalDto,
-    @CurrentUser() _user: AuthUser,
-  ): TutorInvitationDto {
-    throw new NotImplementedException(CHUA_CAI_DAT);
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: TutorRespondProposalDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<TutorInvitationDto> {
+    return this.proposals.respondAsTutor(id, dto, user);
   }
 }

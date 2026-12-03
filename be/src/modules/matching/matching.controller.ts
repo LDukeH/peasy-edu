@@ -1,11 +1,4 @@
-import {
-  Controller,
-  Get,
-  NotImplementedException,
-  Param,
-  ParseIntPipe,
-  Query,
-} from '@nestjs/common';
+import { Controller, Get, Param, ParseIntPipe, Query } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiConflictResponse,
@@ -18,14 +11,19 @@ import {
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
-import { CuaMinh, Roles } from '../../common/auth/auth.decorators.js';
+import type { AuthUser } from '../../common/auth/auth-user.js';
+import {
+  CuaMinh,
+  CurrentUser,
+  Roles,
+} from '../../common/auth/auth.decorators.js';
 import { ErrorResponseDto } from '../../common/dto/error-response.dto.js';
 import { VaiTro } from '../../common/enums/tai-khoan.enum.js';
 import { MatchTutorListDto } from './dto/match-tutor.dto.js';
 import { MatchTutorsQueryDto } from './dto/match-tutors-query.dto.js';
 import { RequestProposalsDto } from './dto/proposal.dto.js';
-
-const CHUA_CAI_DAT = 'Chưa cài đặt – logic thuộc task W3-BE1';
+import { MatchingService } from './matching.service.js';
+import { ProposalsService } from './proposals.service.js';
 
 const ID_YEU_CAU = {
   name: 'id',
@@ -46,6 +44,11 @@ const CHUA_DANG_NHAP = {
 @ApiTags('Matching')
 @Controller('requests')
 export class MatchingController {
+  constructor(
+    private readonly matching: MatchingService,
+    private readonly proposals: ProposalsService,
+  ) {}
+
   @Get(':id/match-tutors')
   @Roles(VaiTro.QUAN_LY, VaiTro.DIEU_PHOI)
   @ApiCookieAuth()
@@ -74,10 +77,10 @@ export class MatchingController {
     description: 'Yêu cầu đang ở DANG_HOC_THU, THANH_CONG hoặc HUY',
   })
   matchTutors(
-    @Param('id', ParseIntPipe) _id: number,
-    @Query() _query: MatchTutorsQueryDto,
-  ): MatchTutorListDto {
-    throw new NotImplementedException(CHUA_CAI_DAT);
+    @Param('id', ParseIntPipe) id: number,
+    @Query() query: MatchTutorsQueryDto,
+  ): Promise<MatchTutorListDto> {
+    return this.matching.matchTutors(id, query);
   }
 
   @Get(':id/proposals')
@@ -106,8 +109,9 @@ export class MatchingController {
     description: 'Không tìm thấy yêu cầu (NV/Chủ TT)',
   })
   findRequestProposals(
-    @Param('id', ParseIntPipe) _id: number,
-  ): RequestProposalsDto {
-    throw new NotImplementedException(CHUA_CAI_DAT);
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: AuthUser,
+  ): Promise<RequestProposalsDto> {
+    return this.proposals.findByRequest(id, user);
   }
 }

@@ -93,8 +93,8 @@ export class LienHePhuHuynhDto {
   })
   hoTen: string;
 
-  @ApiProperty({ example: '0906218834' })
-  soDienThoai: string;
+  @ApiProperty({ type: String, nullable: true, example: '0906218834' })
+  soDienThoai: string | null;
 
   @ApiProperty({
     description: 'Địa chỉ học; null khi ONLINE',

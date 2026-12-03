@@ -21,20 +21,20 @@ async function loi<T extends object>(
 }
 
 describe('CreateProposalBatchDto', () => {
-  it('nhận 1–3 gia sư không trùng', async () => {
+  it('nhận mảng giaSuIds nguyên dương không trùng (giới hạn số lượng do service kiểm theo tham số)', async () => {
     expect(
       await loi(CreateProposalBatchDto, { yeuCauId: 12, giaSuIds: [16] }),
     ).toEqual([]);
     expect(
       await loi(CreateProposalBatchDto, {
         yeuCauId: 12,
-        giaSuIds: [16, 3, 7],
+        giaSuIds: [16, 3, 7, 9],
       }),
     ).toEqual([]);
   });
 
-  it('chặn đợt rỗng, quá 3 hồ sơ hoặc trùng gia sư', async () => {
-    for (const giaSuIds of [[], [1, 2, 3, 4], [5, 5]]) {
+  it('chặn đợt rỗng hoặc trùng gia sư', async () => {
+    for (const giaSuIds of [[], [5, 5]]) {
       expect(
         await loi(CreateProposalBatchDto, { yeuCauId: 12, giaSuIds }),
       ).toEqual(['giaSuIds']);

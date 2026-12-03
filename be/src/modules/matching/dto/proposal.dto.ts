@@ -99,11 +99,13 @@ export class ProposalDto {
   thuTu: number;
 
   @ApiProperty({
-    description: 'Điểm xếp hạng lưu tại thời điểm gửi (0–100)',
-    type: 'number',
+    description:
+      'Điểm xếp hạng lưu tại thời điểm gửi (0–100); null với vai trò PHU_HUYNH',
+    type: Number,
+    nullable: true,
     example: 86.5,
   })
-  diemPhuHop: number;
+  diemPhuHop: number | null;
 
   @ApiProperty({ type: ProposalTutorProfileDto })
   giaSu: ProposalTutorProfileDto;
@@ -131,7 +133,12 @@ export class ProposalDto {
   })
   phanHoiGiaSu: PhanHoiDeXuatGiaSu;
 
-  @ApiProperty({ type: String, nullable: true, example: null })
+  @ApiProperty({
+    description: 'Lý do gia sư từ chối lời mời; null với vai trò PHU_HUYNH',
+    type: String,
+    nullable: true,
+    example: null,
+  })
   lyDoGiaSu: string | null;
 
   @ApiProperty({
