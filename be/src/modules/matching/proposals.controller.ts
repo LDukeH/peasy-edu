@@ -81,7 +81,7 @@ export class ProposalsController {
   @ApiBadRequestResponse({
     type: ErrorResponseDto,
     description:
-      'Dữ liệu không hợp lệ: giaSuIds rỗng, quá 3 phần tử, trùng nhau hoặc không phải số nguyên dương',
+      'Dữ liệu không hợp lệ: giaSuIds rỗng, vượt tham số de_xuat_so_ho_so_toi_da, trùng nhau hoặc không phải số nguyên dương',
   })
   @ApiUnauthorizedResponse(CHUA_DANG_NHAP)
   @ApiForbiddenResponse({

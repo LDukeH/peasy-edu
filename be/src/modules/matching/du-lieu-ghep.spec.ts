@@ -126,25 +126,49 @@ describe('taiLichDay', () => {
     expect(kq?.lichBan).toHaveLength(3);
   });
 
-  it('buổi sắp tới (học thử, học bù, dời) chiếm khung theo giờ Việt Nam', async () => {
+  it('buổi sắp tới trong tuần bắt đầu chiếm khung kèm ngày cụ thể theo giờ Việt Nam', async () => {
     db.buoiHoc.findMany.mockResolvedValue([
       {
         giaSuThucDayId: 16,
-        thoiGianBatDau: new Date('2026-12-10T11:30:00.000Z'),
-        thoiGianKetThuc: new Date('2026-12-10T13:00:00.000Z'),
+        thoiGianBatDau: new Date('2026-12-03T11:30:00.000Z'),
+        thoiGianKetThuc: new Date('2026-12-03T13:00:00.000Z'),
         lopHoc: { hinhThuc: 'ONLINE', diaDiem: null },
       },
     ]);
 
     expect((await tai()).get(16)).toEqual({
       lichBan: [
-        { thu: 4, bd: 1110, kt: 1200, hinhThuc: 'ONLINE', diaDiem: null },
+        {
+          ngay: '2026-12-03',
+          thu: 4,
+          bd: 1110,
+          kt: 1200,
+          hinhThuc: 'ONLINE',
+          diaDiem: null,
+        },
       ],
       soLopDangDay: 0,
     });
-    expect(db.buoiHoc.findMany.mock.calls[0][0].where).toMatchObject({
+    expect(db.buoiHoc.findMany.mock.calls[0][0].where).toEqual({
+      giaSuThucDayId: { in: [16] },
       thoiGianKetThuc: { gt: bayGio },
+      // Hôm nay 2026-12-02 + 8 ngày = 00:00 VN ngày 2026-12-10.
+      thoiGianBatDau: { lt: new Date('2026-12-09T17:00:00.000Z') },
       trangThai: { notIn: ['HUY', 'NGHI_CO_PHEP', 'NGHI_KHONG_PHEP'] },
+    });
+  });
+
+  it('có ngayMuonBatDau tương lai: chỉ lấy buổi trong 7 ngày từ ngayMuonBatDau', async () => {
+    await taiLichDay(
+      db as never,
+      [16],
+      bayGio,
+      new Date('2026-12-14T00:00:00.000Z'),
+    );
+
+    expect(db.buoiHoc.findMany.mock.calls[0][0].where).toMatchObject({
+      thoiGianKetThuc: { gt: new Date('2026-12-13T17:00:00.000Z') },
+      thoiGianBatDau: { lt: new Date('2026-12-20T17:00:00.000Z') },
     });
   });
 

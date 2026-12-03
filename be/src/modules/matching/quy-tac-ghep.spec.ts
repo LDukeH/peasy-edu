@@ -8,6 +8,7 @@ import {
   type ThamSoXet,
   type UngVienGhep,
   gopKhoangRanh,
+  khoangNgayCuaBuoi,
   khoangTuanCuaBuoi,
   khuVucKhop,
   kiemTraNhanLop,
@@ -101,16 +102,17 @@ describe('khoangTuanCuaBuoi', () => {
     ).toEqual([khoang(7, '01:00', '02:00')]);
   });
 
-  it('buổi qua nửa đêm được tách sang thứ kế tiếp', () => {
+  it('buổi qua nửa đêm được tách sang thứ và ngày kế tiếp', () => {
     // 23:00 Chủ nhật 06/12 – 00:30 thứ Hai 07/12 giờ Việt Nam.
-    expect(
-      khoangTuanCuaBuoi(
-        new Date('2026-12-06T16:00:00Z'),
-        new Date('2026-12-06T17:30:00Z'),
-      ),
-    ).toEqual([
+    const bd = new Date('2026-12-06T16:00:00Z');
+    const kt = new Date('2026-12-06T17:30:00Z');
+    expect(khoangTuanCuaBuoi(bd, kt)).toEqual([
       { thu: 7, bd: gio('23:00'), kt: 1440 },
       { thu: 1, bd: 0, kt: 30 },
+    ]);
+    expect(khoangNgayCuaBuoi(bd, kt)).toEqual([
+      { ngay: '2026-12-06', thu: 7, bd: gio('23:00'), kt: 1440 },
+      { ngay: '2026-12-07', thu: 1, bd: 0, kt: 30 },
     ]);
   });
 });
@@ -121,7 +123,7 @@ describe('khuVucKhop', () => {
     ['Phường 25, Bình Thạnh, TP.HCM', 'Bình Thạnh'],
     ['12 nguyen van dau, P. BINH THANH, tphcm', 'Bình Thạnh'],
     ['45 Phan Văn Trị Phường Gò Vấp TP.HCM', 'Gò Vấp'],
-    ['Bình Thạnh', 'Phường Bình Thạnh'],
+    ['12 Nguyễn Văn Đậu, Phường Bình Thạnh, TP.HCM', 'Phường Bình Thạnh'],
     ['18 Lê Lợi, Quận 1, TP.HCM', 'Quận 1'],
     ['Đường số 3, Thủ Đức', 'Thủ Đức'],
     ['5 Võ Văn Ngân, Thành phố Thủ Đức', 'Thủ Đức'],
@@ -133,6 +135,9 @@ describe('khuVucKhop', () => {
     ['18 Lê Lợi, Quận 10, TP.HCM', 'Quận 1'],
     ['1 Lê Lợi, Quận 3, TP.HCM', 'Quận 1'],
     ['Phường 12, Gò Vấp', 'Phường 1'],
+    ['Phường Bình Thạnh, TP.HCM', 'Quận Bình Thạnh'],
+    ['Xã Bình Thạnh, TP.HCM', 'Phường Bình Thạnh'],
+    ['Bình Thạnh', 'Phường Bình Thạnh'],
     ['25 Phú Nhuận, Phường Gò Vấp, TP.HCM', 'Phú Nhuận'],
     ['Phường Tân Sơn Nhì, TP.HCM', 'Tân Sơn'],
     ['8 Âu Cơ Phường Tân Sơn Nhì TP.HCM', 'Tân Sơn'],
@@ -279,15 +284,42 @@ describe('xetTieuChiCung', () => {
       ).toMatchObject({ lyDoLoai: [], khungGioKhop: cungNgay });
     });
 
-    it('khung dài hơn buổi học: cả khung phải rảnh', () => {
+    it('khung dài hơn buổi học: chỉ cần cửa sổ con đủ thời lượng', () => {
       const dai = [{ thu: 6, gioBatDau: '08:00', gioKetThuc: '11:30' }];
       const nhuCau = { khungGioMongMuon: dai, soBuoiMoiTuan: 1 };
       expect(
         xet({ lichRanh: [khoang(6, '09:00', '11:30')] }, nhuCau).lyDoLoai,
-      ).toEqual(loi);
-      expect(
-        xet({ lichRanh: [khoang(6, '08:00', '11:30')] }, nhuCau).lyDoLoai,
       ).toEqual([]);
+      expect(
+        xet({ lichRanh: [khoang(6, '10:15', '11:30')] }, nhuCau).lyDoLoai,
+      ).toEqual(loi);
+    });
+
+    it('khung dài bị bận một đầu vẫn dạy được phần còn lại sau đệm di chuyển', () => {
+      // Khung 17:00–21:00 (buổi 90 phút), gia sư bận tại nhà nơi khác 17:00–18:00 + đệm 30p → còn 18:30–21:00.
+      const nhuCau = {
+        soBuoiMoiTuan: 1,
+        khungGioMongMuon: [{ thu: 2, gioBatDau: '17:00', gioKetThuc: '21:00' }],
+      };
+      expect(
+        xet(
+          {
+            lichRanh: [khoang(2, '17:00', '21:00')],
+            lichBan: [ban(2, '17:00', '18:00')],
+          },
+          nhuCau,
+        ).lyDoLoai,
+      ).toEqual([]);
+      // Bận 18:30–19:30 + đệm 30p hai phía = 18:00–20:00 → hai đầu chỉ còn 60p < 90p.
+      expect(
+        xet(
+          {
+            lichRanh: [khoang(2, '17:00', '21:00')],
+            lichBan: [ban(2, '18:30', '19:30')],
+          },
+          nhuCau,
+        ).lyDoLoai,
+      ).toEqual(loi);
     });
 
     it('khung ngắn hơn thời lượng buổi bị bỏ qua', () => {
@@ -355,25 +387,34 @@ describe('xetTieuChiCung', () => {
     it('lịch dạy khác thứ không ảnh hưởng', () => {
       expect(khop([ban(3, '18:30', '20:00')])).toBe(true);
     });
+
+    it('buổi lẻ theo ngày chỉ chặn đúng ngày trong tuần bắt đầu, không chặn mọi tuần', () => {
+      const bayGio = new Date('2026-12-02T03:00:00.000Z'); // Thứ Tư 02/12 10:00 VN → Thứ Ba đầu tiên là 08/12
+      const buoiThangSau = { ...ban(2, '18:30', '20:00'), ngay: '2027-01-05' };
+      const buoiDungNgay = { ...ban(2, '18:30', '20:00'), ngay: '2026-12-08' };
+      expect(khop([buoiThangSau], { bayGio, ngayMuonBatDau: null })).toBe(true);
+      expect(khop([buoiDungNgay], { bayGio, ngayMuonBatDau: null })).toBe(
+        false,
+      );
+      // PH muốn bắt đầu từ 14/12 → Thứ Ba đầu tiên là 15/12 nên buổi 08/12 không chặn.
+      expect(
+        khop([buoiDungNgay], { bayGio, ngayMuonBatDau: '2026-12-14' }),
+      ).toBe(true);
+    });
   });
 });
 
 describe('kiemTraNhanLop (gia sư bấm NHAN)', () => {
+  const ungVienNhan = (
+    doi: Partial<Parameters<typeof kiemTraNhanLop>[1]> = {},
+  ): Parameters<typeof kiemTraNhanLop>[1] => ({
+    ...taoUngVien(),
+    coTaiKhoanNganHang: true,
+    ...doi,
+  });
   const kiemTra = (
     ungVien: Partial<Parameters<typeof kiemTraNhanLop>[1]> = {},
-  ) =>
-    kiemTraNhanLop(
-      taoNhuCau(),
-      {
-        coTaiKhoanNganHang: true,
-        lichRanh: [khoang(2, '18:00', '21:00'), khoang(4, '18:00', '21:00')],
-        lichBan: [],
-        soLopDangDay: 1,
-        soLopToiDaRieng: null,
-        ...ungVien,
-      },
-      thamSo,
-    );
+  ) => kiemTraNhanLop(taoNhuCau(), ungVienNhan(ungVien), thamSo);
 
   it('đủ điều kiện → không có lỗi', () => {
     expect(kiemTra()).toBeNull();
@@ -387,6 +428,17 @@ describe('kiemTraNhanLop (gia sư bấm NHAN)', () => {
 
   it('đã đủ số lớp tối đa', () => {
     expect(kiemTra({ soLopDangDay: 5 })).toMatch(/số lớp tối đa/);
+  });
+
+  it('kiểm lại môn/cấp, hình thức, khu vực và trạng thái tài khoản', () => {
+    expect(kiemTra({ taiKhoanHoatDong: false })).toMatch(
+      /tài khoản không hoạt động/,
+    );
+    expect(kiemTra({ capDayMon: [CapHoc.THPT] })).toMatch(/không dạy môn này/);
+    expect(kiemTra({ hinhThucDay: HinhThucDay.ONLINE })).toMatch(
+      /hình thức học/,
+    );
+    expect(kiemTra({ khuVucNhanDay: ['Gò Vấp'] })).toMatch(/ngoài khu vực/);
   });
 
   it('lịch dạy đã chiếm khung nên không còn đủ ngày', () => {
@@ -403,13 +455,7 @@ describe('kiemTraNhanLop (gia sư bấm NHAN)', () => {
         gioKetThuc: '20:00',
       })),
     });
-    const giaSu = {
-      coTaiKhoanNganHang: true,
-      lichRanh: [khoang(2, '18:00', '21:00'), khoang(4, '18:00', '21:00')],
-      lichBan: [] as KhoangBan[],
-      soLopDangDay: 1,
-      soLopToiDaRieng: null,
-    };
+    const giaSu = ungVienNhan();
     expect(kiemTraNhanLop(nhuCau, giaSu, thamSo)).toBeNull();
     // Thứ 4 (thu = 4) bị chiếm; thu = 3 không trùng lịch dạy nhưng gia sư không rảnh.
     expect(

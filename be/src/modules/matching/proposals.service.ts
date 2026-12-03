@@ -13,7 +13,11 @@ import {
   PhanHoiDeXuatGiaSu,
   PhanHoiDeXuatPhuHuynh,
 } from '../../common/enums/de-xuat.enum.js';
-import { TrangThaiGiaSu } from '../../common/enums/gia-su.enum.js';
+import {
+  type HinhThucDay,
+  TrangThaiGiaSu,
+} from '../../common/enums/gia-su.enum.js';
+import { TrangThaiTaiKhoan } from '../../common/enums/tai-khoan.enum.js';
 import { TrangThaiYeuCau } from '../../common/enums/yeu-cau.enum.js';
 import { taoBanGhiNhatKy } from '../../common/nhat-ky.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -249,18 +253,26 @@ export class ProposalsService {
 
     const chon = dto.phanHoi === KetQuaPhanHoiPhuHuynh.CHON;
     const lyDo = dto.lyDo?.trim() ?? null;
-    const hanPhanHoi = chon
-      ? congGio(new Date(), (await this.matching.docThamSo()).hanPhanHoiGio)
-      : undefined;
+    const thamSo = chon ? await this.matching.docThamSo() : null;
 
     await this.prisma.$transaction(async (tx) => {
       await this.khoaYeuCauDaDeXuat(tx, yeuCau.id);
+      const bayGio = new Date();
+      // Đóng lời mời vừa hết hạn giữa ghiQuaHan và lúc khóa YC để không kẹt CHON.
+      const nhatKy = await this.dongLoiMoiHetHanCuaYeuCau(
+        tx,
+        yeuCau.id,
+        bayGio,
+      );
       const cacHoSo = await tx.deXuatGiaSu.findMany({
         where: { yeuCauId: yeuCau.id },
         select: HO_SO_SELECT,
       });
       const hoSo = cacHoSo.find((hs) => hs.id === id)!;
-      kiemTraPhuHuynhTraLoi(hoSo, dotMoiNhat(cacHoSo), dto.phanHoi);
+      kiemTraPhuHuynhTraLoi(hoSo, dotMoiNhat(cacHoSo), dto.phanHoi, bayGio);
+      const hanPhanHoi = thamSo
+        ? congGio(bayGio, thamSo.hanPhanHoiGio)
+        : undefined;
 
       const { count } = await tx.deXuatGiaSu.updateMany({
         where: { id, phanHoiPhuHuynh: PhanHoiDeXuatPhuHuynh.CHUA_PHAN_HOI },
@@ -273,7 +285,7 @@ export class ProposalsService {
       if (count === 0) {
         throw new ConflictException('Phụ huynh đã trả lời hồ sơ này');
       }
-      const nhatKy = [
+      nhatKy.push(
         nhatKyDeXuat(
           user.id,
           chon
@@ -287,9 +299,11 @@ export class ProposalsService {
           },
           lyDo,
         ),
-      ];
+      );
       if (!chon) {
-        nhatKy.push(...(await this.traYeuCauNeuHetHoSo(tx, yeuCau, user.id)));
+        nhatKy.push(
+          ...(await this.traYeuCauNeuHetHoSo(tx, yeuCau, user.id, bayGio)),
+        );
       }
       await tx.nhatKyThayDoi.createMany({ data: nhatKy });
     });
@@ -385,16 +399,17 @@ export class ProposalsService {
     const thamSo = nhan ? await this.matching.docThamSo() : null;
 
     await this.prisma.$transaction(async (tx) => {
+      const bayGio = new Date();
       const hoSo = await tx.deXuatGiaSu.findUniqueOrThrow({
         where: { id },
         select: HO_SO_SELECT,
       });
-      kiemTraGiaSuTraLoi(hoSo, new Date());
+      kiemTraGiaSuTraLoi(hoSo, bayGio);
       await this.khoaYeuCauDaDeXuat(tx, yeuCau.id);
-      if (thamSo) await this.kiemTraNhan(tx, giaSuId, yeuCau, thamSo);
+      if (thamSo) await this.kiemTraNhan(tx, giaSuId, yeuCau, thamSo, bayGio);
 
       const { count } = await tx.deXuatGiaSu.updateMany({
-        where: { id, ...DANG_CHO_GIA_SU, hanPhanHoi: { gte: new Date() } },
+        where: { id, ...DANG_CHO_GIA_SU, hanPhanHoi: { gte: bayGio } },
         data: { phanHoiGiaSu: dto.phanHoi, lyDoGiaSu: lyDo },
       });
       if (count === 0) {
@@ -423,7 +438,9 @@ export class ProposalsService {
           ),
         );
       } else {
-        nhatKy.push(...(await this.traYeuCauNeuHetHoSo(tx, yeuCau, user.id)));
+        nhatKy.push(
+          ...(await this.traYeuCauNeuHetHoSo(tx, yeuCau, user.id, bayGio)),
+        );
       }
       await tx.nhatKyThayDoi.createMany({ data: nhatKy });
     });
@@ -456,25 +473,18 @@ export class ProposalsService {
       const { yeuCau } = nhom[0];
       await this.prisma.$transaction(async (tx) => {
         const dangDeXuat = await this.khoaYeuCau(tx, yeuCau.id);
-        const nhatKy: NhatKy[] = [];
-        for (const { id, ma } of nhom) {
-          const { count } = await tx.deXuatGiaSu.updateMany({
-            where: { id, ...hetHan },
-            data: { phanHoiGiaSu: PhanHoiDeXuatGiaSu.QUA_HAN },
-          });
-          if (count === 0) continue;
-          nhatKy.push(
-            nhatKyDeXuat(null, HanhDongDeXuat.GIA_SU_QUA_HAN, ma, {
-              truong: 'phanHoiGiaSu',
-              giaTriCu: PhanHoiDeXuatGiaSu.CHUA_PHAN_HOI,
-              giaTriMoi: PhanHoiDeXuatGiaSu.QUA_HAN,
-            }),
-          );
-        }
+        const bayGio = new Date();
+        const nhatKy = await this.dongLoiMoiHetHanCuaYeuCau(
+          tx,
+          yeuCau.id,
+          bayGio,
+        );
         // Request khác đã ghi trước: không ghi nhật ký lần hai.
         if (nhatKy.length === 0) return;
         if (dangDeXuat) {
-          nhatKy.push(...(await this.traYeuCauNeuHetHoSo(tx, yeuCau, null)));
+          nhatKy.push(
+            ...(await this.traYeuCauNeuHetHoSo(tx, yeuCau, null, bayGio)),
+          );
         }
         await tx.nhatKyThayDoi.createMany({ data: nhatKy });
       });
@@ -482,6 +492,38 @@ export class ProposalsService {
   }
 
   // ---------- Hàm phụ trong giao dịch ----------
+
+  /** Ghi QUA_HAN cho các lời mời đã hết hạn của một yêu cầu đang giữ khóa. */
+  private async dongLoiMoiHetHanCuaYeuCau(
+    tx: Tx,
+    yeuCauId: number,
+    bayGio: Date,
+  ): Promise<NhatKy[]> {
+    const hetHan = {
+      ...DANG_CHO_GIA_SU,
+      hanPhanHoi: { lt: bayGio },
+    } satisfies Prisma.DeXuatGiaSuWhereInput;
+    const danhSach = await tx.deXuatGiaSu.findMany({
+      where: { yeuCauId, ...hetHan },
+      select: { id: true, ma: true },
+    });
+    const nhatKy: NhatKy[] = [];
+    for (const { id, ma } of danhSach) {
+      const { count } = await tx.deXuatGiaSu.updateMany({
+        where: { id, ...hetHan },
+        data: { phanHoiGiaSu: PhanHoiDeXuatGiaSu.QUA_HAN },
+      });
+      if (count === 0) continue;
+      nhatKy.push(
+        nhatKyDeXuat(null, HanhDongDeXuat.GIA_SU_QUA_HAN, ma, {
+          truong: 'phanHoiGiaSu',
+          giaTriCu: PhanHoiDeXuatGiaSu.CHUA_PHAN_HOI,
+          giaTriMoi: PhanHoiDeXuatGiaSu.QUA_HAN,
+        }),
+      );
+    }
+    return nhatKy;
+  }
 
   /** UPDATE không đổi giá trị để khóa dòng YC tới hết giao dịch; false nếu YC không ở DA_DE_XUAT. */
   private async khoaYeuCau(tx: Tx, yeuCauId: number): Promise<boolean> {
@@ -522,12 +564,13 @@ export class ProposalsService {
     tx: Tx,
     yeuCau: { id: number; ma: string },
     taiKhoanId: number | null,
+    bayGio: Date,
   ): Promise<NhatKy[]> {
     const cacHoSo = await tx.deXuatGiaSu.findMany({
       where: { yeuCauId: yeuCau.id },
       select: HO_SO_SELECT,
     });
-    if (!daHetHoSo(dotMoiNhat(cacHoSo))) return [];
+    if (!daHetHoSo(dotMoiNhat(cacHoSo), bayGio)) return [];
     return [
       await this.chuyenTuDaDeXuat(
         tx,
@@ -539,14 +582,15 @@ export class ProposalsService {
   }
 
   /**
-   * Khóa dòng GiaSu rồi mới đọc lịch: gia sư bấm nhận hai lời mời cùng lúc thì
-   * lượt sau thấy chỗ lượt trước đã giữ.
+   * Khóa dòng GiaSu rồi mới đọc hồ sơ và lịch: gia sư bấm nhận hai lời mời cùng
+   * lúc thì lượt sau thấy chỗ lượt trước đã giữ, hoặc sửa hồ sơ thì bị chặn.
    */
   private async kiemTraNhan(
     tx: Tx,
     giaSuId: number,
     yeuCau: YeuCauGhep,
     thamSo: ThamSoGhep,
+    bayGio: Date,
   ): Promise<void> {
     const { count } = await tx.giaSu.updateMany({
       where: { id: giaSuId, trangThai: TrangThaiGiaSu.DANG_HOAT_DONG },
@@ -560,18 +604,39 @@ export class ProposalsService {
     const giaSu = await tx.giaSu.findUniqueOrThrow({
       where: { id: giaSuId },
       select: {
+        trangThai: true,
+        hinhThucDay: true,
+        khuVucNhanDay: true,
         soLopToiDa: true,
+        taiKhoan: { select: { trangThai: true } },
+        monDay: {
+          where: { monHocId: yeuCau.monHocId },
+          select: { monHocId: true, capLop: true },
+        },
         lichRanh: { select: { thu: true, gioBatDau: true, gioKetThuc: true } },
       },
     });
     const soCoTaiKhoan = await tx.giaSu.count({
       where: { id: giaSuId, taiKhoanNganHangMaHoa: { not: null } },
     });
-    const lichDay = await taiLichDay(tx, [giaSuId], new Date());
+    const lichDay = await taiLichDay(
+      tx,
+      [giaSuId],
+      bayGio,
+      yeuCau.ngayMuonBatDau,
+    );
     const loi = kiemTraNhanLop(
-      nhuCauGhep(yeuCau),
+      nhuCauGhep(yeuCau, bayGio),
       {
         coTaiKhoanNganHang: soCoTaiKhoan > 0,
+        trangThai: giaSu.trangThai as TrangThaiGiaSu,
+        taiKhoanHoatDong:
+          giaSu.taiKhoan?.trangThai === TrangThaiTaiKhoan.HOAT_DONG,
+        capDayMon:
+          giaSu.monDay.find((m) => m.monHocId === yeuCau.monHocId)?.capLop ??
+          null,
+        hinhThucDay: giaSu.hinhThucDay as HinhThucDay,
+        khuVucNhanDay: giaSu.khuVucNhanDay,
         soLopToiDaRieng: giaSu.soLopToiDa,
         lichRanh: giaSu.lichRanh.map(khoangTuanCuaLich),
         ...lichDay.get(giaSuId)!,
@@ -608,7 +673,7 @@ export class ProposalsService {
       deXuat.map((dx) => dx.giaSu.anhChanDung),
       user,
     );
-    return toRequestProposalsDto(yeuCau, deXuat, anh);
+    return toRequestProposalsDto(yeuCau, deXuat, anh, user.vaiTro);
   }
 
   private async layLoiMoi(

@@ -65,27 +65,32 @@ export function laLoiMoiQuaHan(hoSo: HoSoDeXuat, bayGio: Date): boolean {
   );
 }
 
-function daDong(hoSo: HoSoDeXuat): boolean {
+function daDong(hoSo: HoSoDeXuat, bayGio: Date): boolean {
   return (
     hoSo.phanHoiPhuHuynh === PhanHoiDeXuatPhuHuynh.TU_CHOI ||
     hoSo.phanHoiGiaSu === PhanHoiDeXuatGiaSu.TU_CHOI ||
-    hoSo.phanHoiGiaSu === PhanHoiDeXuatGiaSu.QUA_HAN
+    hoSo.phanHoiGiaSu === PhanHoiDeXuatGiaSu.QUA_HAN ||
+    laLoiMoiQuaHan(hoSo, bayGio)
   );
 }
 
 /** Mọi hồ sơ của đợt đã đóng → YC về DANG_TIM_GS để gửi đợt mới. */
-export function daHetHoSo(dotMoiNhat: readonly HoSoDeXuat[]): boolean {
-  return dotMoiNhat.length > 0 && dotMoiNhat.every(daDong);
+export function daHetHoSo(
+  dotMoiNhat: readonly HoSoDeXuat[],
+  bayGio: Date,
+): boolean {
+  return dotMoiNhat.length > 0 && dotMoiNhat.every((hs) => daDong(hs, bayGio));
 }
 
 /**
- * Gọi sau khi đã khóa YC ở DA_DE_XUAT và ghi QUA_HAN, nên hồ sơ CHON chưa đóng
- * chắc chắn đang chờ gia sư hoặc đã được nhận.
+ * Gọi sau khi đã khóa YC ở DA_DE_XUAT; hồ sơ CHON đã quá bayGio coi như đã đóng
+ * kể cả khi vừa hết hạn ngay trước lúc khóa dòng YC.
  */
 export function kiemTraPhuHuynhTraLoi(
   dangXet: HoSoDeXuat,
   dotMoiNhat: readonly HoSoDeXuat[],
   phanHoi: KetQuaPhanHoiPhuHuynh,
+  bayGio: Date,
 ): void {
   if (!dotMoiNhat.some((hoSo) => hoSo.id === dangXet.id)) {
     throw new ConflictException(
@@ -97,7 +102,8 @@ export function kiemTraPhuHuynhTraLoi(
   }
   const dangGiuLuaChon = dotMoiNhat.some(
     (hoSo) =>
-      hoSo.phanHoiPhuHuynh === PhanHoiDeXuatPhuHuynh.CHON && !daDong(hoSo),
+      hoSo.phanHoiPhuHuynh === PhanHoiDeXuatPhuHuynh.CHON &&
+      !daDong(hoSo, bayGio),
   );
   if (phanHoi === KetQuaPhanHoiPhuHuynh.CHON && dangGiuLuaChon) {
     throw new ConflictException(

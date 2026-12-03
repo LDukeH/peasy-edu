@@ -5,6 +5,7 @@ import {
 } from '../../common/enums/de-xuat.enum.js';
 import type { GioiTinh } from '../../common/enums/gia-su.enum.js';
 import type { CapHoc } from '../../common/enums/mon-hoc.enum.js';
+import { VaiTro } from '../../common/enums/tai-khoan.enum.js';
 import {
   HinhThucHoc,
   type TrangThaiYeuCau,
@@ -73,13 +74,7 @@ export const LOI_MOI_SELECT = {
       nguoiThanhToan: {
         select: {
           phuHuynh: { select: { hoTen: true, soDienThoai: true } },
-          hocVien: {
-            select: {
-              hoTen: true,
-              soDienThoai: true,
-              taiKhoan: { select: { tenDangNhap: true } },
-            },
-          },
+          hocVien: { select: { hoTen: true, soDienThoai: true } },
         },
       },
     },
@@ -93,6 +88,7 @@ export type LoiMoi = Prisma.DeXuatGiaSuGetPayload<{
 function toProposalDto(
   deXuat: DeXuatKemGiaSu,
   anhTheoPath: ReadonlyMap<string, string | null>,
+  anNoiBo: boolean,
 ): ProposalDto {
   const { giaSu } = deXuat;
   const phChon = deXuat.phanHoiPhuHuynh === PhanHoiDeXuatPhuHuynh.CHON;
@@ -103,7 +99,7 @@ function toProposalDto(
     yeuCauId: deXuat.yeuCauId,
     dot: deXuat.dot,
     thuTu: deXuat.thuTu,
-    diemPhuHop: deXuat.diemPhuHop.toNumber(),
+    diemPhuHop: anNoiBo ? null : deXuat.diemPhuHop.toNumber(),
     giaSu: {
       id: giaSu.id,
       ma: giaSu.ma,
@@ -119,7 +115,7 @@ function toProposalDto(
     phanHoiPhuHuynh: deXuat.phanHoiPhuHuynh as PhanHoiDeXuatPhuHuynh,
     lyDoPhuHuynh: deXuat.lyDoPhuHuynh,
     phanHoiGiaSu: deXuat.phanHoiGiaSu as PhanHoiDeXuatGiaSu,
-    lyDoGiaSu: deXuat.lyDoGiaSu,
+    lyDoGiaSu: anNoiBo ? null : deXuat.lyDoGiaSu,
     hanPhanHoiGiaSu: phChon ? deXuat.hanPhanHoi : null,
     lienHeGiaSu: gsNhan
       ? { soDienThoai: giaSu.soDienThoai, email: giaSu.email }
@@ -131,7 +127,9 @@ export function toRequestProposalsDto(
   yeuCau: { id: number; ma: string; trangThai: string },
   deXuat: readonly DeXuatKemGiaSu[],
   anhTheoPath: ReadonlyMap<string, string | null>,
+  vaiTro?: VaiTro,
 ): RequestProposalsDto {
+  const anNoiBo = vaiTro === VaiTro.PHU_HUYNH;
   const daSap = [...deXuat].sort((a, b) => b.dot - a.dot || a.thuTu - b.thuTu);
   const dotDeXuat: ProposalBatchDto[] = [];
   for (const dx of daSap) {
@@ -140,7 +138,7 @@ export function toRequestProposalsDto(
       dot = { dot: dx.dot, thoiDiemGui: dx.thoiDiemGui, deXuat: [] };
       dotDeXuat.push(dot);
     }
-    dot.deXuat.push(toProposalDto(dx, anhTheoPath));
+    dot.deXuat.push(toProposalDto(dx, anhTheoPath, anNoiBo));
   }
   return {
     yeuCauId: yeuCau.id,
@@ -154,11 +152,7 @@ function toLienHePhuHuynh(yeuCau: LoiMoi['yeuCau']): LienHePhuHuynhDto {
   const { phuHuynh, hocVien } = yeuCau.nguoiThanhToan;
   return {
     hoTen: phuHuynh?.hoTen ?? hocVien?.hoTen ?? '',
-    soDienThoai:
-      phuHuynh?.soDienThoai ??
-      hocVien?.soDienThoai ??
-      hocVien?.taiKhoan?.tenDangNhap ??
-      '',
+    soDienThoai: phuHuynh?.soDienThoai ?? hocVien?.soDienThoai ?? null,
     diaChiHoc: yeuCau.hinhThuc === HinhThucHoc.TAI_NHA ? yeuCau.diaChi : null,
   };
 }

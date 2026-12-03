@@ -166,11 +166,14 @@ const taoGiaSu = (id: number, doi: Dong = {}): Dong => ({
   gioiThieu: null,
   soDienThoai: `09030000${String(id).padStart(2, '0')}`,
   email: `gs${id}@example.com`,
+  hinhThucDay: 'CA_HAI',
   khuVucNhanDay: ['Bình Thạnh'],
   trangThai: 'DANG_HOAT_DONG',
   taiKhoanId: 1000 + id,
+  taiKhoan: { trangThai: 'HOAT_DONG' },
   taiKhoanNganHangMaHoa: 'da-ma-hoa',
   soLopToiDa: null,
+  monDay: [{ monHocId: 1, capLop: ['THCS'] }],
   lichRanh: [
     {
       thu: 2,
@@ -384,6 +387,28 @@ describe('ProposalsService', () => {
       expect(deXuat(1).phanHoiGiaSu).toBe('CHUA_PHAN_HOI');
       expect(bang.nhatKy).toEqual([]);
     });
+
+    it('PHU_HUYNH bị ẩn diemPhuHop và lyDoGiaSu; DIEU_PHOI vẫn thấy đủ', async () => {
+      dat('DA_DE_XUAT', [
+        taoDeXuat(1, 1, {
+          ...CHO_GIA_SU,
+          phanHoiGiaSu: 'TU_CHOI',
+          lyDoGiaSu: 'Xa nhà',
+        }),
+      ]);
+
+      const phiaPh = await service.findByRequest(12, phuHuynh);
+      expect(phiaPh.dotDeXuat[0].deXuat[0]).toMatchObject({
+        diemPhuHop: null,
+        lyDoGiaSu: null,
+      });
+
+      const phiaNv = await service.findByRequest(12, dieuPhoi);
+      expect(phiaNv.dotDeXuat[0].deXuat[0]).toMatchObject({
+        diemPhuHop: 80,
+        lyDoGiaSu: 'Xa nhà',
+      });
+    });
   });
 
   // ---------- POST /proposals ----------
@@ -449,9 +474,19 @@ describe('ProposalsService', () => {
       },
     );
 
-    it('vượt tham số de_xuat_so_ho_so_toi_da → 400', async () => {
-      matching.docThamSo.mockResolvedValue({ soHoSoToiDa: 1 });
+    it('vượt tham số de_xuat_so_ho_so_toi_da → 400; tăng tham số trên 3 thì gửi được', async () => {
+      matching.docThamSo.mockResolvedValueOnce({ soHoSoToiDa: 1 });
       await expect(gui([16, 3])).rejects.toBeInstanceOf(BadRequestException);
+
+      matching.docThamSo.mockResolvedValueOnce({
+        soLopToiDa: 5,
+        demPhut: 30,
+        soHoSoToiDa: 4,
+        hanPhanHoiGio: 24,
+        phiDichVuPhanTram: 20,
+      });
+      const kq = await gui([1, 2, 3, 16]);
+      expect(kq.dotDeXuat[0].deXuat).toHaveLength(4);
     });
 
     it('gia sư không còn đủ tiêu chí → 409 nêu mã và lý do', async () => {
@@ -540,6 +575,32 @@ describe('ProposalsService', () => {
         phanHoiPhuHuynh: 'CHON',
         hanPhanHoi: sauGio(49),
       });
+    });
+
+    it('lời mời hết hạn đúng giữa ghiQuaHan và lúc khóa YC vẫn đóng kịp và cho CHON tiếp', async () => {
+      await ph(1, CHON);
+      // Lúc ghiQuaHan chạy vẫn còn 1 giây trước hạn; tới lúc đọc tham số mới vừa qua hạn.
+      vi.setSystemTime(new Date(sauGio(24).getTime() - 1000));
+      matching.docThamSo.mockImplementationOnce(async () => {
+        vi.setSystemTime(new Date(sauGio(24).getTime() + 1000));
+        return {
+          soLopToiDa: 5,
+          demPhut: 30,
+          soHoSoToiDa: 3,
+          hanPhanHoiGio: 24,
+          phiDichVuPhanTram: 20,
+        };
+      });
+
+      await ph(2, CHON);
+
+      expect(deXuat(1).phanHoiGiaSu).toBe('QUA_HAN');
+      expect(deXuat(2).phanHoiPhuHuynh).toBe('CHON');
+      expect(hanhDong()).toEqual([
+        'PHU_HUYNH_CHON',
+        'GIA_SU_QUA_HAN',
+        'PHU_HUYNH_CHON',
+      ]);
     });
 
     it('TU_CHOI một hồ sơ: lưu lý do đã cắt khoảng trắng, YC chưa đổi', async () => {
@@ -799,6 +860,23 @@ describe('ProposalsService', () => {
       it('lịch rảnh đã đổi, không còn khung của yêu cầu', async () => {
         bang.giaSu[0].lichRanh = [];
         await expect(gs(1, NHAN, 1)).rejects.toThrow(/khung giờ/);
+      });
+
+      it('gia sư đã sửa hồ sơ (bỏ môn, đổi hình thức, đổi khu vực, khóa tài khoản)', async () => {
+        bang.giaSu[0].monDay = [];
+        await expect(gs(1, NHAN, 1)).rejects.toThrow(/không dạy môn này/);
+
+        bang.giaSu[0].monDay = [{ monHocId: 1, capLop: ['THCS'] }];
+        bang.giaSu[0].hinhThucDay = 'ONLINE';
+        await expect(gs(1, NHAN, 1)).rejects.toThrow(/hình thức học/);
+
+        bang.giaSu[0].hinhThucDay = 'CA_HAI';
+        bang.giaSu[0].khuVucNhanDay = ['Gò Vấp'];
+        await expect(gs(1, NHAN, 1)).rejects.toThrow(/ngoài khu vực/);
+
+        bang.giaSu[0].khuVucNhanDay = ['Bình Thạnh'];
+        bang.giaSu[0].taiKhoan = { trangThai: 'KHOA' };
+        await expect(gs(1, NHAN, 1)).rejects.toThrow(/tài khoản không hoạt động/);
       });
 
       it('đã nhận yêu cầu khác trùng giờ mà NV chưa tạo lớp', async () => {

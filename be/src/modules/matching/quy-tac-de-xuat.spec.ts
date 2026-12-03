@@ -106,25 +106,38 @@ describe('daHetHoSo', () => {
   const quaHan = hoSo({ phanHoiPhuHuynh: PH.CHON, phanHoiGiaSu: GS.QUA_HAN });
 
   it('mọi hồ sơ bị PH từ chối, GS từ chối hoặc quá hạn', () => {
-    expect(daHetHoSo([tuChoi, gsTuChoi, quaHan])).toBe(true);
+    expect(daHetHoSo([tuChoi, gsTuChoi, quaHan], bayGio)).toBe(true);
+  });
+
+  it('lời mời vừa quá hạn mà chưa kịp ghi QUA_HAN vẫn coi là đã đóng', () => {
+    const vuaQuaHan = hoSo({
+      phanHoiPhuHuynh: PH.CHON,
+      hanPhanHoi: new Date(bayGio.getTime() - 1),
+    });
+    expect(daHetHoSo([tuChoi, vuaQuaHan], bayGio)).toBe(true);
   });
 
   it('còn hồ sơ PH chưa trả lời', () => {
-    expect(daHetHoSo([tuChoi, hoSo()])).toBe(false);
+    expect(daHetHoSo([tuChoi, hoSo()], bayGio)).toBe(false);
   });
 
   it('còn lời mời đang chờ hoặc đã được nhận', () => {
-    expect(daHetHoSo([tuChoi, hoSo({ phanHoiPhuHuynh: PH.CHON })])).toBe(false);
     expect(
-      daHetHoSo([
-        tuChoi,
-        hoSo({ phanHoiPhuHuynh: PH.CHON, phanHoiGiaSu: GS.NHAN }),
-      ]),
+      daHetHoSo([tuChoi, hoSo({ phanHoiPhuHuynh: PH.CHON })], bayGio),
+    ).toBe(false);
+    expect(
+      daHetHoSo(
+        [
+          tuChoi,
+          hoSo({ phanHoiPhuHuynh: PH.CHON, phanHoiGiaSu: GS.NHAN }),
+        ],
+        bayGio,
+      ),
     ).toBe(false);
   });
 
   it('đợt rỗng không tính là hết hồ sơ', () => {
-    expect(daHetHoSo([])).toBe(false);
+    expect(daHetHoSo([], bayGio)).toBe(false);
   });
 });
 
@@ -133,7 +146,7 @@ describe('kiemTraPhuHuynhTraLoi', () => {
     dangXet: HoSoDeXuat,
     dotMoiNhat: HoSoDeXuat[],
     phanHoi = KetQuaPhanHoiPhuHuynh.CHON,
-  ) => kiemTraPhuHuynhTraLoi(dangXet, dotMoiNhat, phanHoi);
+  ) => kiemTraPhuHuynhTraLoi(dangXet, dotMoiNhat, phanHoi, bayGio);
 
   it('chọn hồ sơ chưa trả lời trong đợt mới nhất', () => {
     const a = hoSo();
@@ -168,6 +181,17 @@ describe('kiemTraPhuHuynhTraLoi', () => {
       expect(() => kiemTra(a, [a, b])).not.toThrow();
     },
   );
+
+  it('hồ sơ CHON vừa quá hạn (chưa ghi QUA_HAN) không còn giữ lựa chọn', () => {
+    const a = hoSo();
+    const b = hoSo({
+      id: 42,
+      phanHoiPhuHuynh: PH.CHON,
+      phanHoiGiaSu: GS.CHUA_PHAN_HOI,
+      hanPhanHoi: new Date(bayGio.getTime() - 1),
+    });
+    expect(() => kiemTra(a, [a, b])).not.toThrow();
+  });
 
   it('từ chối được dù đang chờ gia sư khác trả lời', () => {
     const a = hoSo();

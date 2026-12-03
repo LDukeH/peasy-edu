@@ -7,7 +7,11 @@ import {
   type HinhThucHoc,
   TrangThaiYeuCau,
 } from '../../common/enums/yeu-cau.enum.js';
-import { homNayTaiVietNam, ngaySangDate } from '../../common/ngay-gio.js';
+import {
+  dateSangNgay,
+  homNayTaiVietNam,
+  ngaySangDate,
+} from '../../common/ngay-gio.js';
 import {
   docThamSo,
   soKhongAm,
@@ -16,8 +20,10 @@ import {
 import {
   type KhoangBan,
   type KhoangTuan,
+  congNgay,
+  dauNgayVietNam,
   docKhungGio,
-  khoangTuanCuaBuoi,
+  khoangNgayCuaBuoi,
   khoangTuanCuaKhung,
 } from './quy-tac-ghep.js';
 
@@ -98,13 +104,14 @@ export function khoangTuanCuaLich(lich: {
 
 /**
  * Lịch dạy hiện có của từng gia sư, gồm: lịch cố định của lớp đang phụ trách
- * (kể cả dạy thay), các buổi sắp tới (học thử, học bù, buổi dời) và các lời mời
- * đã NHAN mà NV chưa tạo lớp (giữ chỗ để không nhận hai yêu cầu trùng giờ).
+ * (kể cả dạy thay), các buổi sắp tới trong tuần bắt đầu (học thử, học bù, buổi dời)
+ * và các lời mời đã NHAN mà NV chưa tạo lớp (giữ chỗ để không nhận hai yêu cầu trùng giờ).
  */
 export async function taiLichDay(
   db: Pick<Db, 'phanCong' | 'buoiHoc' | 'deXuatGiaSu'>,
   giaSuIds: readonly number[],
   bayGio: Date,
+  ngayMuonBatDau: Date | null = null,
 ): Promise<Map<number, LichDay>> {
   const theoGiaSu = new Map<number, LichDay & { lopIds: Set<number> }>(
     giaSuIds.map((id) => [
@@ -115,10 +122,20 @@ export async function taiLichDay(
   if (giaSuIds.length === 0) return theoGiaSu;
 
   const trongDanhSach = { in: [...giaSuIds] };
+  const homNay = homNayTaiVietNam(bayGio);
+  const ngayMongMuon = ngayMuonBatDau ? dateSangNgay(ngayMuonBatDau) : null;
+  const ngayTu =
+    ngayMongMuon && ngayMongMuon > homNay ? ngayMongMuon : homNay;
+  const mocTu = new Date(
+    Math.max(bayGio.getTime(), dauNgayVietNam(ngayTu).getTime()),
+  );
+  // Bắt đầu từ hôm nay thì khung cùng thứ đã qua giờ hiện tại sẽ rơi vào hôm nay + 7.
+  const mocDen = dauNgayVietNam(congNgay(ngayTu, ngayTu === homNay ? 8 : 7));
+
   // hieuLucDenNgay là mốc mở '[)' như ràng buộc daterange trong migration.
   const conHieuLuc = [
     { hieuLucDenNgay: null },
-    { hieuLucDenNgay: { gt: ngaySangDate(homNayTaiVietNam(bayGio)) } },
+    { hieuLucDenNgay: { gt: ngaySangDate(homNay) } },
   ];
   const [phanCong, buoiHoc, daNhan] = await Promise.all([
     db.phanCong.findMany({
@@ -146,7 +163,8 @@ export async function taiLichDay(
     db.buoiHoc.findMany({
       where: {
         giaSuThucDayId: trongDanhSach,
-        thoiGianKetThuc: { gt: bayGio },
+        thoiGianKetThuc: { gt: mocTu },
+        thoiGianBatDau: { lt: mocDen },
         trangThai: { notIn: [...BUOI_KHONG_CHIEM_LICH] },
       },
       select: {
@@ -179,7 +197,7 @@ export async function taiLichDay(
 
   const themBan = (
     giaSuId: number,
-    khoang: readonly KhoangTuan[],
+    khoang: readonly (KhoangTuan & { ngay?: string })[],
     hinhThuc: string,
     diaDiem: string | null,
   ) => {
@@ -198,7 +216,7 @@ export async function taiLichDay(
     if (loai === 'CHINH') theoGiaSu.get(giaSuId)?.lopIds.add(lopHocId);
   }
   for (const buoi of buoiHoc) {
-    const khoang = khoangTuanCuaBuoi(buoi.thoiGianBatDau, buoi.thoiGianKetThuc);
+    const khoang = khoangNgayCuaBuoi(buoi.thoiGianBatDau, buoi.thoiGianKetThuc);
     const { hinhThuc, diaDiem } = buoi.lopHoc;
     themBan(buoi.giaSuThucDayId, khoang, hinhThuc, diaDiem);
   }

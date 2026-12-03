@@ -22,6 +22,12 @@ export interface KhoangTuan {
 export interface KhoangBan extends KhoangTuan {
   hinhThuc: HinhThucHoc;
   diaDiem: string | null;
+  /** Ngày cụ thể 'YYYY-MM-DD' (giờ VN) của buổi lẻ; không có = lặp hằng tuần. */
+  ngay?: string;
+}
+
+export interface KhoangNgay extends KhoangTuan {
+  ngay: string;
 }
 
 export interface NhuCauGhep {
@@ -32,6 +38,10 @@ export interface NhuCauGhep {
   thoiLuongPhut: number;
   khungGioMongMuon: KhungGio[];
   nganSachMoiBuoi: number | null;
+  /** Ngày PH muốn bắt đầu ('YYYY-MM-DD'); null nếu bắt đầu sớm nhất có thể. */
+  ngayMuonBatDau?: string | null;
+  /** Thời điểm xét hiện tại; dùng để xác định tuần đầu tiên khi đối chiếu buổi lẻ. */
+  bayGio?: Date;
 }
 
 export interface UngVienGhep {
@@ -79,6 +89,26 @@ export function khoangTuanCuaKhung(khung: KhungGio): KhoangTuan {
   };
 }
 
+export function congNgay(ngay: string, soNgay: number): string {
+  const d = new Date(`${ngay}T00:00:00.000Z`);
+  d.setUTCDate(d.getUTCDate() + soNgay);
+  return d.toISOString().slice(0, 10);
+}
+
+export function dauNgayVietNam(ngay: string): Date {
+  return new Date(
+    new Date(`${ngay}T00:00:00.000Z`).getTime() - LECH_MUI_GIO_VN_MS,
+  );
+}
+
+function ngayGioVietNam(moc: Date): { ngay: string; phut: number } {
+  const gioVn = new Date(moc.getTime() + LECH_MUI_GIO_VN_MS);
+  return {
+    ngay: gioVn.toISOString().slice(0, 10),
+    phut: gioVn.getUTCHours() * 60 + gioVn.getUTCMinutes(),
+  };
+}
+
 /** Buổi học cụ thể (UTC) → khoảng theo thứ và giờ Việt Nam; buổi qua nửa đêm được tách. */
 export function khoangTuanCuaBuoi(batDau: Date, ketThuc: Date): KhoangTuan[] {
   const gioVn = new Date(batDau.getTime() + LECH_MUI_GIO_VN_MS);
@@ -90,6 +120,15 @@ export function khoangTuanCuaBuoi(batDau: Date, ketThuc: Date): KhoangTuan[] {
     { thu, bd, kt: PHUT_MOT_NGAY },
     { thu: (thu % 7) + 1, bd: 0, kt: kt - PHUT_MOT_NGAY },
   ];
+}
+
+/** Buổi học cụ thể (UTC) → khoảng kèm ngày lịch Việt Nam ('YYYY-MM-DD'). */
+export function khoangNgayCuaBuoi(batDau: Date, ketThuc: Date): KhoangNgay[] {
+  const { ngay } = ngayGioVietNam(batDau);
+  return khoangTuanCuaBuoi(batDau, ketThuc).map((k, i) => ({
+    ...k,
+    ngay: i === 0 ? ngay : congNgay(ngay, i),
+  }));
 }
 
 /** Nối các khung chạm mép hoặc chồng nhau cùng thứ; kết quả sắp theo thứ rồi giờ. */
@@ -112,30 +151,56 @@ export function soNgayKhac(khung: readonly { thu: number }[]): number {
   return new Set(khung.map((k) => k.thu)).size;
 }
 
-/**
- * Trùng khi hai khoảng giao nhau (nửa mở, Mục 6.5). Hai buổi tại nhà khác địa
- * điểm phải cách nhau ít nhất demPhut, nếu không gia sư bị loại khi ghép (Bảng 17).
- */
-function trungLichDay(
+/** Ngày đầu tiên khung giờ có thể diễn ra tính từ max(hôm nay, ngayMuonBatDau). */
+function ngayDauTienCuaKhung(
   khung: KhoangTuan,
-  nhuCau: Pick<NhuCauGhep, 'hinhThuc' | 'diaChi'>,
-  lichBan: readonly KhoangBan[],
-  demPhut: number,
-): boolean {
-  return lichBan.some((b) => {
-    if (b.thu !== khung.thu) return false;
-    const canDem =
-      nhuCau.hinhThuc === HinhThucHoc.TAI_NHA &&
-      b.hinhThuc === HinhThucHoc.TAI_NHA &&
-      chuanHoaDiaDanh(nhuCau.diaChi ?? '') !== chuanHoaDiaDanh(b.diaDiem ?? '');
-    const dem = canDem ? demPhut : 0;
-    return khung.bd < b.kt + dem && b.bd < khung.kt + dem;
-  });
+  nhuCau: Pick<NhuCauGhep, 'thoiLuongPhut' | 'ngayMuonBatDau' | 'bayGio'>,
+): string | null {
+  const homNay = nhuCau.bayGio ? ngayGioVietNam(nhuCau.bayGio) : null;
+  const ngayMongMuon = nhuCau.ngayMuonBatDau ?? null;
+  const ngayTu =
+    homNay && ngayMongMuon
+      ? ngayMongMuon > homNay.ngay
+        ? ngayMongMuon
+        : homNay.ngay
+      : (ngayMongMuon ?? homNay?.ngay ?? null);
+  if (!ngayTu) return null;
+
+  const thuNgayTu = new Date(`${ngayTu}T00:00:00.000Z`).getUTCDay() || 7;
+  let lechNgay = (khung.thu - thuNgayTu + 7) % 7;
+  if (
+    lechNgay === 0 &&
+    homNay &&
+    ngayTu === homNay.ngay &&
+    khung.kt - Math.max(khung.bd, homNay.phut) < nhuCau.thoiLuongPhut
+  ) {
+    lechNgay = 7;
+  }
+  return congNgay(ngayTu, lechNgay);
+}
+
+function truKhoang(
+  cacKhoang: readonly { bd: number; kt: number }[],
+  camBd: number,
+  camKt: number,
+): { bd: number; kt: number }[] {
+  if (camKt <= camBd) return [...cacKhoang];
+  const ketQua: { bd: number; kt: number }[] = [];
+  for (const { bd, kt } of cacKhoang) {
+    if (camKt <= bd || camBd >= kt) {
+      ketQua.push({ bd, kt });
+      continue;
+    }
+    if (camBd > bd) ketQua.push({ bd, kt: camBd });
+    if (camKt < kt) ketQua.push({ bd: camKt, kt });
+  }
+  return ketQua;
 }
 
 /**
- * Các khung mong muốn gia sư dạy được: đủ dài cho một buổi, nằm trọn trong lịch
- * rảnh và không trùng lịch dạy.
+ * Các khung mong muốn gia sư dạy được: tồn tại cửa sổ con dài thoiLuongPhut nằm
+ * trong (khung ∩ lịch rảnh) và ngoài mọi khoảng bận đã mở rộng đệm di chuyển
+ * (Mục 6.5, Bảng 17). Buổi lẻ chỉ xét trên ngày thực tế của tuần bắt đầu.
  */
 function timKhungDayDuoc(
   nhuCau: NhuCauGhep,
@@ -145,11 +210,28 @@ function timKhungDayDuoc(
   const ranh = gopKhoangRanh(giaSu.lichRanh);
   return nhuCau.khungGioMongMuon.filter((khungGio) => {
     const k = khoangTuanCuaKhung(khungGio);
-    return (
-      k.kt - k.bd >= nhuCau.thoiLuongPhut &&
-      ranh.some((r) => r.thu === k.thu && r.bd <= k.bd && k.kt <= r.kt) &&
-      !trungLichDay(k, nhuCau, giaSu.lichBan, demPhut)
-    );
+    if (k.kt - k.bd < nhuCau.thoiLuongPhut) return false;
+    const ngayKhung = ngayDauTienCuaKhung(k, nhuCau);
+    let conTrong = ranh
+      .filter((r) => r.thu === k.thu)
+      .map((r) => ({ bd: Math.max(k.bd, r.bd), kt: Math.min(k.kt, r.kt) }))
+      .filter((w) => w.kt - w.bd >= nhuCau.thoiLuongPhut);
+    if (conTrong.length === 0) return false;
+
+    for (const b of giaSu.lichBan) {
+      if (b.thu !== k.thu) continue;
+      if (b.ngay !== undefined && ngayKhung !== null && b.ngay !== ngayKhung) {
+        continue;
+      }
+      const canDem =
+        nhuCau.hinhThuc === HinhThucHoc.TAI_NHA &&
+        b.hinhThuc === HinhThucHoc.TAI_NHA &&
+        chuanHoaDiaDanh(nhuCau.diaChi ?? '') !==
+          chuanHoaDiaDanh(b.diaDiem ?? '');
+      const dem = canDem ? demPhut : 0;
+      conTrong = truKhoang(conTrong, b.bd - dem, b.kt + dem);
+    }
+    return conTrong.some((w) => w.kt - w.bd >= nhuCau.thoiLuongPhut);
   });
 }
 
@@ -203,10 +285,11 @@ function doanThuocKhuVuc(doan: string, khuVuc: string): boolean {
     if (!ten.every((tu, j) => tuDoan[i + j] === tu)) return false;
     const truoc = tuDoan[i - 1];
     const sau = tuDoan[i + ten.length];
-    // "Phường 1" không được khớp số nhà hay "Quận 1": tên là số thì phải đúng tiền tố.
-    const truocHopLe = tenLaSo
-      ? coTienTo && truoc === tuKhuVuc[0]
-      : truoc === undefined || TIEN_TO_HANH_CHINH.has(truoc);
+    // Có tiền tố ("Phường Bình Thạnh", "Quận 1") hoặc tên là số thì phải khớp đúng tiền tố.
+    const truocHopLe =
+      coTienTo || tenLaSo
+        ? coTienTo && truoc === tuKhuVuc[0]
+        : truoc === undefined || TIEN_TO_HANH_CHINH.has(truoc);
     // "Tân Sơn" không được khớp "Tân Sơn Nhì".
     const sauHopLe = sau === undefined || TU_KET_THUC.has(sau);
     return truocHopLe && sauHopLe;
@@ -268,27 +351,25 @@ export function xetTieuChiCung(
 }
 
 /**
- * Kiểm tra lại lúc gia sư NHAN, cùng tiêu chí lịch như lúc ghép: khung ngoài
- * lịch rảnh không bù được cho khung vừa bị lớp khác chiếm. Trả về thông báo
- * lỗi, null nếu nhận được.
+ * Kiểm tra lại lúc gia sư NHAN: phải khai báo tài khoản nhận thù lao và còn đủ
+ * toàn bộ tiêu chí cứng (trừ daCoDeXuat vì chính đề xuất này đang được nhận).
+ * Trả về thông báo lỗi, null nếu nhận được.
  */
 export function kiemTraNhanLop(
   nhuCau: NhuCauGhep,
-  giaSu: Pick<
-    UngVienGhep,
-    'lichRanh' | 'lichBan' | 'soLopDangDay' | 'soLopToiDaRieng'
-  > & { coTaiKhoanNganHang: boolean },
+  giaSu: Omit<UngVienGhep, 'daCoDeXuat'> & { coTaiKhoanNganHang: boolean },
   thamSo: ThamSoXet,
 ): string | null {
   if (!giaSu.coTaiKhoanNganHang) {
     return 'Bạn cần khai báo tài khoản nhận thù lao trước khi nhận lớp';
   }
-  if (giaSu.soLopDangDay >= (giaSu.soLopToiDaRieng ?? thamSo.soLopToiDa)) {
-    return 'Bạn đã đủ số lớp tối đa, không thể nhận thêm lớp';
-  }
-  const khung = timKhungDayDuoc(nhuCau, giaSu, thamSo.demPhut);
-  if (soNgayKhac(khung) < nhuCau.soBuoiMoiTuan) {
-    return 'Không còn đủ khung giờ của yêu cầu: đã trùng lịch dạy hiện có hoặc ngoài lịch rảnh của bạn';
+  const { lyDoLoai } = xetTieuChiCung(
+    nhuCau,
+    { ...giaSu, daCoDeXuat: false },
+    thamSo,
+  );
+  if (lyDoLoai.length > 0) {
+    return `Không thể nhận lớp: ${lyDoLoai.join('; ')}`;
   }
   return null;
 }

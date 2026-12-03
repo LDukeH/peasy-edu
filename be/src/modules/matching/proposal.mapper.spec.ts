@@ -1,4 +1,5 @@
 import { Prisma } from '@prisma/client';
+import { VaiTro } from '../../common/enums/tai-khoan.enum.js';
 import {
   type DeXuatKemGiaSu,
   type LoiMoi,
@@ -157,6 +158,30 @@ describe('toRequestProposalsDto', () => {
     expect(han('TU_CHOI')).toBeNull();
     expect(han('CHON')).toEqual(new Date('2026-12-02T02:30:00.000Z'));
   });
+
+  it('PHU_HUYNH không thấy diemPhuHop nội bộ và lyDoGiaSu; NV vẫn thấy', () => {
+    const mau = [
+      deXuat({
+        phanHoiPhuHuynh: 'CHON',
+        phanHoiGiaSu: 'TU_CHOI',
+        lyDoGiaSu: 'Nhà xa quá',
+      }),
+    ];
+    const phiaPh = toRequestProposalsDto(yeuCau, mau, anh, VaiTro.PHU_HUYNH);
+    expect(phiaPh.dotDeXuat[0].deXuat[0]).toMatchObject({
+      diemPhuHop: null,
+      phanHoiGiaSu: 'TU_CHOI',
+      lyDoGiaSu: null,
+    });
+    expect(JSON.stringify(phiaPh)).not.toContain('86.5');
+    expect(JSON.stringify(phiaPh)).not.toContain('Nhà xa quá');
+
+    const phiaNv = toRequestProposalsDto(yeuCau, mau, anh, VaiTro.DIEU_PHOI);
+    expect(phiaNv.dotDeXuat[0].deXuat[0]).toMatchObject({
+      diemPhuHop: 86.5,
+      lyDoGiaSu: 'Nhà xa quá',
+    });
+  });
 });
 
 describe('toTutorInvitationDto', () => {
@@ -219,7 +244,7 @@ describe('toTutorInvitationDto', () => {
     expect(dto.lienHePhuHuynh?.diaChiHoc).toBeNull();
   });
 
-  it('học viên tự đại diện: liên hệ là chính học viên', () => {
+  it('học viên tự đại diện: liên hệ là chính học viên; thiếu SĐT trả null, không lộ username', () => {
     const tuDaiDien = (soDienThoai: string | null) =>
       toTutorInvitationDto(
         loiMoi(
@@ -230,7 +255,6 @@ describe('toTutorInvitationDto', () => {
               hocVien: {
                 hoTen: 'Lê Minh',
                 soDienThoai,
-                taiKhoan: { tenDangNhap: '0912000009' },
               },
             },
           },
@@ -240,7 +264,6 @@ describe('toTutorInvitationDto', () => {
       hoTen: 'Lê Minh',
       soDienThoai: '0912345678',
     });
-    // Hồ sơ thiếu SĐT thì dùng tên đăng nhập (chính là SĐT lúc đăng ký).
-    expect(tuDaiDien(null)?.soDienThoai).toBe('0912000009');
+    expect(tuDaiDien(null)?.soDienThoai).toBeNull();
   });
 });

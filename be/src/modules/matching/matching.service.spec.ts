@@ -20,6 +20,7 @@ const yeuCau = {
   thoiLuongPhut: 90,
   khungGioMongMuon: [{ thu: 2, gioBatDau: '18:30', gioKetThuc: '20:00' }],
   nganSachMoiBuoi: 250000,
+  ngayMuonBatDau: null,
 };
 
 const giaSu = (id: number, doi: object = {}) => ({
@@ -197,9 +198,12 @@ describe('MatchingService', () => {
           { hoTen: { contains: 'hân', mode: 'insensitive' } },
         ],
       });
-      // soGiaSuDaXet không phụ thuộc bộ lọc.
+      // soGiaSuDaXet không phụ thuộc bộ lọc nhưng chỉ đếm gia sư có tài khoản HOAT_DONG.
       expect(prisma.giaSu.count.mock.calls[0][0]).toEqual({
-        where: { trangThai: 'DANG_HOAT_DONG' },
+        where: {
+          trangThai: 'DANG_HOAT_DONG',
+          taiKhoan: { trangThai: 'HOAT_DONG' },
+        },
       });
     });
   });

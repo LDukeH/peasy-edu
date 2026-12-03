@@ -11,6 +11,7 @@ import type {
   HinhThucHoc,
   TrangThaiYeuCau,
 } from '../../common/enums/yeu-cau.enum.js';
+import { dateSangNgay } from '../../common/ngay-gio.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import {
   type ThamSoGhep,
@@ -48,6 +49,7 @@ export const YEU_CAU_GHEP_SELECT = {
   thoiLuongPhut: true,
   khungGioMongMuon: true,
   nganSachMoiBuoi: true,
+  ngayMuonBatDau: true,
 } satisfies Prisma.YeuCauSelect;
 
 export type YeuCauGhep = Prisma.YeuCauGetPayload<{
@@ -95,7 +97,7 @@ export interface GiaSuDaXet extends KetQuaXet {
   diemPhuHop: number;
 }
 
-export function nhuCauGhep(yeuCau: YeuCauGhep): NhuCauGhep {
+export function nhuCauGhep(yeuCau: YeuCauGhep, bayGio?: Date): NhuCauGhep {
   return {
     capHoc: yeuCau.capHoc as CapHoc,
     hinhThuc: yeuCau.hinhThuc as HinhThucHoc,
@@ -104,6 +106,10 @@ export function nhuCauGhep(yeuCau: YeuCauGhep): NhuCauGhep {
     thoiLuongPhut: yeuCau.thoiLuongPhut,
     khungGioMongMuon: docKhungGio(yeuCau.khungGioMongMuon),
     nganSachMoiBuoi: yeuCau.nganSachMoiBuoi,
+    ngayMuonBatDau: yeuCau.ngayMuonBatDau
+      ? dateSangNgay(yeuCau.ngayMuonBatDau)
+      : null,
+    bayGio,
   };
 }
 
@@ -137,7 +143,10 @@ export class MatchingService {
         select: giaSuGhepSelect(yeuCau),
       }),
       this.prisma.giaSu.count({
-        where: { trangThai: TrangThaiGiaSu.DANG_HOAT_DONG },
+        where: {
+          trangThai: TrangThaiGiaSu.DANG_HOAT_DONG,
+          taiKhoan: { trangThai: TrangThaiTaiKhoan.HOAT_DONG },
+        },
       }),
     ]);
 
@@ -198,11 +207,12 @@ export class MatchingService {
     thamSo: ThamSoGhep,
   ): Promise<GiaSuDaXet[]> {
     const ids = danhSach.map((gs) => gs.id);
+    const bayGio = new Date();
     const [lichDay, soLopCungMonCap] = await Promise.all([
-      taiLichDay(this.prisma, ids, new Date()),
+      taiLichDay(this.prisma, ids, bayGio, yeuCau.ngayMuonBatDau),
       taiSoLopCungMonCap(this.prisma, ids, yeuCau.monHocId, yeuCau.capHoc),
     ]);
-    const nhuCau = nhuCauGhep(yeuCau);
+    const nhuCau = nhuCauGhep(yeuCau, bayGio);
 
     return danhSach.map((giaSu) => {
       const { lichBan, soLopDangDay } = lichDay.get(giaSu.id)!;
