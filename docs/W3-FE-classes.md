@@ -59,4 +59,3 @@ và "Điều chỉnh lịch định kỳ / Tạm dừng / Đổi gia sư / Kết
 - **Đặt lại dữ liệu mẫu**: nút ở đầu `/dieu-phoi/lop` (xoá mọi thay đổi demo của lớp, buổi, học thử, yêu cầu, hồ sơ).
 - **Chế độ demo màn gia đình**: `/gia-dinh/yeu-cau/[ma]/hoc-thu` mở được cho mọi yêu cầu (hiện thông báo "Chế độ demo" nếu không phải phụ huynh đang đăng nhập) để thử trọn luồng trên một trình duyệt. Khi nối BE phải chỉ trả yêu cầu của chính phụ huynh.
 - **Yêu cầu mẫu để thử**: `YC01021` (đã đề xuất, chưa học thử), `YC01022`/`YC01023` (đang học thử), `YC01024` (đã có lớp LP00824, màn gia đình đã xác nhận).
-- **Test tự động**: `fe/e2e-harness` (28 kịch bản, xem README trong thư mục).
