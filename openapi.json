@@ -3415,7 +3415,7 @@
             }
           },
           "400": {
-            "description": "Dữ liệu không hợp lệ: giaSuIds rỗng, quá 3 phần tử, trùng nhau hoặc không phải số nguyên dương",
+            "description": "Dữ liệu không hợp lệ: giaSuIds rỗng, vượt tham số de_xuat_so_ho_so_toi_da, trùng nhau hoặc không phải số nguyên dương",
             "content": {
               "application/json": {
                 "schema": {
@@ -8136,7 +8136,8 @@
           },
           "diemPhuHop": {
             "type": "number",
-            "description": "Điểm xếp hạng lưu tại thời điểm gửi (0–100)",
+            "nullable": true,
+            "description": "Điểm xếp hạng lưu tại thời điểm gửi (0–100); null với vai trò PHU_HUYNH",
             "example": 86.5
           },
           "giaSu": {
@@ -8167,6 +8168,7 @@
           "lyDoGiaSu": {
             "type": "string",
             "nullable": true,
+            "description": "Lý do gia sư từ chối lời mời; null với vai trò PHU_HUYNH",
             "example": null
           },
           "hanPhanHoiGiaSu": {
@@ -8277,8 +8279,7 @@
             "minimum": 1,
             "uniqueItems": true,
             "minItems": 1,
-            "maxItems": 3,
-            "description": "id gia sư theo thứ tự ưu tiên: phần tử đầu là thứ tự 1. Mỗi gia sư phải còn đủ tiêu chí cứng tại thời điểm gửi.",
+            "description": "id gia sư theo thứ tự ưu tiên: phần tử đầu là thứ tự 1. Số lượng tối đa kiểm theo tham số de_xuat_so_ho_so_toi_da (mặc định 3); mỗi gia sư phải còn đủ tiêu chí cứng tại thời điểm gửi.",
             "items": {
               "type": "integer",
               "minimum": 1
@@ -8435,6 +8436,7 @@
           },
           "soDienThoai": {
             "type": "string",
+            "nullable": true,
             "example": "0906218834"
           },
           "diaChiHoc": {
