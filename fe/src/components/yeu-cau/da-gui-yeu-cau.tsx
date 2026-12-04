@@ -155,7 +155,19 @@ export function DaGuiYeuCau({ record }: { record: YeuCauRecord }) {
       </div>
 
       <div className="flex flex-wrap items-center gap-4">
-        <Link href="/gia-dinh/yeu-cau" className={buttonClasses("default")}>Xem tất cả yêu cầu</Link>
+        {(record.trangThai === "DA_DE_XUAT" || record.trangThai === "DANG_HOC_THU") && (
+          <Link href={`/gia-dinh/chon-gia-su?ma=${record.ma}`} className={buttonClasses("default")}>
+            {record.trangThai === "DA_DE_XUAT" ? "So sánh & chọn gia sư →" : "Xem gia sư đã chọn →"}
+          </Link>
+        )}
+        <Link
+          href="/gia-dinh/yeu-cau"
+          className={buttonClasses(
+            record.trangThai === "DA_DE_XUAT" || record.trangThai === "DANG_HOC_THU" ? "outline" : "default",
+          )}
+        >
+          Xem tất cả yêu cầu
+        </Link>
         <Link href="/gia-dinh/yeu-cau/tao" className="text-sm text-[#116f7c] hover:underline">Tạo yêu cầu khác</Link>
       </div>
     </div>

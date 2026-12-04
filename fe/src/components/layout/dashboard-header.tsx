@@ -29,7 +29,12 @@ const ROUTE_CRUMBS: Array<{ prefix?: string; test?: RegExp; section: string; cur
   { prefix: "/dieu-phoi/yeu-cau", section: "Điều phối", current: "Yêu cầu" },
   { prefix: "/dieu-phoi/ho-so/", section: "Học viên", current: "Chi tiết học viên" },
   { prefix: "/dieu-phoi/ho-so", section: "Gia đình", current: "Hồ sơ phụ huynh và học viên" },
+  { prefix: "/gia-dinh/chon-gia-su", section: "Gia đình", current: "Chọn gia sư" },
   { prefix: "/gia-dinh/yeu-cau", section: "Gia đình", current: "Yêu cầu gia sư" },
+  { prefix: "/gia-su/loi-moi/chi-tiet", section: "Gia sư", current: "Chi tiết lời mời" },
+  { prefix: "/gia-su/loi-moi", section: "Gia sư", current: "Lời mời nhận lớp" },
+  { prefix: "/gia-su/ho-so", section: "Gia sư", current: "Hồ sơ của tôi" },
+  { prefix: "/gia-su", section: "Gia sư", current: "Tổng quan" },
 ];
 
 export function DashboardHeader({
