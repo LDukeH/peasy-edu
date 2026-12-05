@@ -27,7 +27,7 @@ const TABS = ["Tổng quan", "Lịch học", "Báo cáo buổi học", "Học li
 const TRANG_THAI_BUOI_TONE: Record<BuoiHoc["trangThai"], "success" | "info" | "danger"> = {
   DA_HOC: "success",
   SAP_TOI: "info",
-  DA_HUY: "danger",
+  HUY: "danger",
 };
 
 export function ChiTietLopTheoMa({ ma }: { ma: string }) {
@@ -56,11 +56,12 @@ function NoiDung({ lop }: { lop: LopRecord }) {
   const sapToi = buoi.filter((b) => b.trangThai === "SAP_TOI").sort((a, b) => a.ngay.localeCompare(b.ngay));
   const buoiTiepTheo = sapToi[0];
   const thangGanNhat = daHoc[0]?.ngay.slice(0, 7);
-  const trongThang = thangGanNhat ? buoi.filter((b) => b.ngay.startsWith(thangGanNhat) && b.trangThai !== "DA_HUY") : [];
+  const trongThang = thangGanNhat ? buoi.filter((b) => b.ngay.startsWith(thangGanNhat) && b.trangThai !== "HUY") : [];
   const daHocTrongThang = trongThang.filter((b) => b.trangThai === "DA_HOC").length;
   const daXacNhan = daHoc.filter((b) => b.diemDanh.includes("Đã xác nhận")).length;
   const online = lop.hinhThuc === "ONLINE";
-  const choPhepSinh = lop.trangThai === "DANG_HOC" || lop.trangThai === "CHO_BAT_DAU";
+  // BE: chỉ sinh buổi cho lớp DANG_HOC (409 TRANG_THAI_KHONG_HOP_LE nếu khác).
+  const choPhepSinh = lop.trangThai === "DANG_HOC";
 
   const sinh = () => {
     // → BE: POST /classes/:id/sessions/generate { soTuan: 4 }; 409 kèm bản ghi trùng → mở màn S05
@@ -185,7 +186,7 @@ function NoiDung({ lop }: { lop: LopRecord }) {
           <Card
             title={`Danh sách buổi học (${buoi.length})`}
             actions={
-              <ChuThich title={choPhepSinh ? undefined : "Chỉ sinh buổi cho lớp đang học hoặc chờ bắt đầu"}>
+              <ChuThich title={choPhepSinh ? undefined : "Chỉ sinh buổi cho lớp đang học"}>
                 <Button size="sm" onClick={sinh} disabled={!choPhepSinh}>
                   <FolderPlus className="mr-1.5 h-4 w-4" aria-hidden />
                   Sinh buổi 4 tuần

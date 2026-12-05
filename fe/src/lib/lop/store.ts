@@ -129,10 +129,11 @@ function patchHocThu(yeuCauMa: string, fn: (h: HocThuRecord) => HocThuRecord) {
 
 /**
  * Lên lịch / điều chỉnh buổi học thử. Đổi ngày-giờ-địa điểm sẽ xoá xác nhận của gia đình để họ xác nhận lại.
- * → BE: chưa có endpoint buổi học thử. Cần `POST/PATCH /requests/:id/trial-session`
- *   (gia sư, ngày, giờ, địa điểm, nội dung, phí) + đổi trạng thái yêu cầu sang DANG_HOC_THU.
+ * → BE: `POST /classes { loaiTao: "HOC_THU", yeuCauId, giaSuId, buoiHocThu: { ngay, gioBatDau, ... } }` (W3-C2).
+ *   Yêu cầu phải đã ở DANG_HOC_THU (gia sư đã NHAN lời mời, W3-C1); BE tạo lớp ở HOC_THU + 1 buổi HOC_THU,
+ *   kiểm tra trùng lịch S05 (409) và trả `canhBao` đệm di chuyển < 30 phút. Yêu cầu giữ nguyên DANG_HOC_THU.
  */
-export function luuLichHocThu(yc: YeuCauRecord, input: HocThuInput, by: string): HocThuRecord {
+export function luuLichHocThu(yc: YeuCauRecord, input: HocThuInput, _by: string): HocThuRecord {
   const stamp = fmtDateTime(new Date());
   const cu = state.hocThu.find((h) => h.yeuCauMa === yc.ma);
   const doiLich = !!cu && (cu.ngay !== input.ngay || cu.gioBd !== input.gioBd || cu.gioKt !== input.gioKt || cu.diaDiem !== input.diaDiem);
@@ -149,13 +150,11 @@ export function luuLichHocThu(yc: YeuCauRecord, input: HocThuInput, by: string):
     ...input,
   };
   commit({ ...state, hocThu: cu ? state.hocThu.map((h) => (h.yeuCauMa === yc.ma ? rec : h)) : [rec, ...state.hocThu] });
-  if (yc.trangThai === "DA_DE_XUAT") {
-    chuyenTrangThai(yc.ma, "DANG_HOC_THU", "Lên lịch học thử", `${by} xếp ${rec.ma} · ${ngayVN(input.ngay)} ${khungGio(input.gioBd, input.gioKt)}`);
-  }
+  // Không đổi trạng thái yêu cầu ở đây: DANG_HOC_THU chỉ đến sau khi gia sư NHAN lời mời (A03, W3-FE1).
   return rec;
 }
 
-/** → BE: gia sư phản hồi lời mời học thử (`POST /tutors/:id/invitations/:invId/respond`). */
+/** → BE: gia sư phản hồi lời mời (`POST /proposals/:id/tutor-response`, W3-C1); khi NHAN, yêu cầu mới chuyển sang DANG_HOC_THU. */
 export function ghiNhanGiaSuNhanLich(yeuCauMa: string) {
   patchHocThu(yeuCauMa, (h) => ({ ...h, giaSuNhanLuc: fmtDateTime(new Date()) }));
 }
@@ -170,7 +169,7 @@ export function giaDinhDeNghiDoiLich(yeuCauMa: string, lyDo: string) {
   patchHocThu(yeuCauMa, (h) => ({ ...h, giaDinhXacNhanLuc: "", deNghiDoiLich: lyDo.trim() }));
 }
 
-/** → BE: ghi nhận kết quả sau học thử (đạt / chưa đạt) kèm nhận xét gia sư và xác nhận phụ huynh. */
+/** → BE: `POST /classes/:id/trial-result { ketQua: "DAT" | "KHONG_DAT", lyDo?, ngayBatDauChinhThuc? }` — lớp phải đang HOC_THU (409 nếu đã ghi nhận). */
 export function ghiNhanKetQuaHocThu(yeuCauMa: string, ketQua: Omit<KetQuaHocThu, "luc">) {
   const luc = fmtDateTime(new Date());
   patchHocThu(yeuCauMa, (h) => ({ ...h, trangThai: "DA_HOAN_THANH", ketQua: { ...ketQua, luc } }));
@@ -178,7 +177,7 @@ export function ghiNhanKetQuaHocThu(yeuCauMa: string, ketQua: Omit<KetQuaHocThu,
 
 /**
  * Ghi nhận học thử không phù hợp → quay lại bước đề xuất gia sư (giữ nguyên lịch sử yêu cầu).
- * → BE: `PATCH /requests/:id/status { trangThai: "DANG_TIM_GS" }` + lưu lý do.
+ * → BE: `POST /classes/:id/trial-result { ketQua: "KHONG_DAT", lyDo }` (lyDo 1–500 ký tự): lớp → HUY, yêu cầu → DANG_TIM_GS.
  */
 export function ghiNhanHocThuKhongPhuHop(yeuCauMa: string, lyDo: string, by: string) {
   const ly = lyDo.trim();
@@ -212,8 +211,9 @@ export type TaoLopResult =
 
 /**
  * Tạo lớp chính thức từ yêu cầu + kết quả học thử đạt. Mỗi yêu cầu chỉ tạo được một lớp.
- * → BE: chưa có endpoint lớp học. Cần `POST /classes { yeuCauId, giaSuId, lichDinhKy, hocPhi, thuLao, ... }`
- *   (BE tự cấp mã LPxxxxx, đổi yêu cầu sang THANH_CONG, cập nhật số lớp của hồ sơ). Phải chặn trùng 1 yêu cầu → 1 lớp (409).
+ * → BE: `POST /classes { loaiTao: "CHINH_THUC", yeuCauId, giaSuId, lichDinhKy (thu 1–7), thoiLuongPhut, hocPhiMoiBuoi, thuLaoMoiBuoi, ... }`.
+ *   BE cấp mã LPxxxxx, mở thẳng lớp ở DANG_HOC và đổi yêu cầu sang THANH_CONG; yêu cầu phải ở DANG_HOC_THU và chưa có lớp đang mở (409).
+ *   Lưu ý: `trial-result` với DAT cũng đã chuyển lớp học thử → DANG_HOC + yêu cầu → THANH_CONG; cần chốt với BE khi nối API xem bước "Tạo lớp chính thức" có còn cần không.
  */
 export function taoLopChinhThuc(yc: YeuCauRecord, input: TaoLopInput, by: string): TaoLopResult {
   const co = state.lop.find((l) => l.nguonYeuCau === yc.ma);
@@ -251,7 +251,7 @@ export function taoLopChinhThuc(yc: YeuCauRecord, input: TaoLopInput, by: string
     thoiLuongPhut: input.thoiLuongPhut,
     hocPhiBuoi: input.hocPhiBuoi,
     thuLaoBuoi: input.thuLaoBuoi,
-    trangThai: "CHO_BAT_DAU",
+    trangThai: "DANG_HOC",
     mucTieu: input.mucTieu.trim(),
     tienDoMucTieu: 0,
     quyTacPhieu: input.quyTacPhieu,
@@ -275,7 +275,7 @@ export function taoLopChinhThuc(yc: YeuCauRecord, input: TaoLopInput, by: string
       ...h,
       soLop: h.soLop + 1,
       trangThai: h.trangThai === "TIEM_NANG" ? "DANG_HOC" : h.trangThai,
-      lopHoc: [{ ma, monKhoi: lop.monLop, giaSu: lop.giaSuTen, lich: lichDai(lich), trangThai: "Chờ bắt đầu" }, ...h.lopHoc],
+      lopHoc: [{ ma, monKhoi: lop.monLop, giaSu: lop.giaSuTen, lich: lichDai(lich), trangThai: "Đang học" }, ...h.lopHoc],
     }),
     `ghi nhận lớp ${ma}.`,
   );
@@ -313,7 +313,7 @@ function ghiBuoi(pending: BuoiDeXuat[], base: LopState = state) {
 /**
  * Sinh các buổi của 4 tuần kế tiếp theo lịch định kỳ (bắt đầu từ ngày sau buổi cuối hoặc ngày bắt đầu lớp).
  * Nếu có buổi trùng giờ của cùng gia sư/học viên → KHÔNG lưu buổi nào, mở màn S05 qua `trungLich`.
- * → BE: `POST /classes/:id/sessions/generate { soTuan: 4 }`; BE trả 409 kèm bản ghi trùng thay cho `trungLich`.
+ * → BE: `POST /classes/:id/schedules/generate { tuNgay?, soTuan: 4 }` (lớp DANG_HOC, idempotent); trùng lịch → 409 `ScheduleConflictErrorDto` thay cho `trungLich`.
  */
 export function sinhBuoi4Tuan(lopMa: string): SinhBuoiResult {
   const lop = state.lop.find((l) => l.ma === lopMa);
@@ -353,7 +353,7 @@ export type LuuDeXuatResult =
 /**
  * "Kiểm tra & Lưu lại" ở màn S05: thay buổi đang bị chặn bằng đề xuất đã sửa rồi kiểm tra lại cả lô.
  * Hết trùng → lưu toàn bộ lô; còn trùng (buổi này hoặc buổi khác trong lô) → cập nhật ngữ cảnh để màn S05 hiển thị buổi trùng kế tiếp.
- * → BE: gọi lại endpoint sinh buổi / `PATCH /classes/:id/sessions/:sid`; BE trả 409 nếu vẫn trùng.
+ * → BE: `PUT /classes/:id/schedules` (đổi lịch cố định) rồi gọi lại `POST /classes/:id/schedules/generate`; BE trả 409 nếu vẫn trùng.
  */
 export function kiemTraVaLuuDeXuat(daSua: BuoiDeXuat): LuuDeXuatResult {
   const ctx = state.trungLich;

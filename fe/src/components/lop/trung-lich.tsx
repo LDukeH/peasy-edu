@@ -23,6 +23,7 @@ import {
   type BuoiDeXuat,
   type TrungLichCtx,
   type XungDot,
+  buoiDoiChieu,
 } from "@/lib/lop/data";
 import { huyTrungLich, kiemTraVaLuuDeXuat, useLopState, useTrungLich } from "@/lib/lop/store";
 import { useStoreReady } from "@/lib/yeu-cau/store";
@@ -92,7 +93,10 @@ function ManHinh({ ctx, minhHoa, onBack }: { ctx: TrungLichCtx; minhHoa: boolean
   const [loi, setLoi] = useState("");
   const [thongBao, setThongBao] = useState<{ tone: "success" | "warning"; text: string } | null>(null);
 
-  const xd = timXungDot(daKiem, ctx, buoi, lop);
+  // Đối chiếu với buổi đã lưu VÀ các buổi khác trong cùng lô đang sinh (chưa lưu).
+  const doiChieu = buoiDoiChieu(ctx.pending, ctx.index, buoi);
+  const xd = timXungDot(daKiem, ctx, doiChieu, lop);
+  const trongLo = !!xd && !buoi.some((b) => b.ma === xd.buoi.ma);
   const goiY = xd ? goiYTrong(daKiem, xd) : null;
   const vi = xd?.vi === "GIA_SU" ? `Gia sư ${ctx.giaSuTen} (${ctx.giaSuMa})` : `Học viên ${ctx.hocVienTen} (${ctx.hocVienMa})`;
   const soBuoiConLai = ctx.pending.length;
@@ -107,7 +111,7 @@ function ManHinh({ ctx, minhHoa, onBack }: { ctx: TrungLichCtx; minhHoa: boolean
 
     if (minhHoa) {
       // Chế độ minh hoạ: chỉ kiểm tra cục bộ, không ghi dữ liệu.
-      const con = timXungDot(daSua, ctx, buoi, lop);
+      const con = timXungDot(daSua, ctx, doiChieu, lop);
       setDaKiem(daSua);
       if (!con) setThongBao({ tone: "success", text: "Không còn trùng lịch. (Dữ liệu minh hoạ — không có gì được lưu.)" });
       return;
@@ -137,7 +141,9 @@ function ManHinh({ ctx, minhHoa, onBack }: { ctx: TrungLichCtx; minhHoa: boolean
             Khung giờ trùng từ {gioTuPhut(xd.tuPhut)} đến {gioTuPhut(xd.denPhut)} ({xd.phutTrung} phút)
           </p>
           <p>
-            {vi} đã có lớp {xd.lopMa} ({THU_LABEL[thuCuaNgay(xd.buoi.ngay)]} {khungGio(xd.buoi.gioBd, xd.buoi.gioKt)}), chồng {xd.phutTrung} phút với lịch đề xuất {daKiem.lopMa} ({khungGio(daKiem.gioBd, daKiem.gioKt)}).
+            {trongLo
+              ? `Buổi ${daKiem.so} chồng ${xd.phutTrung} phút với buổi ${xd.buoi.so} (${khungGio(xd.buoi.gioBd, xd.buoi.gioKt)}) trong cùng lô đang sinh của ${xd.lopMa} — hai buổi của cùng một lớp không được trùng giờ.`
+              : `${vi} đã có lớp ${xd.lopMa} (${THU_LABEL[thuCuaNgay(xd.buoi.ngay)]} ${khungGio(xd.buoi.gioBd, xd.buoi.gioKt)}), chồng ${xd.phutTrung} phút với lịch đề xuất ${daKiem.lopMa} (${khungGio(daKiem.gioBd, daKiem.gioKt)}).`}
           </p>
         </div>
       ) : (
@@ -166,7 +172,7 @@ function ManHinh({ ctx, minhHoa, onBack }: { ctx: TrungLichCtx; minhHoa: boolean
                     </thead>
                     <tbody className="text-[#33465c]">
                       <tr className="bg-white">
-                        <td className="px-4 py-4 font-semibold text-[#172b4d]">{xd.lopMa} · Lịch có sẵn</td>
+                        <td className="px-4 py-4 font-semibold text-[#172b4d]">{trongLo ? `${xd.lopMa} · Buổi ${xd.buoi.so} cùng lô (chưa lưu)` : `${xd.lopMa} · Lịch có sẵn`}</td>
                         <td className="px-4 py-4">{khungGio(xd.buoi.gioBd, xd.buoi.gioKt)}</td>
                         <td className="px-4 py-4">Giữ nguyên</td>
                       </tr>

@@ -46,7 +46,8 @@ export function TaoLopChinhThucTheoMa({ ma }: { ma: string }) {
   return <NoiDung key={yc.ma} yc={yc} hocThu={hocThu} lopDaTao={lop} />;
 }
 
-const mapThu = (khung: string[]) => Array.from(new Set(khung.map((k) => Number(k.match(/^Thứ\s*(\d)/)?.[1])).filter((n) => n >= 2 && n <= 7)));
+/** "Thứ 3" → 2 (ISO của BE: 1 = Thứ Hai … 7 = Chủ nhật). */
+const mapThu = (khung: string[]) => Array.from(new Set(khung.map((k) => Number(k.match(/^Thứ\s*(\d)/)?.[1])).filter((n) => n >= 2 && n <= 7).map((n) => n - 1)));
 
 /** Số buổi rơi vào tháng của ngày bắt đầu (để tạm tính học phí tháng). */
 function soBuoiTrongThang(ngayBd: string, thu: number[], gioBd: string, thoiLuong: number): number {
@@ -181,7 +182,7 @@ function NoiDung({ yc, hocThu, lopDaTao }: { yc: YeuCauRecord; hocThu?: HocThuRe
                         checked={thu.includes(t)}
                         onChange={(e) => setThu((cur) => (e.target.checked ? [...cur, t] : cur.filter((x) => x !== t)))}
                       />
-                      {t === 8 ? "CN" : `Thứ ${t}`}
+                      {t === 7 ? "CN" : `Thứ ${t + 1}`}
                     </label>
                   ))}
                 </div>

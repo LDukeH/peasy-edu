@@ -248,12 +248,8 @@ function NoiDung({ row }: { row: YeuCauRecord }) {
             {row.trangThai === "DA_TU_VAN" && (
               <Button size="sm" className="self-start" onClick={() => xacNhanNhuCau(row.ma, by)}>Xác nhận nhu cầu</Button>
             )}
+            {/* DA_DE_XUAT vẫn là bước Phụ huynh chọn (A02) & Gia sư nhận lời mời (A03) — thuộc W3-FE1 (matching). Chỉ khi gia sư NHAN, BE mới chuyển yêu cầu sang DANG_HOC_THU. */}
             {/* Học thử & mở lớp có màn riêng (task W3-FE classes): lịch học thử → kết quả đạt → tạo lớp chính thức. */}
-            {row.trangThai === "DA_DE_XUAT" && (
-              <Link href={`/dieu-phoi/yeu-cau/${row.ma}/hoc-thu`} className={buttonClasses("default", false, "sm") + " self-start"}>
-                Phụ huynh đã chọn · Lên lịch học thử
-              </Link>
-            )}
             {row.trangThai === "DANG_HOC_THU" && (
               <Link href={`/dieu-phoi/yeu-cau/${row.ma}/hoc-thu`} className={buttonClasses("default", false, "sm") + " self-start"}>
                 Xem học thử · Tạo lớp

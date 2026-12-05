@@ -13,7 +13,7 @@ export function ChonYeuCauTaoLop() {
   const { hocThu, lop } = useLopState();
 
   const dong = yeuCau
-    .filter((y) => y.trangThai === "DANG_HOC_THU" || y.trangThai === "DA_DE_XUAT" || hocThu.some((h) => h.yeuCauMa === y.ma))
+    .filter((y) => y.trangThai === "DANG_HOC_THU" || hocThu.some((h) => h.yeuCauMa === y.ma))
     .map((y) => {
       const h = hocThu.find((x) => x.yeuCauMa === y.ma);
       const l = lop.find((x) => x.nguonYeuCau === y.ma);

@@ -12,6 +12,7 @@ import {
   TRANG_THAI_LOP_DOT,
   TRANG_THAI_LOP_LABEL,
   demLopTheoTab,
+  khopTab,
   formatTien,
   lichNgan,
   ngayNgan,
@@ -24,7 +25,7 @@ import { resetMockData } from "@/lib/yeu-cau/store";
 const TABS: Array<{ key: LopTab; label: string }> = [
   { key: "ALL", label: "Tất cả" },
   { key: "DANG_HOC", label: "Đang học" },
-  { key: "CHO_BAT_DAU", label: "Chờ bắt đầu" },
+  { key: "HOC_THU", label: "Học thử" },
   { key: "TAM_DUNG", label: "Tạm dừng" },
   { key: "KET_THUC", label: "Đã kết thúc / hủy" },
 ];
@@ -79,7 +80,7 @@ export function DanhSachLop() {
   const filtered = useMemo(() => {
     const kw = q.trim().toLowerCase();
     return sorted.filter((l) => {
-      if (tab !== "ALL" && l.trangThai !== tab) return false;
+      if (!khopTab(l.trangThai, tab)) return false;
       if (mon && l.mon !== mon) return false;
       if (giaSu && l.giaSuTen !== giaSu) return false;
       if (trangThai && l.trangThai !== trangThai) return false;
@@ -88,9 +89,9 @@ export function DanhSachLop() {
     });
   }, [sorted, tab, q, mon, giaSu, trangThai]);
 
-  const isFiltering = tab !== "ALL" || !!q || !!mon || !!giaSu || !!trangThai;
-  // Khi đang lọc dùng số kết quả thật; mặc định hiển thị tổng hệ thống theo Figma.
-  const total = isFiltering ? filtered.length : demLopTheoTab(all, "ALL");
+  // Phân trang theo đúng số dòng đang có. Số liệu Figma (254, 198, …) chỉ hiển thị ở KPI và nhãn tab;
+  // dùng chúng làm `total` sẽ tạo ra các trang trống vì mock chỉ có vài dòng. Khi nối API thì `total` lấy từ response.
+  const total = filtered.length;
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const safePage = Math.min(page, pageCount);
   const visible = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
@@ -102,7 +103,7 @@ export function DanhSachLop() {
 
   const kpi = [
     { label: "Đang hoạt động", value: demLopTheoTab(all, "DANG_HOC"), note: "32 lớp mới trong tháng", accent: true },
-    { label: "Chờ bắt đầu", value: demLopTheoTab(all, "CHO_BAT_DAU"), note: "Đã thống nhất lịch học" },
+    { label: "Học thử", value: demLopTheoTab(all, "HOC_THU"), note: "Chờ kết quả học thử" },
     { label: "Tạm dừng", value: demLopTheoTab(all, "TAM_DUNG"), note: "4 lớp có ngày học lại" },
     { label: "Đã kết thúc / hủy", value: demLopTheoTab(all, "KET_THUC"), note: "Trong năm học 2026–2027", accent: true },
   ];
@@ -202,7 +203,7 @@ export function DanhSachLop() {
             {visible.length === 0 && (
               <tr>
                 <td colSpan={6} className="px-4 py-10 text-center text-[#52677d]">
-                  {total > 0 && !isFiltering ? "Trang này chưa có dữ liệu mẫu — sẽ hiển thị khi nối API." : "Không có lớp nào khớp bộ lọc."}
+                  Không có lớp nào khớp bộ lọc.
                 </td>
               </tr>
             )}

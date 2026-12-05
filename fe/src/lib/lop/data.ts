@@ -10,48 +10,52 @@ import { DANH_SACH_GIA_SU } from "@/lib/yeu-cau/tutors";
 
 /* ================================ Nhãn & hằng số ================================ */
 
-export type TrangThaiLop = "DANG_HOC" | "CHO_BAT_DAU" | "TAM_DUNG" | "KET_THUC";
+/** Khớp enum BE `TrangThaiLopHoc`. */
+export type TrangThaiLop = "HOC_THU" | "DANG_HOC" | "TAM_DUNG" | "KET_THUC" | "HUY";
 
 export const TRANG_THAI_LOP_LABEL: Record<TrangThaiLop, string> = {
   DANG_HOC: "Đang học",
-  CHO_BAT_DAU: "Chờ bắt đầu",
+  HOC_THU: "Học thử",
   TAM_DUNG: "Tạm dừng",
   KET_THUC: "Đã kết thúc",
+  HUY: "Đã hủy",
 };
 
 /** Màu chấm trạng thái trong bảng (theo Figma). */
 export const TRANG_THAI_LOP_DOT: Record<TrangThaiLop, string> = {
   DANG_HOC: "bg-[#52677d]",
-  CHO_BAT_DAU: "bg-[#168b9a]",
+  HOC_THU: "bg-[#168b9a]",
   TAM_DUNG: "bg-[#52677d]",
   KET_THUC: "bg-[#116f7c]",
+  HUY: "bg-[#c93b3b]",
 };
 
 /** Số liệu tab ở Figma (tổng toàn hệ thống, không chỉ các dòng đang có mock). */
 export const LOP_TAB_COUNTS = {
   ALL: 254,
   DANG_HOC: 198,
-  CHO_BAT_DAU: 8,
+  HOC_THU: 8,
   TAM_DUNG: 6,
   KET_THUC: 42,
 } as const;
 
 export type LopTab = keyof typeof LOP_TAB_COUNTS;
 
-/** Thứ trong tuần theo kiểu Việt Nam: 2 = Thứ Hai … 7 = Thứ Bảy, 8 = Chủ nhật. */
+/** Thứ trong tuần theo chuẩn ISO của BE (`FixedScheduleInputDto.thu`): 1 = Thứ Hai … 7 = Chủ nhật. */
 export const THU_LABEL: Record<number, string> = {
-  2: "Thứ Hai",
-  3: "Thứ Ba",
-  4: "Thứ Tư",
-  5: "Thứ Năm",
-  6: "Thứ Sáu",
-  7: "Thứ Bảy",
-  8: "Chủ nhật",
+  1: "Thứ Hai",
+  2: "Thứ Ba",
+  3: "Thứ Tư",
+  4: "Thứ Năm",
+  5: "Thứ Sáu",
+  6: "Thứ Bảy",
+  7: "Chủ nhật",
 };
-export const THU_NGAN: Record<number, string> = { 2: "T2", 3: "T3", 4: "T4", 5: "T5", 6: "T6", 7: "T7", 8: "CN" };
-export const CAC_THU = [2, 3, 4, 5, 6, 7, 8] as const;
+export const THU_NGAN: Record<number, string> = { 1: "T2", 2: "T3", 3: "T4", 4: "T5", 5: "T6", 6: "T7", 7: "CN" };
+export const CAC_THU = [1, 2, 3, 4, 5, 6, 7] as const;
 
-export const THOI_LUONG_OPTIONS = [60, 90, 120] as const;
+/** BE hỗ trợ [60, 90, 120, 150, 180] phút. */
+export const THOI_LUONG_OPTIONS = [60, 90, 120, 150, 180] as const;
 
 /** Mã gia sư hiển thị (GSxxxxx) ứng với id mock trong `DANH_SACH_GIA_SU`. Nguyễn Minh Anh = GS00012 theo Figma. */
 const MA_GIA_SU: Record<string, string> = Object.fromEntries(
@@ -117,11 +121,11 @@ export interface LopRecord {
   hocLieu?: HocLieuMau;
 }
 
-export type TrangThaiBuoi = "DA_HOC" | "SAP_TOI" | "DA_HUY";
+export type TrangThaiBuoi = "DA_HOC" | "SAP_TOI" | "HUY";
 export const TRANG_THAI_BUOI_LABEL: Record<TrangThaiBuoi, string> = {
   DA_HOC: "Đã học",
   SAP_TOI: "Sắp tới",
-  DA_HUY: "Đã hủy",
+  HUY: "Đã hủy",
 };
 
 export interface BuoiHoc {
@@ -173,7 +177,8 @@ export interface TrungLichCtx {
 export type TrangThaiHocThu = "DA_LEN_LICH" | "DA_HOAN_THANH" | "KHONG_PHU_HOP";
 
 export interface KetQuaHocThu {
-  ketQua: "DAT" | "CHUA_DAT";
+  /** Khớp enum BE `KetQuaHocThu`. */
+  ketQua: "DAT" | "KHONG_DAT";
   mucPhuHop: string;
   nhanXet: string;
   xacNhanPhuHuynh: string;
@@ -229,10 +234,10 @@ export function themNgay(iso: string, soNgay: number): string {
   const d = new Date(isoToUtc(iso) + soNgay * 86400000);
   return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
 }
-/** 2 = Thứ Hai … 7 = Thứ Bảy, 8 = Chủ nhật. */
+/** ISO: 1 = Thứ Hai … 7 = Chủ nhật. */
 export function thuCuaNgay(iso: string): number {
   const d = new Date(isoToUtc(iso)).getUTCDay();
-  return d === 0 ? 8 : d + 1;
+  return d === 0 ? 7 : d;
 }
 export function laNgayHopLe(iso: string): boolean {
   return !Number.isNaN(isoToUtc(iso));
@@ -263,8 +268,8 @@ export function lichDai(lich: LichDinhKy[]): string {
   for (const l of lich) groups.set(khungGio(l.gioBd, l.gioKt), [...(groups.get(khungGio(l.gioBd, l.gioKt)) ?? []), l.thu]);
   return Array.from(groups, ([time, days]) => {
     const sorted = [...days].sort((a, b) => a - b);
-    const cn = sorted.includes(8);
-    const nums = sorted.filter((d) => d !== 8).join(", ");
+    const cn = sorted.includes(7);
+    const nums = sorted.filter((d) => d !== 7).map((d) => d + 1).join(", ");
     return `${nums ? `Thứ ${nums}` : ""}${nums && cn ? ", " : ""}${cn ? (nums ? "CN" : "Chủ nhật") : ""} · ${time}`;
   }).join("; ");
 }
@@ -319,7 +324,7 @@ export function timXungDot(de: BuoiDeXuat, chu: ChuBuoi, buoi: BuoiHoc[], lops: 
   const kt = phutTuGio(de.gioKt);
   if (Number.isNaN(bd) || Number.isNaN(kt)) return null;
   for (const b of buoi) {
-    if (b.trangThai === "DA_HUY" || b.ngay !== de.ngay) continue;
+    if (b.trangThai === "HUY" || b.ngay !== de.ngay) continue;
     if (b.lopMa === de.lopMa && b.so === de.so) continue;
     const lop = lops.find((l) => l.ma === b.lopMa);
     if (!lop) continue;
@@ -350,7 +355,7 @@ export function canhBaoDiChuyen(de: BuoiDeXuat, chu: ChuBuoi, buoi: BuoiHoc[], l
   const kt = phutTuGio(de.gioKt);
   const out: string[] = [];
   for (const b of buoi) {
-    if (b.trangThai === "DA_HUY" || b.ngay !== de.ngay || b.lopMa === de.lopMa) continue;
+    if (b.trangThai === "HUY" || b.ngay !== de.ngay || b.lopMa === de.lopMa) continue;
     const lop = lops.find((l) => l.ma === b.lopMa);
     if (!lop || lop.giaSuMa !== chu.giaSuMa) continue;
     if (lop.diaDiem === TRUC_TUYEN || de.diaDiem === TRUC_TUYEN || lop.diaDiem === de.diaDiem) continue;
@@ -364,9 +369,17 @@ export function canhBaoDiChuyen(de: BuoiDeXuat, chu: ChuBuoi, buoi: BuoiHoc[], l
   return out;
 }
 
-/** Tìm buổi đầu tiên trong `pending` bị trùng (so với buổi đã lưu). */
+/**
+ * Các buổi để đối chiếu cho buổi `index` của lô: buổi đã lưu + MỌI buổi khác trong cùng lô `pending`
+ * (chưa lưu). Nhờ vậy hai buổi trong lô tự chồng giờ nhau (vd. người dùng sửa ngày/giờ ở S05 trùng buổi kế bên) cũng bị chặn.
+ */
+export function buoiDoiChieu(pending: BuoiDeXuat[], index: number, daLuu: BuoiHoc[]): BuoiHoc[] {
+  return [...daLuu, ...pending.filter((_, i) => i !== index).map((p) => buoiTuDeXuat(p))];
+}
+
+/** Tìm buổi đầu tiên trong `pending` bị trùng — với buổi đã lưu hoặc với buổi khác cùng lô. */
 export function timBuoiTrungDauTien(pending: BuoiDeXuat[], chu: ChuBuoi, buoi: BuoiHoc[], lops: LopRecord[]): number {
-  return pending.findIndex((p) => timXungDot(p, chu, buoi, lops) !== null);
+  return pending.findIndex((p, i) => timXungDot(p, chu, buoiDoiChieu(pending, i, buoi), lops) !== null);
 }
 
 /* ================================ Dữ liệu mẫu ================================ */
@@ -432,8 +445,8 @@ const LOP_MAU: LopRecord[] = [
     giaSuTen: GS_MINH_ANH.ten,
     giaSuChuyenMon: "Gia sư Toán · Đã xác minh",
     lich: [
-      { thu: 3, gioBd: "18:30", gioKt: "20:00" },
-      { thu: 5, gioBd: "18:30", gioKt: "20:00" },
+      { thu: 2, gioBd: "18:30", gioKt: "20:00" },
+      { thu: 4, gioBd: "18:30", gioKt: "20:00" },
     ],
     ngayBatDau: "2026-11-03",
     hocPhiBuoi: 250000,
@@ -455,43 +468,43 @@ const LOP_MAU: LopRecord[] = [
   }),
   lopSeed({
     ma: "LP00816", monLop: "Tiếng Anh 8", hocVienTen: "Lê Hoàng Nam", hocVienMa: "HV00042", phuHuynhMa: "PH00042", phuHuynhTen: "Trần Thu Hà",
-    giaSuTen: "Phạm Khánh Linh", giaSuMa: "GS00015", giaSuId: "GS-004", lich: [{ thu: 2, gioBd: "18:00", gioKt: "19:30" }, { thu: 6, gioBd: "18:00", gioKt: "19:30" }],
+    giaSuTen: "Phạm Khánh Linh", giaSuMa: "GS00015", giaSuId: "GS-004", lich: [{ thu: 1, gioBd: "18:00", gioKt: "19:30" }, { thu: 5, gioBd: "18:00", gioKt: "19:30" }],
     hocPhiBuoi: 240000, trangThai: "DANG_HOC", ngayBatDau: "2026-10-05",
   }),
   lopSeed({
     ma: "LP00815", monLop: "Toán 6", hocVienTen: "Nguyễn Bảo An", phuHuynhMa: "PH00043", phuHuynhTen: "Nguyễn Ngọc Mai",
-    giaSuTen: "Lê Thảo Vy", giaSuMa: "GS00014", giaSuId: "GS-003", lich: [{ thu: 2, gioBd: "17:00", gioKt: "18:30" }, { thu: 4, gioBd: "17:00", gioKt: "18:30" }],
+    giaSuTen: "Lê Thảo Vy", giaSuMa: "GS00014", giaSuId: "GS-003", lich: [{ thu: 1, gioBd: "17:00", gioKt: "18:30" }, { thu: 3, gioBd: "17:00", gioKt: "18:30" }],
     hocPhiBuoi: 230000, trangThai: "DANG_HOC", khuVuc: "Phú Nhuận", diaDiem: "Tại nhà gia đình · Phường 9, Phú Nhuận, TP.HCM",
   }),
   lopSeed({
     ma: "LP00814", monLop: "Vật lý 10", hocVienTen: "Võ Minh Khang", phuHuynhMa: "PH00044", phuHuynhTen: "Võ Thanh Tùng",
-    giaSuTen: "Đỗ Thành Long", giaSuMa: "GS00031", lich: [{ thu: 4, gioBd: "19:30", gioKt: "21:00" }, { thu: 7, gioBd: "19:30", gioKt: "21:00" }],
+    giaSuTen: "Đỗ Thành Long", giaSuMa: "GS00031", lich: [{ thu: 3, gioBd: "19:30", gioKt: "21:00" }, { thu: 6, gioBd: "19:30", gioKt: "21:00" }],
     hocPhiBuoi: 300000, trangThai: "DANG_HOC", khuVuc: "Tân Bình", diaDiem: "Tại nhà gia đình · Phường 4, Tân Bình, TP.HCM",
   }),
   lopSeed({
     ma: "LP00813", monLop: "Ngữ văn 9", hocVienTen: "Phạm Minh Thư", phuHuynhMa: "PH00046", phuHuynhTen: "Phạm Hoài An",
-    giaSuTen: "Nguyễn Hải Yến", giaSuMa: "GS00032", lich: [{ thu: 3, gioBd: "17:30", gioKt: "19:00" }, { thu: 6, gioBd: "17:30", gioKt: "19:00" }],
+    giaSuTen: "Nguyễn Hải Yến", giaSuMa: "GS00032", lich: [{ thu: 2, gioBd: "17:30", gioKt: "19:00" }, { thu: 5, gioBd: "17:30", gioKt: "19:00" }],
     hocPhiBuoi: 250000, trangThai: "TAM_DUNG",
   }),
   lopSeed({
     ma: "LP00812", monLop: "Tiếng Anh 7", hocVienTen: "Bùi Khánh Vy", phuHuynhMa: "PH00048", phuHuynhTen: "Bùi Ngọc Trâm",
-    giaSuTen: "Phạm Khánh Linh", giaSuMa: "GS00015", giaSuId: "GS-004", lich: [{ thu: 3, gioBd: "16:00", gioKt: "17:30" }, { thu: 5, gioBd: "16:00", gioKt: "17:30" }],
+    giaSuTen: "Phạm Khánh Linh", giaSuMa: "GS00015", giaSuId: "GS-004", lich: [{ thu: 2, gioBd: "16:00", gioKt: "17:30" }, { thu: 4, gioBd: "16:00", gioKt: "17:30" }],
     hocPhiBuoi: 240000, trangThai: "DANG_HOC", khuVuc: "Gò Vấp", diaDiem: "Tại nhà gia đình · Phường 5, Gò Vấp, TP.HCM",
   }),
   lopSeed({
     ma: "LP00811", monLop: "Toán 9", hocVienTen: "Trịnh Minh Quân", phuHuynhMa: "PH00049", phuHuynhTen: "Trịnh Bảo Châu",
-    giaSuTen: "Trần Quốc Bảo", giaSuMa: "GS00013", giaSuId: "GS-002", lich: [{ thu: 2, gioBd: "19:00", gioKt: "20:30" }, { thu: 6, gioBd: "19:00", gioKt: "20:30" }],
+    giaSuTen: "Trần Quốc Bảo", giaSuMa: "GS00013", giaSuId: "GS-002", lich: [{ thu: 1, gioBd: "19:00", gioKt: "20:30" }, { thu: 5, gioBd: "19:00", gioKt: "20:30" }],
     hocPhiBuoi: 280000, trangThai: "DANG_HOC",
   }),
   lopSeed({
     ma: "LP00810", monLop: "Hóa học 11", hocVienTen: "Lê Tuấn Kiệt", phuHuynhMa: "PH00047", phuHuynhTen: "Lê Hồng Phúc",
-    giaSuTen: "Trần Gia Huy", giaSuMa: "GS00033", lich: [{ thu: 4, gioBd: "17:00", gioKt: "18:30" }, { thu: 7, gioBd: "17:00", gioKt: "18:30" }],
+    giaSuTen: "Trần Gia Huy", giaSuMa: "GS00033", lich: [{ thu: 3, gioBd: "17:00", gioKt: "18:30" }, { thu: 6, gioBd: "17:00", gioKt: "18:30" }],
     hocPhiBuoi: 320000, trangThai: "KET_THUC", khuVuc: "Phú Nhuận", diaDiem: "Tại nhà gia đình · Phường 2, Phú Nhuận, TP.HCM",
   }),
   // Lớp học bù dùng để minh hoạ màn S05 (trùng lịch với Nguyễn Minh Anh / GS00012).
   lopSeed({
     ma: "LP00031", monLop: "Toán 7", hocVienTen: "Trương Gia Hân", phuHuynhMa: "PH00031", phuHuynhTen: "Trương Văn Hải",
-    giaSuId: GS_MINH_ANH.id, giaSuMa: maGiaSu(GS_MINH_ANH.id), giaSuTen: GS_MINH_ANH.ten, lich: [{ thu: 3, gioBd: "18:00", gioKt: "19:30" }],
+    giaSuId: GS_MINH_ANH.id, giaSuMa: maGiaSu(GS_MINH_ANH.id), giaSuTen: GS_MINH_ANH.ten, lich: [{ thu: 2, gioBd: "18:00", gioKt: "19:30" }],
     hocPhiBuoi: 250000, trangThai: "DANG_HOC", ngayBatDau: "2026-10-06",
   }),
 ];
@@ -508,7 +521,7 @@ const NOI_DUNG_LP00824 = [
   "Phân tích đa thức thành nhân tử",
 ];
 
-function buoiTuDeXuat(d: BuoiDeXuat, over: Partial<BuoiHoc> = {}): BuoiHoc {
+export function buoiTuDeXuat(d: BuoiDeXuat, over: Partial<BuoiHoc> = {}): BuoiHoc {
   return {
     ma: maBuoi(d.lopMa, d.so),
     lopMa: d.lopMa,
@@ -607,8 +620,15 @@ export function maHocThu(yeuCauMa: string): string {
   return `BH${String(n > 1000 ? n - 1000 : n).padStart(6, "0")}`;
 }
 
+/** Tab "Đã kết thúc / hủy" gộp KET_THUC và HUY. */
+export function khopTab(trangThai: TrangThaiLop, tab: LopTab): boolean {
+  if (tab === "ALL") return true;
+  if (tab === "KET_THUC") return trangThai === "KET_THUC" || trangThai === "HUY";
+  return trangThai === tab;
+}
+
 /** Số liệu tab: số hệ thống theo Figma, cộng/trừ phần chênh do dữ liệu mock đã thêm hoặc đổi trạng thái. */
 export function demLopTheoTab(list: LopRecord[], key: LopTab, seed: LopRecord[] = LOP_MAU): number {
-  const cnt = (l: LopRecord[]) => (key === "ALL" ? l.length : l.filter((r) => r.trangThai === key).length);
+  const cnt = (l: LopRecord[]) => (key === "ALL" ? l.length : l.filter((r) => khopTab(r.trangThai, key)).length);
   return LOP_TAB_COUNTS[key] - cnt(seed) + cnt(list);
 }
