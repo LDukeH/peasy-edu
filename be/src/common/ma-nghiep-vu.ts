@@ -8,11 +8,25 @@ export function maTiepTheo(
   doRong: number,
   maHienCo: readonly string[],
 ): string {
+  return cacMaTiepTheo(tienTo, doRong, maHienCo, 1)[0];
+}
+
+/** Sinh liên tiếp soLuong mã kế tiếp từ danh sách mã hiện có. */
+export function cacMaTiepTheo(
+  tienTo: string,
+  doRong: number,
+  maHienCo: readonly string[],
+  soLuong: number,
+): string[] {
+  if (soLuong <= 0) return [];
   const soLonNhat = maHienCo.reduce((max, ma) => {
     const so = Number(ma.slice(tienTo.length));
     return Number.isInteger(so) ? Math.max(max, so) : max;
   }, 0);
-  return `${tienTo}${String(soLonNhat + 1).padStart(doRong, '0')}`;
+  return Array.from(
+    { length: soLuong },
+    (_, i) => `${tienTo}${String(soLonNhat + 1 + i).padStart(doRong, '0')}`,
+  );
 }
 
 /** Hai request cùng sinh một mã: request thua sinh lại mã mới và thử lại. */
