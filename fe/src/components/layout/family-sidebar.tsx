@@ -36,7 +36,7 @@ const FAMILY_GROUPS: Array<{ title: string; items: NavItem[] }> = [
     title: "TÌM GIA SƯ",
     items: [
       { label: "Yêu cầu gia sư", href: "/gia-dinh/yeu-cau", icon: Inbox },
-      { label: "Chọn gia sư", href: null, icon: Users },
+      { label: "Chọn gia sư", href: "/gia-dinh/chon-gia-su", icon: Users },
     ],
   },
   {

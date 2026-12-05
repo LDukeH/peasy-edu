@@ -28,7 +28,7 @@ interface TutorNavItem {
 const TUTOR_NAV_ITEMS: TutorNavItem[] = [
   { label: "Tổng quan", href: "/gia-su", icon: LayoutGrid },
   { label: "Hồ sơ của tôi", href: "/gia-su/ho-so", icon: User },
-  { label: "Lời mời nhận lớp", href: null, icon: Briefcase },
+  { label: "Lời mời nhận lớp", href: "/gia-su/loi-moi", icon: Briefcase },
   { label: "Lịch dạy & học liệu", href: null, icon: Calendar },
   { label: "Buổi học", href: null, icon: BookOpen },
   { label: "Thù lao của tôi", href: null, icon: Coins },

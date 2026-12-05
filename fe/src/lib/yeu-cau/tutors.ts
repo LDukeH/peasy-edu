@@ -6,8 +6,13 @@
 
 export interface GiaSuUngVien {
   id: string;
+  /** Mã hiển thị chuẩn BE (vd. GS00018). */
+  maSo?: string;
   ten: string;
+  gioiTinh?: "NAM" | "NU";
   bangCap: string;
+  truongDaoTao?: string;
+  chuyenNganh?: string;
   kinhNghiemNam: number;
   mon: string[];
   khuVuc: string[];
@@ -22,6 +27,15 @@ export interface GiaSuUngVien {
   khongTrungLich: boolean;
   /** Trường đang dạy chính khoá (dùng cho cảnh báo Thông tư 29/2024). */
   truongDangDay?: string;
+  /** Thông tin dùng cho màn A02 So sánh gia sư (mock). */
+  theManh?: string;
+  phuHopMucTieu?: string;
+  lyDoDeXuat?: string;
+  lichHocThuDeXuat?: string;
+  gioiThieu?: string;
+  /** Chỉ hiển thị sau khi gia sư xác nhận NHAN. */
+  soDienThoai?: string;
+  email?: string;
   /** Điểm thành phần đã chuẩn hoá về thang 100. */
   diem: { danhGia: number; kinhNghiem: number; khuVuc: number; thuLao: number; conTrong: number };
 }
@@ -91,16 +105,98 @@ const T5 = "Thứ 5 18:30–20:00";
 const T7 = "Thứ 7 08:00–11:30";
 
 export const DANH_SACH_GIA_SU: GiaSuUngVien[] = [
-  { id: "GS-001", ten: "Nguyễn Minh Anh", bangCap: "Cử nhân Sư phạm Toán", kinhNghiemNam: 4, mon: ["Toán", "Vật lý"], khuVuc: ["Bình Thạnh", "Phú Nhuận", "Gò Vấp"], hocPhi90: 250000, diemDanhGia: 4.9, soDanhGia: 32, lichRanh: [T3, T5, T7], hinhThuc: ["TAI_NHA", "ONLINE"], soLopDangDay: 3, coBangCap: true, khongTrungLich: true, diem: { danhGia: 98, kinhNghiem: 85, khuVuc: 100, thuLao: 80, conTrong: 70 } },
-  { id: "GS-002", ten: "Trần Quốc Bảo", bangCap: "Cử nhân Toán học", kinhNghiemNam: 5, mon: ["Toán", "Hóa học"], khuVuc: ["Bình Thạnh", "Tân Bình"], hocPhi90: 280000, diemDanhGia: 4.8, soDanhGia: 27, lichRanh: [T3, T5], hinhThuc: ["TAI_NHA"], soLopDangDay: 2, coBangCap: true, khongTrungLich: true, truongDangDay: "THCS Đống Đa", diem: { danhGia: 96, kinhNghiem: 95, khuVuc: 80, thuLao: 60, conTrong: 80 } },
-  { id: "GS-003", ten: "Lê Thảo Vy", bangCap: "Cử nhân Sư phạm Toán", kinhNghiemNam: 3, mon: ["Toán", "Tiếng Anh"], khuVuc: ["Bình Thạnh", "Gò Vấp"], hocPhi90: 230000, diemDanhGia: 4.8, soDanhGia: 19, lichRanh: [T3, T5], hinhThuc: ["TAI_NHA", "ONLINE"], soLopDangDay: 2, coBangCap: true, khongTrungLich: true, diem: { danhGia: 96, kinhNghiem: 65, khuVuc: 90, thuLao: 85, conTrong: 90 } },
-  { id: "GS-004", ten: "Phạm Khánh Linh", bangCap: "Cử nhân Ngôn ngữ Anh", kinhNghiemNam: 6, mon: ["Tiếng Anh", "Toán"], khuVuc: ["Bình Thạnh", "Phú Nhuận"], hocPhi90: 260000, diemDanhGia: 4.7, soDanhGia: 41, lichRanh: [T3], hinhThuc: ["TAI_NHA", "ONLINE"], soLopDangDay: 3, coBangCap: true, khongTrungLich: true, diem: { danhGia: 94, kinhNghiem: 90, khuVuc: 85, thuLao: 70, conTrong: 60 } },
-  { id: "GS-005", ten: "Hoàng Anh Tuấn", bangCap: "Thạc sĩ Toán ứng dụng", kinhNghiemNam: 7, mon: ["Toán", "Vật lý"], khuVuc: ["Bình Thạnh", "Quận 1"], hocPhi90: 300000, diemDanhGia: 4.9, soDanhGia: 58, lichRanh: [T3, T5], hinhThuc: ["TAI_NHA"], soLopDangDay: 4, coBangCap: true, khongTrungLich: true, diem: { danhGia: 99, kinhNghiem: 90, khuVuc: 70, thuLao: 40, conTrong: 50 } },
-  { id: "GS-006", ten: "Đỗ Mai Phương", bangCap: "Cử nhân Sư phạm Hóa", kinhNghiemNam: 2, mon: ["Toán", "Hóa học", "Sinh học"], khuVuc: ["Bình Thạnh"], hocPhi90: 220000, diemDanhGia: 4.6, soDanhGia: 12, lichRanh: [T5], hinhThuc: ["TAI_NHA"], soLopDangDay: 1, coBangCap: true, khongTrungLich: true, diem: { danhGia: 90, kinhNghiem: 55, khuVuc: 100, thuLao: 90, conTrong: 95 } },
-  { id: "GS-007", ten: "Vũ Gia Hân", bangCap: "Cử nhân Sư phạm Toán", kinhNghiemNam: 2, mon: ["Toán", "Tiếng Anh"], khuVuc: ["Bình Thạnh", "Phú Nhuận"], hocPhi90: 200000, diemDanhGia: 4.5, soDanhGia: 6, lichRanh: [T3, T5], hinhThuc: ["TAI_NHA", "ONLINE"], soLopDangDay: 0, coBangCap: true, khongTrungLich: true, diem: { danhGia: 85, kinhNghiem: 30, khuVuc: 90, thuLao: 100, conTrong: 100 } },
-  { id: "GS-008", ten: "Ngô Thanh Bình", bangCap: "Cử nhân Sư phạm Lý", kinhNghiemNam: 3, mon: ["Toán", "Vật lý"], khuVuc: ["Bình Thạnh", "Gò Vấp"], hocPhi90: 240000, diemDanhGia: 4.7, soDanhGia: 22, lichRanh: [T3, T5, T7], hinhThuc: ["TAI_NHA"], soLopDangDay: 4, coBangCap: true, khongTrungLich: true, diem: { danhGia: 92, kinhNghiem: 70, khuVuc: 85, thuLao: 80, conTrong: 40 } },
-  { id: "GS-009", ten: "Lý Minh Châu", bangCap: "Cử nhân Ngữ văn", kinhNghiemNam: 5, mon: ["Ngữ văn", "Tiếng Anh"], khuVuc: ["Tân Bình", "Gò Vấp"], hocPhi90: 230000, diemDanhGia: 4.8, soDanhGia: 30, lichRanh: [T3, T5], hinhThuc: ["TAI_NHA", "ONLINE"], soLopDangDay: 2, coBangCap: true, khongTrungLich: true, diem: { danhGia: 96, kinhNghiem: 85, khuVuc: 60, thuLao: 85, conTrong: 80 } },
-  { id: "GS-010", ten: "Bùi Hữu Phúc", bangCap: "Cử nhân Toán học", kinhNghiemNam: 4, mon: ["Toán"], khuVuc: ["Quận 7", "Thủ Đức"], hocPhi90: 250000, diemDanhGia: 4.6, soDanhGia: 15, lichRanh: [T3, T5], hinhThuc: ["TAI_NHA", "ONLINE"], soLopDangDay: 1, coBangCap: true, khongTrungLich: true, diem: { danhGia: 90, kinhNghiem: 80, khuVuc: 40, thuLao: 85, conTrong: 90 } },
+  {
+    id: "GS-001",
+    maSo: "GS00018",
+    ten: "Nguyễn Minh Anh",
+    gioiTinh: "NU",
+    bangCap: "Cử nhân Sư phạm Toán",
+    truongDaoTao: "ĐH Sư phạm TP.HCM",
+    chuyenNganh: "Sư phạm Toán",
+    kinhNghiemNam: 4,
+    mon: ["Toán", "Vật lý"],
+    khuVuc: ["Bình Thạnh", "Phú Nhuận", "Gò Vấp"],
+    hocPhi90: 250000,
+    diemDanhGia: 4.9,
+    soDanhGia: 32,
+    lichRanh: [T3, T5, T7],
+    hinhThuc: ["TAI_NHA", "ONLINE"],
+    soLopDangDay: 3,
+    coBangCap: true,
+    khongTrungLich: true,
+    theManh: "Củng cố nền tảng, kiên nhẫn",
+    phuHopMucTieu: "Rất phù hợp",
+    lyDoDeXuat: "Củng cố đại số từng bước, giúp Nam bớt nhầm dấu",
+    lichHocThuDeXuat: "29/10 · 18:30",
+    gioiThieu: "Tôi chia nhỏ bài toán, giúp học viên hiểu bản chất và tự giải thích cách làm. Mỗi buổi có mục tiêu rõ ràng và bài tập vừa sức.",
+    soDienThoai: "090 234 5678",
+    email: "minhanh.nguyen@email.com",
+    diem: { danhGia: 98, kinhNghiem: 85, khuVuc: 100, thuLao: 80, conTrong: 70 },
+  },
+  {
+    id: "GS-002",
+    maSo: "GS00019",
+    ten: "Trần Quốc Bảo",
+    gioiTinh: "NAM",
+    bangCap: "Cử nhân Toán học",
+    truongDaoTao: "ĐH Khoa học Tự nhiên",
+    chuyenNganh: "Toán học",
+    kinhNghiemNam: 5,
+    mon: ["Toán", "Hóa học"],
+    khuVuc: ["Bình Thạnh", "Tân Bình"],
+    hocPhi90: 280000,
+    diemDanhGia: 4.8,
+    soDanhGia: 27,
+    lichRanh: [T3, T5],
+    hinhThuc: ["TAI_NHA"],
+    soLopDangDay: 2,
+    coBangCap: true,
+    khongTrungLich: true,
+    truongDangDay: "THCS Đống Đa",
+    theManh: "Bài tập nâng cao, tư duy",
+    phuHopMucTieu: "Phù hợp",
+    lyDoDeXuat: "Rèn tư duy logic và bài tập nâng cao",
+    lichHocThuDeXuat: "30/10 · 18:30",
+    gioiThieu: "Tập trung luyện kỹ năng phân tích đề, xây dựng phản xạ giải nhanh và tự kiểm tra lỗi sai.",
+    soDienThoai: "091 456 7890",
+    email: "quocbao.tran@email.com",
+    diem: { danhGia: 96, kinhNghiem: 95, khuVuc: 80, thuLao: 60, conTrong: 80 },
+  },
+  {
+    id: "GS-003",
+    maSo: "GS00020",
+    ten: "Lê Thảo Vy",
+    gioiTinh: "NU",
+    bangCap: "Cử nhân Sư phạm Toán",
+    truongDaoTao: "ĐH Sư phạm TP.HCM",
+    chuyenNganh: "Sư phạm Toán",
+    kinhNghiemNam: 3,
+    mon: ["Toán", "Tiếng Anh"],
+    khuVuc: ["Bình Thạnh", "Gò Vấp"],
+    hocPhi90: 230000,
+    diemDanhGia: 4.8,
+    soDanhGia: 19,
+    lichRanh: [T3, T5],
+    hinhThuc: ["TAI_NHA", "ONLINE"],
+    soLopDangDay: 2,
+    coBangCap: true,
+    khongTrungLich: true,
+    theManh: "Tạo hứng thú, ví dụ thực tế",
+    phuHopMucTieu: "Phù hợp",
+    lyDoDeXuat: "Ví dụ thực tế, tạo hứng thú học tập",
+    lichHocThuDeXuat: "31/10 · 18:30",
+    gioiThieu: "Giảng giải nhẹ nhàng, lồng ghép ví dụ trực quan giúp học viên yêu thích môn Toán hơn.",
+    soDienThoai: "093 882 1945",
+    email: "thaovy.le@email.com",
+    diem: { danhGia: 96, kinhNghiem: 65, khuVuc: 90, thuLao: 85, conTrong: 90 },
+  },
+  { id: "GS-004", maSo: "GS00021", ten: "Phạm Khánh Linh", gioiTinh: "NU", bangCap: "Cử nhân Ngôn ngữ Anh", truongDaoTao: "ĐH KHXH&NV TP.HCM", chuyenNganh: "Ngôn ngữ Anh", kinhNghiemNam: 6, mon: ["Tiếng Anh", "Toán"], khuVuc: ["Bình Thạnh", "Phú Nhuận"], hocPhi90: 260000, diemDanhGia: 4.7, soDanhGia: 41, lichRanh: [T3], hinhThuc: ["TAI_NHA", "ONLINE"], soLopDangDay: 3, coBangCap: true, khongTrungLich: true, soDienThoai: "090 778 2311", email: "khanhlinh.pham@email.com", diem: { danhGia: 94, kinhNghiem: 90, khuVuc: 85, thuLao: 70, conTrong: 60 } },
+  { id: "GS-005", maSo: "GS00022", ten: "Hoàng Anh Tuấn", gioiTinh: "NAM", bangCap: "Thạc sĩ Toán ứng dụng", truongDaoTao: "ĐH Bách khoa TP.HCM", chuyenNganh: "Toán ứng dụng", kinhNghiemNam: 7, mon: ["Toán", "Vật lý"], khuVuc: ["Bình Thạnh", "Quận 1"], hocPhi90: 300000, diemDanhGia: 4.9, soDanhGia: 58, lichRanh: [T3, T5], hinhThuc: ["TAI_NHA"], soLopDangDay: 4, coBangCap: true, khongTrungLich: true, soDienThoai: "098 331 0045", email: "anhtuan.hoang@email.com", diem: { danhGia: 99, kinhNghiem: 90, khuVuc: 70, thuLao: 40, conTrong: 50 } },
+  { id: "GS-006", maSo: "GS00023", ten: "Đỗ Mai Phương", gioiTinh: "NU", bangCap: "Cử nhân Sư phạm Hóa", truongDaoTao: "ĐH Sư phạm TP.HCM", chuyenNganh: "Sư phạm Hóa học", kinhNghiemNam: 2, mon: ["Toán", "Hóa học", "Sinh học"], khuVuc: ["Bình Thạnh"], hocPhi90: 220000, diemDanhGia: 4.6, soDanhGia: 12, lichRanh: [T5], hinhThuc: ["TAI_NHA"], soLopDangDay: 1, coBangCap: true, khongTrungLich: true, soDienThoai: "097 229 4412", email: "maiphuong.do@email.com", diem: { danhGia: 90, kinhNghiem: 55, khuVuc: 100, thuLao: 90, conTrong: 95 } },
+  { id: "GS-007", maSo: "GS00024", ten: "Vũ Gia Hân", gioiTinh: "NU", bangCap: "Cử nhân Sư phạm Toán", truongDaoTao: "ĐH Sài Gòn", chuyenNganh: "Sư phạm Toán", kinhNghiemNam: 2, mon: ["Toán", "Tiếng Anh"], khuVuc: ["Bình Thạnh", "Phú Nhuận"], hocPhi90: 200000, diemDanhGia: 4.5, soDanhGia: 6, lichRanh: [T3, T5], hinhThuc: ["TAI_NHA", "ONLINE"], soLopDangDay: 0, coBangCap: true, khongTrungLich: true, soDienThoai: "096 551 7820", email: "giahan.vu@email.com", diem: { danhGia: 85, kinhNghiem: 30, khuVuc: 90, thuLao: 100, conTrong: 100 } },
+  { id: "GS-008", maSo: "GS00025", ten: "Ngô Thanh Bình", gioiTinh: "NAM", bangCap: "Cử nhân Sư phạm Lý", truongDaoTao: "ĐH Sư phạm TP.HCM", chuyenNganh: "Sư phạm Vật lý", kinhNghiemNam: 3, mon: ["Toán", "Vật lý"], khuVuc: ["Bình Thạnh", "Gò Vấp"], hocPhi90: 240000, diemDanhGia: 4.7, soDanhGia: 22, lichRanh: [T3, T5, T7], hinhThuc: ["TAI_NHA"], soLopDangDay: 4, coBangCap: true, khongTrungLich: true, soDienThoai: "094 991 3302", email: "thanhbinh.ngo@email.com", diem: { danhGia: 92, kinhNghiem: 70, khuVuc: 85, thuLao: 80, conTrong: 40 } },
+  { id: "GS-009", maSo: "GS00026", ten: "Lý Minh Châu", gioiTinh: "NU", bangCap: "Cử nhân Ngữ văn", truongDaoTao: "ĐH KHXH&NV TP.HCM", chuyenNganh: "Ngữ văn", kinhNghiemNam: 5, mon: ["Ngữ văn", "Tiếng Anh"], khuVuc: ["Tân Bình", "Gò Vấp"], hocPhi90: 230000, diemDanhGia: 4.8, soDanhGia: 30, lichRanh: [T3, T5], hinhThuc: ["TAI_NHA", "ONLINE"], soLopDangDay: 2, coBangCap: true, khongTrungLich: true, soDienThoai: "092 881 7721", email: "minhchau.ly@email.com", diem: { danhGia: 96, kinhNghiem: 85, khuVuc: 60, thuLao: 85, conTrong: 80 } },
+  { id: "GS-010", maSo: "GS00027", ten: "Bùi Hữu Phúc", gioiTinh: "NAM", bangCap: "Cử nhân Toán học", truongDaoTao: "ĐH Khoa học Tự nhiên", chuyenNganh: "Toán – Tin", kinhNghiemNam: 4, mon: ["Toán"], khuVuc: ["Quận 7", "Thủ Đức"], hocPhi90: 250000, diemDanhGia: 4.6, soDanhGia: 15, lichRanh: [T3, T5], hinhThuc: ["TAI_NHA", "ONLINE"], soLopDangDay: 1, coBangCap: true, khongTrungLich: true, soDienThoai: "090 112 9876", email: "huuphuc.bui@email.com", diem: { danhGia: 90, kinhNghiem: 80, khuVuc: 40, thuLao: 85, conTrong: 90 } },
 ];
 
 export const MON_GHEP = ["Toán", "Vật lý", "Hóa học", "Sinh học", "Ngữ văn", "Tiếng Anh"];
