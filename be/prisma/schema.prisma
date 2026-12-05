@@ -405,7 +405,7 @@ model YeuCau {
   ma                 String          @unique
   nguoiThanhToanId   Int
   monHocId           Int
-  nhanVienPhuTrachId Int
+  nhanVienPhuTrachId Int?
   ngayTiepNhan       DateTime        @db.Timestamptz(3)
   kenhTiepNhan       String
   capHoc             String
@@ -425,7 +425,7 @@ model YeuCau {
 
   nguoiThanhToan   NguoiThanhToan  @relation(fields: [nguoiThanhToanId], references: [id], onDelete: Restrict)
   monHoc           MonHoc          @relation(fields: [monHocId], references: [id], onDelete: Restrict)
-  nhanVienPhuTrach NhanVien        @relation(fields: [nhanVienPhuTrachId], references: [id], onDelete: Restrict)
+  nhanVienPhuTrach NhanVien?       @relation(fields: [nhanVienPhuTrachId], references: [id], onDelete: Restrict)
   hocVien          YeuCauHocVien[]
   deXuatGiaSu      DeXuatGiaSu[]
   lopHoc           LopHoc[]

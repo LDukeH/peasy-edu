@@ -2714,6 +2714,16 @@
               "example": 1,
               "type": "integer"
             }
+          },
+          {
+            "name": "chuaPhanCong",
+            "required": false,
+            "in": "query",
+            "description": "Lọc các yêu cầu chưa có nhân viên phụ trách (nhanVienPhuTrachId = null)",
+            "schema": {
+              "example": true,
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -2848,7 +2858,7 @@
         ]
       },
       "patch": {
-        "description": "Chỉ MOI, DA_TU_VAN, DANG_TIM_GS; trạng thái khác trả 409. Body nhuCau lồng, từng trường optional. Không đổi người thanh toán, học viên, kênh, mã, ngày tiếp nhận hoặc trạng thái. Kiểm tra sau merge: TAI_NHA phải có địa chỉ hợp lệ kể cả địa chỉ cũ; không bắt gửi lại khi PATCH. Đổi NV ghi nhật ký.",
+        "description": "Chỉ MOI, DA_TU_VAN, DANG_TIM_GS; trạng thái khác trả 409. Body nhuCau lồng, từng trường optional. Điều phối viên có thể tự nhận yêu cầu chưa có người phụ trách; chỉ người đang phụ trách được bàn giao yêu cầu đã phân công và phải gửi lyDo (1–500 ký tự). Không đổi người thanh toán, học viên, kênh, mã, ngày tiếp nhận hoặc trạng thái. Kiểm tra sau merge: TAI_NHA phải có địa chỉ hợp lệ kể cả địa chỉ cũ; không bắt gửi lại khi PATCH. Thay đổi người phụ trách ghi nhật ký.",
         "operationId": "requests_update",
         "parameters": [
           {
@@ -7385,7 +7395,8 @@
           },
           "nhanVienPhuTrachId": {
             "type": "integer",
-            "example": 1
+            "nullable": true,
+            "example": null
           },
           "capHoc": {
             "example": "THCS",
@@ -7529,7 +7540,8 @@
           },
           "nhanVienPhuTrachId": {
             "type": "integer",
-            "example": 1
+            "nullable": true,
+            "example": null
           },
           "capHoc": {
             "example": "THCS",
@@ -7716,6 +7728,12 @@
             "type": "integer",
             "minimum": 1,
             "example": 2
+          },
+          "lyDo": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "Bắt buộc khi bàn giao yêu cầu đang có người phụ trách; không gửi khi chỉ sửa nhu cầu hoặc tự nhận yêu cầu chưa có người phụ trách."
           }
         }
       },

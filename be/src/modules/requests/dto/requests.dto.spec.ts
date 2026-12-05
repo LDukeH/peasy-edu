@@ -160,6 +160,7 @@ describe('UpdateRequestDto', () => {
       { nhuCau: { mucTieu: 'Ôn thi' } },
       { nhuCau: { hinhThuc: 'TAI_NHA' } },
       { nhanVienPhuTrachId: 2 },
+      { nhanVienPhuTrachId: 2, lyDo: 'Bàn giao ca trực' },
       { nhuCau: { diaChi: null, ngayMuonBatDau: null, nganSachMoiBuoi: null } },
     ])
       expect(await loi(UpdateRequestDto, body)).toEqual([]);
@@ -175,6 +176,8 @@ describe('UpdateRequestDto', () => {
     { kenhTiepNhan: 'Zalo' },
     { trangThai: 'MOI' },
     { ma: 'YC00001' },
+    { nhanVienPhuTrachId: 2, lyDo: '   ' },
+    { nhanVienPhuTrachId: 2, lyDo: 'x'.repeat(501) },
   ])('chặn PATCH %j', async (b) => {
     expect(await loi(UpdateRequestDto, b)).not.toEqual([]);
   });
@@ -204,11 +207,30 @@ describe('ListRequestsQueryDto', () => {
     });
     expect(await loi(ListRequestsQueryDto, q)).toEqual([]);
   });
+  it('nhận chuaPhanCong true/false và cho phép kết hợp nhanVienPhuTrachId với chuaPhanCong=false', async () => {
+    const qTrue = plainToInstance(ListRequestsQueryDto, {
+      chuaPhanCong: 'true',
+    });
+    expect(qTrue.chuaPhanCong).toBe(true);
+    expect(await loi(ListRequestsQueryDto, qTrue)).toEqual([]);
+
+    const qFalse = plainToInstance(ListRequestsQueryDto, {
+      nhanVienPhuTrachId: '3',
+      chuaPhanCong: 'false',
+    });
+    expect(qFalse).toMatchObject({
+      nhanVienPhuTrachId: 3,
+      chuaPhanCong: false,
+    });
+    expect(await loi(ListRequestsQueryDto, qFalse)).toEqual([]);
+  });
   it.each([
     { trangThai: 'SAI' },
     { monHocId: -1 },
     { pageSize: 101 },
     { q: 'a'.repeat(101) },
+    { chuaPhanCong: 'abc' },
+    { nhanVienPhuTrachId: '3', chuaPhanCong: 'true' },
   ])('chặn query %j', async (b) => {
     expect(await loi(ListRequestsQueryDto, b)).not.toEqual([]);
   });
