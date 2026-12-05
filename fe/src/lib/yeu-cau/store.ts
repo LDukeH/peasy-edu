@@ -774,6 +774,21 @@ export function ghiNhanKhongTimDuoc(ma: string, lyDo: string, by: string) {
   );
 }
 
+export function chuyenTrangThai(
+  ma: string,
+  trangThai: TrangThaiYeuCau,
+  title: string,
+  note: string,
+) {
+  patchYeuCau(ma, (r) =>
+    them(
+      { ...r, trangThai },
+      title,
+      `${note} — ${fmtDateTime(new Date())}`,
+    ),
+  );
+}
+
 /** PATCH /requests/:id/status { trangThai: "HUY", lyDoHuy } — chỉ hợp lệ ở MOI | DA_TU_VAN | DANG_TIM_GS */
 export function huyYeuCau(ma: string, lyDoHuy: string, by: string) {
   const lyDo = lyDoHuy.trim().slice(0, 500);

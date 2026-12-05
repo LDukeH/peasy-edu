@@ -69,9 +69,9 @@ function NoiDung({ yc, hocThu, lopDaTao }: { yc: YeuCauRecord; hocThu?: HocThuRe
   const diaDiemTaiNha = `Tại nhà gia đình · ${yc.diaChi}`;
 
   const [ten, setTen] = useState(lopDaTao?.ten ?? `${yc.mon} ${yc.lop} · ${yc.hocVien}`);
-  const [mucTieu, setMucTieu] = useState(lopDaTao?.mucTieu ?? form?.mucTieu ?? yc.detail?.mucTieuNgan ?? "");
+  const [mucTieu, setMucTieu] = useState(lopDaTao?.mucTieu ?? form?.mucTieu ?? yc.detail?.mucTieu ?? "");
   const [ngayBd, setNgayBd] = useState(lopDaTao?.ngayBatDau ?? form?.batDau ?? "");
-  const [thoiLuong, setThoiLuong] = useState(lopDaTao?.thoiLuongPhut ?? (parseInt(form?.soBuoi.match(/(\d+)\s*phút/)?.[1] ?? "", 10) || 90));
+  const [thoiLuong, setThoiLuong] = useState(lopDaTao?.thoiLuongPhut ?? form?.thoiLuongPhut ?? 90);
   const [thu, setThu] = useState<number[]>(lopDaTao?.lich.map((l) => l.thu) ?? (form ? mapThu(form.khungGio) : []));
   const [gioBd, setGioBd] = useState(lopDaTao?.lich[0]?.gioBd ?? form?.khungGio[0]?.match(/(\d{2}:\d{2})/)?.[1] ?? "18:30");
   const [hinhThuc, setHinhThuc] = useState<"TAI_NHA" | "ONLINE">(lopDaTao?.hinhThuc ?? (taiNhaMacDinh ? "TAI_NHA" : "ONLINE"));
