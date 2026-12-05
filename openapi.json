@@ -1222,7 +1222,7 @@
     },
     "/api/tutors/me": {
       "get": {
-        "description": "Dùng cho Gia sư - Tổng quan và Chỉnh sửa hồ sơ; lấy id để gọi các API /tutors/:id.",
+        "description": "Dùng cho Gia sư · Tổng quan và Chỉnh sửa hồ sơ; lấy id để gọi các API /tutors/:id.",
         "operationId": "tutors_findMe",
         "parameters": [],
         "responses": {

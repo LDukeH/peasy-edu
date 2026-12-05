@@ -134,7 +134,7 @@ export class TutorsController {
   @ApiOperation({
     summary: 'Hồ sơ gia sư của tài khoản đang đăng nhập',
     description:
-      'Dùng cho Gia sư - Tổng quan và Chỉnh sửa hồ sơ; lấy id để gọi các API /tutors/:id.',
+      'Dùng cho Gia sư · Tổng quan và Chỉnh sửa hồ sơ; lấy id để gọi các API /tutors/:id.',
   })
   @ApiOkResponse({ type: TutorDetailDto })
   @ApiUnauthorizedResponse(CHUA_DANG_NHAP)

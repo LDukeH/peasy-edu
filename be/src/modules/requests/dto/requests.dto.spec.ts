@@ -207,11 +207,30 @@ describe('ListRequestsQueryDto', () => {
     });
     expect(await loi(ListRequestsQueryDto, q)).toEqual([]);
   });
+  it('nhận chuaPhanCong true/false và cho phép kết hợp nhanVienPhuTrachId với chuaPhanCong=false', async () => {
+    const qTrue = plainToInstance(ListRequestsQueryDto, {
+      chuaPhanCong: 'true',
+    });
+    expect(qTrue.chuaPhanCong).toBe(true);
+    expect(await loi(ListRequestsQueryDto, qTrue)).toEqual([]);
+
+    const qFalse = plainToInstance(ListRequestsQueryDto, {
+      nhanVienPhuTrachId: '3',
+      chuaPhanCong: 'false',
+    });
+    expect(qFalse).toMatchObject({
+      nhanVienPhuTrachId: 3,
+      chuaPhanCong: false,
+    });
+    expect(await loi(ListRequestsQueryDto, qFalse)).toEqual([]);
+  });
   it.each([
     { trangThai: 'SAI' },
     { monHocId: -1 },
     { pageSize: 101 },
     { q: 'a'.repeat(101) },
+    { chuaPhanCong: 'abc' },
+    { nhanVienPhuTrachId: '3', chuaPhanCong: 'true' },
   ])('chặn query %j', async (b) => {
     expect(await loi(ListRequestsQueryDto, b)).not.toEqual([]);
   });

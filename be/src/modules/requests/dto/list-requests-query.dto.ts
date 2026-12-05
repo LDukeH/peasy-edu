@@ -8,6 +8,8 @@ import {
   IsString,
   MaxLength,
   Min,
+  ValidateBy,
+  type ValidationArguments,
 } from 'class-validator';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto.js';
 import { TrangThaiYeuCau } from '../../../common/enums/yeu-cau.enum.js';
@@ -57,5 +59,16 @@ export class ListRequestsQueryDto extends PaginationQueryDto {
         : value,
   )
   @IsBoolean()
+  @ValidateBy({
+    name: 'khongLocTrungChuaPhanCongVaNhanVien',
+    validator: {
+      validate(value: unknown, args?: ValidationArguments) {
+        const obj = args?.object as ListRequestsQueryDto | undefined;
+        return !(value === true && obj?.nhanVienPhuTrachId !== undefined);
+      },
+      defaultMessage: () =>
+        'Không thể lọc đồng thời nhanVienPhuTrachId và chuaPhanCong=true',
+    },
+  })
   chuaPhanCong?: boolean;
 }

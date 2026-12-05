@@ -424,6 +424,40 @@ describe('RequestsService', () => {
       );
       expect(ketQua.total).toBe(1);
     });
+
+    it('lọc chuaPhanCong=true thêm điều kiện nhanVienPhuTrachId: null, false thì không', async () => {
+      prisma.$transaction.mockResolvedValue([[], 0]);
+
+      await service.findAll(
+        { chuaPhanCong: true, page: 1, pageSize: 20 },
+        dieuPhoiUser,
+      );
+      expect(prisma.yeuCau.findMany).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          where: { AND: [{ nhanVienPhuTrachId: null }] },
+        }),
+      );
+
+      await service.findAll(
+        { chuaPhanCong: false, page: 1, pageSize: 20 },
+        dieuPhoiUser,
+      );
+      expect(prisma.yeuCau.findMany).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          where: {},
+        }),
+      );
+    });
+
+    it('gửi cùng lúc nhanVienPhuTrachId và chuaPhanCong=true → 400', async () => {
+      await expect(
+        service.findAll(
+          { nhanVienPhuTrachId: 5, chuaPhanCong: true, page: 1, pageSize: 20 },
+          dieuPhoiUser,
+        ),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
   });
 
   describe('update', () => {
@@ -602,6 +636,56 @@ describe('RequestsService', () => {
       expect(tx.yeuCau.updateMany).not.toHaveBeenCalled();
     });
 
+    it('chặn gửi lyDo khi tự nhận yêu cầu chưa có người phụ trách → 400', async () => {
+      prisma.yeuCau.findUnique.mockResolvedValue({
+        ...banGhiYc,
+        nhanVienPhuTrachId: null,
+      });
+
+      await expect(
+        service.update(
+          1,
+          { nhanVienPhuTrachId: 5, lyDo: 'Tự nhận xử lý' },
+          dieuPhoiUser,
+        ),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(tx.yeuCau.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('gửi lại đúng request bàn giao đã thành công trả 200 idempotent, không ghi DB/nhật ký', async () => {
+      const daBanGiao = { ...banGhiYc, nhanVienPhuTrachId: 6 };
+      prisma.yeuCau.findUnique.mockResolvedValue(daBanGiao);
+
+      const res = await service.update(
+        1,
+        { nhanVienPhuTrachId: 6, lyDo: 'Bàn giao ca trực' },
+        dieuPhoiUser,
+      );
+
+      expect(res.nhanVienPhuTrachId).toBe(6);
+      expect(tx.yeuCau.updateMany).not.toHaveBeenCalled();
+      expect(tx.nhatKyThayDoi.createMany).not.toHaveBeenCalled();
+    });
+
+    it('chặn DIEU_PHOI không phụ trách sửa nhuCau → 403', async () => {
+      prisma.yeuCau.findUnique.mockResolvedValue({
+        ...banGhiYc,
+        nhanVienPhuTrachId: 7,
+      });
+      await expect(
+        service.update(1, { nhuCau: { mucTieu: 'Ôn thi' } }, dieuPhoiUser),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+
+      prisma.yeuCau.findUnique.mockResolvedValue({
+        ...banGhiYc,
+        nhanVienPhuTrachId: null,
+      });
+      await expect(
+        service.update(1, { nhuCau: { mucTieu: 'Ôn thi' } }, dieuPhoiUser),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(tx.yeuCau.updateMany).not.toHaveBeenCalled();
+    });
+
     it('kiểm tra TT 29 trên danh sách học viên của yêu cầu khi đổi môn', async () => {
       prisma.yeuCau.findUnique.mockResolvedValue({
         ...banGhiYc,
@@ -764,6 +848,67 @@ describe('RequestsService', () => {
           }),
         }),
       );
+    });
+
+    it('DIEU_PHOI đổi trạng thái yêu cầu chưa có người phụ trách → tự gán kèm khóa race và ghi nhật ký', async () => {
+      const chuaPhanCong = { ...banGhiYc, nhanVienPhuTrachId: null };
+      prisma.yeuCau.findUnique.mockResolvedValue(chuaPhanCong);
+      tx.yeuCau.updateMany.mockResolvedValue({ count: 1 });
+      tx.yeuCau.findUniqueOrThrow.mockResolvedValue({
+        ...chuaPhanCong,
+        trangThai: TrangThaiYeuCau.DA_TU_VAN,
+        nhanVienPhuTrachId: 5,
+      });
+
+      const ketQua = await service.updateStatus(
+        1,
+        { trangThai: TrangThaiCapNhatYeuCau.DA_TU_VAN },
+        dieuPhoiUser,
+      );
+
+      expect(ketQua.trangThai).toBe(TrangThaiYeuCau.DA_TU_VAN);
+      expect(ketQua.nhanVienPhuTrachId).toBe(5);
+      expect(tx.yeuCau.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: 1,
+          trangThai: TrangThaiYeuCau.MOI,
+          nhanVienPhuTrachId: null,
+        },
+        data: {
+          trangThai: TrangThaiCapNhatYeuCau.DA_TU_VAN,
+          nhanVienPhuTrachId: 5,
+        },
+      });
+      expect(tx.nhatKyThayDoi.create).toHaveBeenCalledTimes(2);
+      expect(tx.nhatKyThayDoi.create).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({
+          data: expect.objectContaining({
+            taiKhoanId: dieuPhoiUser.id,
+            truong: 'nhanVienPhuTrachId',
+            giaTriCu: undefined,
+            giaTriMoi: 5,
+            lyDo: null,
+          }),
+        }),
+      );
+    });
+
+    it('DIEU_PHOI đổi trạng thái yêu cầu chưa phân công gặp race condition → 409 và không ghi nhật ký', async () => {
+      prisma.yeuCau.findUnique.mockResolvedValue({
+        ...banGhiYc,
+        nhanVienPhuTrachId: null,
+      });
+      tx.yeuCau.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(
+        service.updateStatus(
+          1,
+          { trangThai: TrangThaiCapNhatYeuCau.DA_TU_VAN },
+          dieuPhoiUser,
+        ),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(tx.nhatKyThayDoi.create).not.toHaveBeenCalled();
     });
   });
 });
