@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Metadata } from "next";
 import { PublicNavbar } from "@/components/layout/public-navbar";
 import { PublicFooter } from "@/components/layout/public-footer";
-import { Button } from "@/components/ui/button";
+import { buttonClasses } from "@/components/ui/button";
 
 export const metadata: Metadata = {
   title: "Hồ sơ gia sư · Nguyễn Minh Anh | PeasyEdu",
@@ -81,10 +81,10 @@ export default function TutorProfilePage() {
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="bg-[#f1f5f9] border-b border-[#e3e8f0]">
-                    <th className="h-9 px-3.5 font-semibold text-[#172b4d] w-1/2">
+                    <th scope="col" className="h-9 px-3.5 font-semibold text-[#172b4d] w-1/2">
                       Nội dung
                     </th>
-                    <th className="h-9 px-3.5 font-normal text-[#52677d] w-1/2">
+                    <th scope="col" className="h-9 px-3.5 font-normal text-[#52677d] w-1/2">
                       Đã đối chiếu
                     </th>
                   </tr>
@@ -135,8 +135,11 @@ export default function TutorProfilePage() {
             <p className="text-sm leading-[22px] text-[#33465c]">
               Gửi yêu cầu; điều phối viên đề xuất tối đa 3 gia sư phù hợp, có thể gồm cô. Gia đình là người quyết định cuối cùng.
             </p>
-            <Link href="/yeu-cau-tim-gia-su">
-              <Button variant="primary">Gửi yêu cầu tìm gia sư →</Button>
+            <Link
+              href="/yeu-cau-tim-gia-su?capHoc=THCS&mon=To%C3%A1n"
+              className={buttonClasses("default")}
+            >
+              Gửi yêu cầu tìm gia sư
             </Link>
           </div>
         </div>

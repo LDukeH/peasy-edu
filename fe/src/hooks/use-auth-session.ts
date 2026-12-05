@@ -15,13 +15,13 @@ import {
   subscribeCachedUser,
   writeCachedUser,
 } from "@/lib/auth-cache";
-import { mapUserDtoToProfile } from "@/lib/auth-labels";
-import { useAuthStore } from "@/stores/auth-store";
 
 const getServerSnapshot = (): UserDto | null => null;
 
 export function useAuthSession(): {
   ready: boolean;
+  /** True only after /api/auth/me finishes verifying the session (prevents pre-auth query leaks) */
+  verified: boolean;
   user: UserDto | null;
   isLoading: boolean;
   isAuthenticated: boolean;
@@ -39,30 +39,23 @@ export function useAuthSession(): {
     },
   });
 
-  // Nếu API đã trả về (data hoặc lỗi), dùng kết quả thật từ BE; trong lúc đang tải, hiển thị tạm từ cache (0ms)
   const resolvedUser = isError ? null : (data ?? null);
   const user = isPending ? cachedUser : resolvedUser;
-  const ready = !isPending || cachedUser !== null;
+  const verified = !isPending;
+  const ready = verified || cachedUser !== null;
 
   useEffect(() => {
-    if (isPending) {
-      if (cachedUser) {
-        useAuthStore.getState().setUser(mapUserDtoToProfile(cachedUser));
-      }
-      return;
-    }
-
+    if (isPending) return;
     if (resolvedUser) {
       writeCachedUser(resolvedUser);
-      useAuthStore.getState().setUser(mapUserDtoToProfile(resolvedUser));
     } else {
       writeCachedUser(null);
-      useAuthStore.getState().logout();
     }
-  }, [isPending, resolvedUser, cachedUser]);
+  }, [isPending, resolvedUser]);
 
   return {
     ready,
+    verified,
     user,
     isLoading: isPending && !cachedUser,
     isAuthenticated: Boolean(user),
@@ -86,7 +79,6 @@ export function useSignOut() {
         predicate: (q) => q.queryKey[0] !== "/api/auth/me",
       });
       queryClient.setQueryData(getAuthMeQueryKey(), null);
-      useAuthStore.getState().logout();
       router.replace("/login");
     }
   };

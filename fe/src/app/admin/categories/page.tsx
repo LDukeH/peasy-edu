@@ -1,14 +1,21 @@
 "use client";
 
 import { useState } from "react";
-import { TrangThaiMonHoc, type SubjectDto } from "@/api/generated/model";
+import { Plus } from "lucide-react";
+import {
+  TrangThaiMonHoc,
+  VaiTro,
+  type SubjectDto,
+} from "@/api/generated/model";
 import { useSubjectsFindAll } from "@/api/generated/peasyApi";
 import { ResultDialog } from "@/components/admin/account-dialogs";
-import { AdminTabs } from "@/components/admin/admin-tabs";
 import { SubjectDialog } from "@/components/admin/category-dialog";
-import { PageHeading } from "@/components/admin/page-heading";
+import { RoleGuard } from "@/components/auth/role-guard";
+import { LoadingSkeleton } from "@/components/common/loading-skeleton";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
+import { PageHeader } from "@/components/ui/page-header";
 import { extractApiError } from "@/lib/api-error";
 import {
   ALL_CAP_HOC,
@@ -28,10 +35,11 @@ const REFERENCE_AREAS = [
   "Gò Vấp",
   "Thủ Đức",
   "Quận 3",
+  "Tân Bình",
   "Học trực tuyến (Online)",
 ];
 
-export default function CategoriesPage() {
+function CategoriesContent() {
   const {
     data: subjects = [],
     isPending,
@@ -42,12 +50,17 @@ export default function CategoriesPage() {
   const close = () => setDialog(null);
 
   return (
-    <>
-      <PageHeading
+    <div className="mx-auto flex max-w-[1180px] flex-col gap-6">
+      <PageHeader
         title="Danh mục dùng chung"
-        subtitle="Môn học, cấp học và khu vực được dùng thống nhất khi tiếp nhận và ghép gia sư."
+        description="Môn học, cấp học và khu vực áp dụng thống nhất khi tiếp nhận yêu cầu và ghép gia sư"
+        actions={
+          <Button onClick={() => setDialog({ type: "edit" })}>
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Thêm môn học
+          </Button>
+        }
       />
-      <AdminTabs />
 
       {isError && (
         <Notice tone="error">
@@ -55,62 +68,53 @@ export default function CategoriesPage() {
         </Notice>
       )}
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        {/* Cột Môn học — Nối API thật /api/subjects */}
-        <section className="flex min-h-[540px] lg:min-h-[650px] min-w-0 flex-col items-start gap-4 rounded-[10px] border border-[#dce4eb] bg-white p-5">
-          <h2 className="text-xl font-semibold leading-7 text-[#172b4d]">
-            Môn học
-          </h2>
-          <Button
-            variant="secondary"
-            onClick={() => setDialog({ type: "edit" })}
-          >
-            Thêm môn
-          </Button>
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+        {/* Cột Môn học */}
+        <section className="flex min-w-0 flex-col gap-4 rounded-[12px] border border-[#dce4eb] bg-white p-5 sm:p-6 lg:col-span-2">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-base font-semibold text-[#172b4d]">
+              Danh sách môn học ({subjects.length})
+            </h2>
+          </div>
 
           {isPending ? (
-            <p className="py-4 text-sm text-[#52677d]">Đang tải môn học…</p>
+            <LoadingSkeleton variant="table-row" count={5} />
           ) : subjects.length === 0 ? (
-            <p className="py-4 text-sm text-[#52677d]">
-              Chưa có môn học nào.
+            <p className="py-6 text-center text-sm text-[#52677d]">
+              Chưa có môn học nào trong danh mục.
             </p>
           ) : (
-            <ul className="w-full">
+            <ul className="w-full divide-y divide-[#e3e8f0]">
               {subjects.map((s) => {
                 const isActive = s.trangThai === TrangThaiMonHoc.DANG_SU_DUNG;
                 return (
-                  <li key={s.id} className="border-b border-[#dce4eb]">
+                  <li key={s.id}>
                     <button
                       type="button"
                       onClick={() => setDialog({ type: "edit", subject: s })}
-                      title="Bấm để sửa hoặc xóa môn học"
-                      className="flex w-full cursor-pointer items-center gap-3 py-2 text-left hover:bg-[#f5f8fa] transition-colors"
+                      className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-[8px] px-2 py-3 text-left hover:bg-[#f5f8fa] transition-colors"
                     >
                       <div className="min-w-0 flex-1">
                         <p
-                          className={`text-sm leading-[22px] ${
+                          className={`text-sm ${
                             isActive
-                              ? "text-[#33465c]"
+                              ? "text-[#172b4d]"
                               : "text-[#52677d] line-through"
                           }`}
                         >
-                          <span className="mr-1.5 font-semibold text-[#172b4d]">
+                          <span className="mr-2 font-semibold tabular-nums text-[#116f7c]">
                             {s.ma}
                           </span>
-                          {s.tenMon}
+                          <span className="font-semibold">{s.tenMon}</span>
                         </p>
-                        <p className="text-xs leading-[18px] text-[#52677d]">
-                          {NHOM_MON_LABEL[s.nhomMon]} ·{" "}
+                        <p className="mt-0.5 text-xs text-[#52677d]">
+                          {NHOM_MON_LABEL[s.nhomMon]} —{" "}
                           {s.capHoc.map((c) => CAP_HOC_LABEL[c]).join(", ")}
                         </p>
                       </div>
-                      <span
-                        className={`text-xs leading-[18px] whitespace-nowrap ${
-                          isActive ? "text-[#116f7c]" : "text-[#7a440a]"
-                        }`}
-                      >
+                      <Badge variant={isActive ? "success" : "warning"}>
                         {TRANG_THAI_MON_HOC_LABEL[s.trangThai]}
-                      </span>
+                      </Badge>
                     </button>
                   </li>
                 );
@@ -119,57 +123,45 @@ export default function CategoriesPage() {
           )}
         </section>
 
-        {/* Cột Cấp học — Giữ 5 cấp chuẩn theo enum CapHoc */}
-        <section className="flex min-h-[540px] lg:min-h-[650px] min-w-0 flex-col items-start gap-4 rounded-[10px] border border-[#dce4eb] bg-white p-5">
-          <h2 className="text-xl font-semibold leading-7 text-[#172b4d]">
-            Cấp học
-          </h2>
-          <ul className="w-full">
-            {ALL_CAP_HOC.map((level) => (
-              <li
-                key={level}
-                className="flex items-center justify-between border-b border-[#dce4eb] py-2 text-sm leading-[22px] text-[#33465c]"
-              >
-                <span>{CAP_HOC_LABEL[level]}</span>
-                <span className="text-xs leading-[18px] text-[#116f7c]">
-                  Đang dùng
-                </span>
-              </li>
-            ))}
-          </ul>
-          <p className="text-xs leading-[18px] text-[#52677d]">
-            Cấp học được chuẩn hóa theo hệ thống để kiểm tra điều kiện môn học.
-          </p>
-        </section>
+        {/* Cột Cấp học & Khu vực tham chiếu */}
+        <div className="flex flex-col gap-5">
+          <section className="flex flex-col gap-3 rounded-[12px] border border-[#dce4eb] bg-white p-5">
+            <h2 className="text-base font-semibold text-[#172b4d]">
+              Cấp học chuẩn hóa
+            </h2>
+            <ul className="divide-y divide-[#e3e8f0] text-sm">
+              {ALL_CAP_HOC.map((level) => (
+                <li
+                  key={level}
+                  className="flex items-center justify-between py-2.5 text-[#33465c]"
+                >
+                  <span>{CAP_HOC_LABEL[level]}</span>
+                  <Badge variant="info">Chuẩn hệ thống</Badge>
+                </li>
+              ))}
+            </ul>
+          </section>
 
-        {/* Cột Khu vực — Tham chiếu */}
-        <section className="flex min-h-[540px] lg:min-h-[650px] min-w-0 flex-col items-start gap-4 rounded-[10px] border border-[#dce4eb] bg-white p-5">
-          <h2 className="text-xl font-semibold leading-7 text-[#172b4d]">
-            Khu vực
-          </h2>
-          <ul className="w-full">
-            {REFERENCE_AREAS.map((area) => (
-              <li
-                key={area}
-                className="flex items-center justify-between border-b border-[#dce4eb] py-2 text-sm leading-[22px] text-[#33465c]"
-              >
-                <span>{area}</span>
-                <span className="text-xs leading-[18px] text-[#116f7c]">
-                  Đang dùng
-                </span>
-              </li>
-            ))}
-          </ul>
-          <p className="text-xs leading-[18px] text-[#52677d]">
-            Khu vực phục vụ dùng để lọc gia sư và ghép lớp, không phải danh sách
-            chi nhánh.
-          </p>
-        </section>
+          <section className="flex flex-col gap-3 rounded-[12px] border border-[#dce4eb] bg-white p-5">
+            <h2 className="text-base font-semibold text-[#172b4d]">
+              Khu vực phục vụ tham chiếu
+            </h2>
+            <div className="flex flex-wrap gap-2">
+              {REFERENCE_AREAS.map((area) => (
+                <Badge key={area} variant="neutral">
+                  {area}
+                </Badge>
+              ))}
+            </div>
+            <p className="text-xs text-[#52677d]">
+              Dùng để đối chiếu khu vực nhận lớp tại nhà của gia sư với địa chỉ học viên.
+            </p>
+          </section>
+        </div>
       </div>
 
-      <Notice title="Đối chiếu điều kiện trước khi ghép lớp">
-        Tiểu học chỉ áp dụng môn năng khiếu và kỹ năng theo TT 29/2024. Chỉnh sửa
-        danh mục không thay đổi học phí hoặc quy tắc kinh doanh.
+      <Notice title="Quy tắc Thông tư 29/2024/TT-BGDĐT">
+        Cấp Tiểu học chỉ cho phép gắn với nhóm môn Năng khiếu & Kỹ năng. Chỉnh sửa danh mục không làm thay đổi dữ liệu các lớp đã mở.
       </Notice>
 
       {dialog?.type === "edit" && (
@@ -183,6 +175,14 @@ export default function CategoriesPage() {
       {dialog?.type === "result" && (
         <ResultDialog message={dialog.message} onClose={close} />
       )}
-    </>
+    </div>
+  );
+}
+
+export default function CategoriesPage() {
+  return (
+    <RoleGuard allowedRoles={[VaiTro.QUAN_LY]}>
+      <CategoriesContent />
+    </RoleGuard>
   );
 }

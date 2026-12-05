@@ -1,0 +1,346 @@
+"use client";
+
+import React, { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  ArrowLeft,
+  FolderKanban,
+  GraduationCap,
+  Inbox,
+  LayoutDashboard,
+  LogOut,
+  SlidersHorizontal,
+  User,
+  UserCog,
+  Users,
+  X,
+} from "lucide-react";
+import { VaiTro } from "@/api/generated/model";
+import { LogoPeasyEdu } from "@/components/common/logo";
+import { AppHeader } from "@/components/layout/app-header";
+import { useAuthSession, useSignOut } from "@/hooks/use-auth-session";
+import { VAI_TRO_LABEL, initials } from "@/lib/auth-labels";
+import { cn } from "@/lib/utils";
+
+export type PortalVariant = "coordinator" | "family" | "admin" | "tutor";
+
+interface NavItem {
+  label: string;
+  href: string;
+  icon: React.ComponentType<{ className?: string }>;
+  exact?: boolean;
+}
+
+interface NavGroup {
+  title: string;
+  items: NavItem[];
+}
+
+const PORTAL_NAV: Record<PortalVariant, { ariaLabel: string; groups: NavGroup[] }> = {
+  coordinator: {
+    ariaLabel: "Điều hướng điều phối",
+    groups: [
+      {
+        title: "ĐIỀU PHỐI",
+        items: [
+          { label: "Tổng quan", href: "/dieu-phoi", icon: LayoutDashboard, exact: true },
+          { label: "Yêu cầu tìm gia sư", href: "/dieu-phoi/yeu-cau", icon: Inbox },
+          { label: "Phụ huynh & học viên", href: "/dieu-phoi/ho-so", icon: Users },
+          { label: "Gia sư", href: "/dieu-phoi/gia-su", icon: GraduationCap },
+        ],
+      },
+    ],
+  },
+  family: {
+    ariaLabel: "Điều hướng gia đình",
+    groups: [
+      {
+        title: "GIA ĐÌNH",
+        items: [
+          { label: "Yêu cầu tìm gia sư", href: "/gia-dinh/yeu-cau", icon: Inbox },
+        ],
+      },
+    ],
+  },
+  admin: {
+    ariaLabel: "Điều hướng quản trị",
+    groups: [
+      {
+        title: "QUẢN TRỊ HỆ THỐNG",
+        items: [
+          { label: "Tài khoản", href: "/admin/accounts", icon: UserCog },
+          { label: "Danh mục dùng chung", href: "/admin/categories", icon: FolderKanban },
+          { label: "Cài đặt & phân quyền", href: "/admin/settings", icon: SlidersHorizontal },
+        ],
+      },
+      {
+        title: "GIÁM SÁT VẬN HÀNH",
+        items: [
+          { label: "Yêu cầu tìm gia sư", href: "/dieu-phoi/yeu-cau", icon: Inbox },
+          { label: "Phụ huynh & học viên", href: "/dieu-phoi/ho-so", icon: Users },
+          { label: "Gia sư", href: "/dieu-phoi/gia-su", icon: GraduationCap },
+        ],
+      },
+    ],
+  },
+  tutor: {
+    ariaLabel: "Điều hướng cổng gia sư",
+    groups: [
+      {
+        title: "CỔNG GIA SƯ",
+        items: [
+          { label: "Tổng quan", href: "/gia-su", icon: LayoutDashboard, exact: true },
+          { label: "Hồ sơ của tôi", href: "/gia-su/ho-so", icon: User },
+        ],
+      },
+    ],
+  },
+};
+
+function SidebarContent({
+  portal,
+  onNavigate,
+  onCloseDrawer,
+}: {
+  portal: PortalVariant;
+  onNavigate?: () => void;
+  onCloseDrawer?: () => void;
+}) {
+  const pathname = usePathname();
+  const { user } = useAuthSession();
+  const { signOut, isPending } = useSignOut();
+
+  const config = PORTAL_NAV[portal];
+  const displayName = user?.hoTen ?? "Người dùng";
+  const displayRole = user ? VAI_TRO_LABEL[user.vaiTro] : "";
+  const isManagerViewingCoordinator =
+    portal === "coordinator" && user?.vaiTro === VaiTro.QUAN_LY;
+
+  return (
+    <div className="flex h-full w-full flex-col bg-[#075568] text-white select-none">
+      {/* Brand header */}
+      <div className="flex h-[64px] lg:h-[72px] shrink-0 items-center justify-between border-b border-white/[0.18] px-[14px] py-[11px]">
+        <Link
+          href="/"
+          onClick={onNavigate}
+          className="hover:opacity-95 transition-opacity"
+        >
+          <LogoPeasyEdu size="md" boxed />
+        </Link>
+        {onCloseDrawer && (
+          <button
+            type="button"
+            onClick={onCloseDrawer}
+            aria-label="Đóng menu điều hướng"
+            className="flex h-9 w-9 items-center justify-center rounded-[8px] text-white/85 hover:bg-white/10 hover:text-white lg:hidden cursor-pointer"
+          >
+            <X className="h-5 w-5" aria-hidden="true" />
+          </button>
+        )}
+      </div>
+
+      {/* Navigation body */}
+      <div className="flex flex-1 flex-col gap-4 overflow-hidden px-[14px] pt-5 pb-5">
+        <nav
+          aria-label={config.ariaLabel}
+          className="flex flex-1 flex-col gap-[14px] overflow-y-auto"
+        >
+          {isManagerViewingCoordinator && (
+            <Link
+              href="/admin/accounts"
+              onClick={onNavigate}
+              className="flex h-10 items-center gap-2.5 rounded-[8px] border border-white/25 bg-white/10 px-3 text-xs font-semibold text-white hover:bg-white/15 transition-colors"
+            >
+              <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
+              Về Quản trị hệ thống
+            </Link>
+          )}
+
+          {config.groups.map((group, groupIdx) => (
+            <React.Fragment key={group.title}>
+              {groupIdx > 0 && (
+                <div className="h-px w-full shrink-0 bg-white/[0.18]" />
+              )}
+              <div className="flex flex-col gap-1.5">
+                <p className="px-2 py-0.5 text-[11px] font-bold uppercase leading-[18px] tracking-[1.1px] text-[#a8e4ec]">
+                  {group.title}
+                </p>
+                <div className="flex flex-col gap-1">
+                  {group.items.map((item) => {
+                    const active = item.exact
+                      ? pathname === item.href
+                      : pathname === item.href ||
+                        pathname.startsWith(`${item.href}/`);
+                    const Icon = item.icon;
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        onClick={onNavigate}
+                        aria-current={active ? "page" : undefined}
+                        className={cn(
+                          "flex h-[42px] items-center gap-3 rounded-[8px] pl-[14px] pr-3 text-sm transition-colors",
+                          active
+                            ? "border border-[#8fd9e3]/35 bg-[#77c5cf]/22 font-semibold leading-5 text-white"
+                            : "font-normal leading-[22px] text-white/85 hover:bg-white/10 hover:text-white",
+                        )}
+                      >
+                        <Icon className="h-4.5 w-4.5 shrink-0" aria-hidden="true" />
+                        <span className="flex-1 truncate">{item.label}</span>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+            </React.Fragment>
+          ))}
+        </nav>
+
+        {/* Account block + Sign Out */}
+        <div className="flex flex-col gap-3 border-t border-white/[0.18] px-2 pt-4">
+          <div className="flex items-center gap-2.5">
+            <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-white/[0.12] text-xs font-semibold text-white">
+              {initials(displayName)}
+            </div>
+            <div className="flex min-w-0 flex-1 flex-col">
+              <p className="truncate text-sm font-semibold leading-5 text-white">
+                {displayName}
+              </p>
+              <p className="truncate text-xs leading-[18px] text-white/82">
+                {displayRole}
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            disabled={isPending}
+            onClick={signOut}
+            className="flex h-9 w-full items-center gap-2 rounded-[8px] border border-white/25 px-3 text-xs font-semibold text-white hover:bg-white/10 disabled:opacity-60 cursor-pointer transition-colors"
+          >
+            <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>{isPending ? "Đang đăng xuất…" : "Đăng xuất"}</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function AppSidebar({ portal }: { portal: PortalVariant }) {
+  return (
+    <aside className="sticky top-0 hidden h-screen w-[228px] shrink-0 lg:flex">
+      <SidebarContent portal={portal} />
+    </aside>
+  );
+}
+
+export function PortalShell({
+  portal,
+  children,
+}: {
+  portal: PortalVariant;
+  children: React.ReactNode;
+}) {
+  const pathname = usePathname();
+  const [mobileOpenForPath, setMobileOpenForPath] = useState<string | null>(
+    null,
+  );
+  const mobileOpen = mobileOpenForPath === pathname;
+  const closeMobileMenu = () => setMobileOpenForPath(null);
+  const toggleMobileMenu = () =>
+    setMobileOpenForPath((prev) => (prev === pathname ? null : pathname));
+  const drawerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const previousActiveElement = document.activeElement as HTMLElement | null;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const focusables = () =>
+      Array.from(
+        drawerRef.current?.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ) ?? [],
+      );
+    const firstFocusable = focusables()[0];
+    (firstFocusable ?? drawerRef.current)?.focus();
+
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setMobileOpenForPath(null);
+        return;
+      }
+      if (e.key === "Tab" && drawerRef.current) {
+        const drawerFocusables = focusables();
+        if (drawerFocusables.length === 0) {
+          e.preventDefault();
+          drawerRef.current.focus();
+          return;
+        }
+        const first = drawerFocusables[0]!;
+        const last = drawerFocusables[drawerFocusables.length - 1]!;
+        if (!drawerRef.current.contains(document.activeElement)) {
+          e.preventDefault();
+          (e.shiftKey ? last : first).focus();
+          return;
+        }
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      document.removeEventListener("keydown", onKey);
+      if (previousActiveElement?.isConnected) previousActiveElement.focus();
+    };
+  }, [mobileOpen]);
+
+  return (
+    <div className="flex min-h-screen w-full bg-[#f5f8fa]">
+      <AppSidebar portal={portal} />
+
+      {mobileOpen && (
+        <div
+          className="fixed inset-0 z-50 flex lg:hidden"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) closeMobileMenu();
+          }}
+        >
+          <div className="fixed inset-0 bg-[#172b4d]/45" aria-hidden="true" />
+          <div
+            ref={drawerRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Menu điều hướng"
+            tabIndex={-1}
+            className="relative z-10 flex h-full w-[264px] max-w-[calc(100vw-48px)] shadow-xl"
+          >
+            <SidebarContent
+              portal={portal}
+              onNavigate={closeMobileMenu}
+              onCloseDrawer={closeMobileMenu}
+            />
+          </div>
+        </div>
+      )}
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <AppHeader
+          mobileMenuOpen={mobileOpen}
+          onToggleMobileMenu={toggleMobileMenu}
+        />
+        <main className="flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
+      </div>
+    </div>
+  );
+}

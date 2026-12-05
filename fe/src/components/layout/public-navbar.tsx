@@ -4,7 +4,7 @@ import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Menu, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClasses } from "@/components/ui/button";
 import { LogoPeasyEdu } from "@/components/common/logo";
 import { useAuthSession, useSignOut } from "@/hooks/use-auth-session";
 import { homeForRole } from "@/lib/auth-labels";
@@ -19,7 +19,7 @@ export function PublicNavbar() {
   const navLinks = [
     { label: "Dịch vụ & học phí", href: "/dich-vu-hoc-phi" },
     { label: "Đội ngũ gia sư", href: "/#doi-ngu-gia-su" },
-    { label: "Trở thành gia sư", href: "/ung-tuyen-gia-su" },
+    { label: "Ứng tuyển gia sư", href: "/ung-tuyen-gia-su" },
   ];
 
   return (
@@ -51,12 +51,15 @@ export function PublicNavbar() {
           {isLoading ? (
             <div
               aria-hidden="true"
-              className="h-[44px] w-28 animate-pulse rounded-[8px] bg-[#eaf0f5]"
+              className="h-10 w-28 animate-pulse rounded-[8px] bg-[#eaf0f5]"
             />
           ) : user ? (
             <>
-              <Link href={homeForRole(user.vaiTro)}>
-                <Button variant="secondary">{user.hoTen}</Button>
+              <Link
+                href={homeForRole(user.vaiTro)}
+                className={buttonClasses("secondary")}
+              >
+                {user.hoTen}
               </Link>
               <Button
                 variant="ghost"
@@ -68,24 +71,26 @@ export function PublicNavbar() {
               </Button>
             </>
           ) : (
-            <Link href="/login">
-              <Button variant="secondary">Đăng nhập</Button>
+            <Link href="/login" className={buttonClasses("secondary")}>
+              Đăng nhập
             </Link>
           )}
-          <Link href="/yeu-cau-tim-gia-su">
-            <Button variant="primary">Tìm gia sư</Button>
+          <Link href="/yeu-cau-tim-gia-su" className={buttonClasses("default")}>
+            Tìm gia sư
           </Link>
         </div>
 
         <button
+          type="button"
           onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-          className="md:hidden p-2 text-[#172b4d] focus:outline-none"
-          aria-label="Mở menu"
+          aria-expanded={isMobileMenuOpen}
+          aria-label={isMobileMenuOpen ? "Đóng menu" : "Mở menu"}
+          className="md:hidden rounded-[8px] p-2 text-[#172b4d] hover:bg-[#eaf0f5] focus-visible:outline-2 focus-visible:outline-[#116f7c] focus-visible:outline-offset-2"
         >
           {isMobileMenuOpen ? (
-            <X className="h-6 w-6" />
+            <X className="h-6 w-6" aria-hidden="true" />
           ) : (
-            <Menu className="h-6 w-6" />
+            <Menu className="h-6 w-6" aria-hidden="true" />
           )}
         </button>
       </div>
@@ -113,10 +118,9 @@ export function PublicNavbar() {
                 <Link
                   href={homeForRole(user.vaiTro)}
                   onClick={() => setIsMobileMenuOpen(false)}
+                  className={cn(buttonClasses("secondary"), "w-full")}
                 >
-                  <Button variant="secondary" className="w-full">
-                    {user.hoTen}
-                  </Button>
+                  {user.hoTen}
                 </Link>
                 <Button
                   variant="ghost"
@@ -131,19 +135,20 @@ export function PublicNavbar() {
                 </Button>
               </>
             ) : (
-              <Link href="/login" onClick={() => setIsMobileMenuOpen(false)}>
-                <Button variant="secondary" className="w-full">
-                  Đăng nhập
-                </Button>
+              <Link
+                href="/login"
+                onClick={() => setIsMobileMenuOpen(false)}
+                className={cn(buttonClasses("secondary"), "w-full")}
+              >
+                Đăng nhập
               </Link>
             )}
             <Link
               href="/yeu-cau-tim-gia-su"
               onClick={() => setIsMobileMenuOpen(false)}
+              className={cn(buttonClasses("default"), "w-full")}
             >
-              <Button variant="primary" className="w-full">
-                Tìm gia sư
-              </Button>
+              Tìm gia sư
             </Link>
           </div>
         </div>
