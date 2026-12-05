@@ -6,6 +6,7 @@ import { Check } from "lucide-react";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { SelectField, TextareaField } from "@/components/ui/field";
 import { Modal } from "@/components/ui/modal";
+import { useLopTheoYeuCau } from "@/lib/lop/store";
 import { QuyTrinhStepper } from "@/components/yeu-cau/quy-trinh-stepper";
 import {
   BUOC_TIEP_THEO,
@@ -18,7 +19,6 @@ import {
 import {
   DIEU_PHOI_HIEN_TAI,
   DIEU_PHOI_VIEN_LIST,
-  chuyenTrangThai,
   doiPhuTrach,
   ghiNhanDaTuVan,
   huyYeuCau,
@@ -70,6 +70,7 @@ function NoiDung({ row }: { row: YeuCauRecord }) {
   const d = layChiTietYeuCau(row);
   const step = buocHienTai(row.trangThai);
   const by = DIEU_PHOI_HIEN_TAI.ten;
+  const lopDaTao = useLopTheoYeuCau(row.ma);
   const [note, setNote] = useState(d.ghiChu);
   const [noteSaved, setNoteSaved] = useState(false);
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -247,24 +248,17 @@ function NoiDung({ row }: { row: YeuCauRecord }) {
             {row.trangThai === "DA_TU_VAN" && (
               <Button size="sm" className="self-start" onClick={() => xacNhanNhuCau(row.ma, by)}>Xác nhận nhu cầu</Button>
             )}
-            {/* Hai nút dưới là mock FE: bước DANG_HOC_THU / THANH_CONG thuộc endpoint lớp học ở task sau. */}
-            {row.trangThai === "DA_DE_XUAT" && (
-              <Button
-                size="sm"
-                className="self-start"
-                onClick={() => chuyenTrangThai(row.ma, "DANG_HOC_THU", "Phụ huynh đã chọn gia sư", `${by} ghi nhận lựa chọn của phụ huynh, xếp học thử`)}
-              >
-                Phụ huynh đã chọn · Chuyển học thử
-              </Button>
-            )}
+            {/* DA_DE_XUAT vẫn là bước Phụ huynh chọn (A02) & Gia sư nhận lời mời (A03) — thuộc W3-FE1 (matching). Chỉ khi gia sư NHAN, BE mới chuyển yêu cầu sang DANG_HOC_THU. */}
+            {/* Học thử & mở lớp có màn riêng (task W3-FE classes): lịch học thử → kết quả đạt → tạo lớp chính thức. */}
             {row.trangThai === "DANG_HOC_THU" && (
-              <Button
-                size="sm"
-                className="self-start"
-                onClick={() => chuyenTrangThai(row.ma, "THANH_CONG", "Mở lớp chính thức", `${by} xác nhận học thử thành công`)}
-              >
-                Học thử thành công · Mở lớp
-              </Button>
+              <Link href={`/dieu-phoi/yeu-cau/${row.ma}/hoc-thu`} className={buttonClasses("default", false, "sm") + " self-start"}>
+                Xem học thử · Tạo lớp
+              </Link>
+            )}
+            {row.trangThai === "THANH_CONG" && lopDaTao && (
+              <Link href={`/dieu-phoi/lop/${lopDaTao.ma}`} className={buttonClasses("default", false, "sm") + " self-start"}>
+                Xem lớp {lopDaTao.ma}
+              </Link>
             )}
             {!ketThuc && (
               <Button size="sm" variant="outline" className="self-start" onClick={() => setDialog("huy")}>Hủy yêu cầu</Button>
