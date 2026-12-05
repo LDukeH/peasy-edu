@@ -1,0 +1,130 @@
+import { ConflictException } from '@nestjs/common';
+import { describe, expect, it } from 'vitest';
+import { MaLoiTrungLich } from '../../common/enums/lop-hoc.enum.js';
+import { VaiTro } from '../../common/enums/tai-khoan.enum.js';
+import { chuoiSangTime, ngaySangDate } from '../../common/ngay-gio.js';
+import {
+  type ClassDetailRow,
+  type ClassSummaryRow,
+  anhXaChiTietLop,
+  anhXaTomTatLop,
+  taoLoiTrungLich,
+} from './class.mapper.js';
+
+describe('class.mapper', () => {
+  const summaryRow: ClassSummaryRow = {
+    id: 12,
+    ma: 'LP00012',
+    yeuCauId: 7,
+    yeuCau: { ma: 'YC00007' },
+    monHoc: { id: 1, ma: 'MH01', ten: 'Toán' },
+    capHoc: 'THCS',
+    khoiLop: 'Lớp 8',
+    hinhThuc: 'TAI_NHA',
+    diaDiem: '123 Nguyễn Văn Cừ',
+    urlHocOnline: null,
+    soBuoiMoiTuan: 2,
+    thoiLuongPhut: 90,
+    ngayBatDau: ngaySangDate('2026-12-07'),
+    trangThai: 'DANG_HOC',
+    phanCong: [
+      {
+        thuLaoMoiBuoi: 180_000,
+        giaSu: { id: 16, ma: 'GS00016', hoTen: 'Vũ Ngọc Hân' },
+      },
+    ],
+    ghiDanh: [{ gia: [{ hocPhiMoiBuoi: 250_000 }] }],
+  };
+
+  const detailRow: ClassDetailRow = {
+    ...summaryRow,
+    nhanVienPhuTrach: { id: 2, ma: 'NV002', hoTen: 'Trần Minh Anh' },
+    mucTieu: 'Ôn thi',
+    soBuoiDuKien: 24,
+    ngayKetThucDuKien: null,
+    lyDoTamDungHoacHuy: null,
+    phanCong: [
+      {
+        id: 21,
+        ma: 'PC00021',
+        loai: 'CHINH',
+        hieuLucTuNgay: ngaySangDate('2026-12-07'),
+        hieuLucDenNgay: null,
+        thuLaoMoiBuoi: 180_000,
+        giaSu: {
+          id: 16,
+          ma: 'GS00016',
+          hoTen: 'Vũ Ngọc Hân',
+          soDienThoai: '0903826154',
+        },
+      },
+    ],
+    ghiDanh: [
+      {
+        id: 31,
+        ma: 'GD00031',
+        nguoiThanhToanId: 4,
+        hieuLucTuNgay: ngaySangDate('2026-12-07'),
+        hieuLucDenNgay: null,
+        trangThai: 'DANG_HOC',
+        hocVien: {
+          id: 5,
+          ma: 'HV00005',
+          hoTen: 'Nguyễn Gia Bảo',
+          capHoc: 'THCS',
+          khoiLop: 'Lớp 8',
+        },
+        gia: [{ hocPhiMoiBuoi: 250_000 }],
+      },
+    ],
+    lichHocCoDinh: [
+      {
+        id: 51,
+        ma: 'LP00012-LC01',
+        thu: 2,
+        gioBatDau: chuoiSangTime('18:00'),
+        gioKetThuc: chuoiSangTime('19:30'),
+        hieuLucTuNgay: ngaySangDate('2026-12-07'),
+        hieuLucDenNgay: null,
+      },
+    ],
+    buoiHoc: [],
+  };
+
+  it('ẩn hocPhiMoiBuoi với GIA_SU và ẩn thuLaoMoiBuoi với PHU_HUYNH ở cả list & detail', () => {
+    const gsList = anhXaTomTatLop(summaryRow, VaiTro.GIA_SU);
+    expect(gsList.hocPhiMoiBuoi).toBeNull();
+    expect(gsList.thuLaoMoiBuoi).toBe(180_000);
+
+    const phList = anhXaTomTatLop(summaryRow, VaiTro.PHU_HUYNH);
+    expect(phList.hocPhiMoiBuoi).toBe(250_000);
+    expect(phList.thuLaoMoiBuoi).toBeNull();
+
+    const dpDetail = anhXaChiTietLop(detailRow, VaiTro.DIEU_PHOI);
+    expect(dpDetail.phanCongHienTai?.thuLaoMoiBuoi).toBe(180_000);
+    expect(dpDetail.ghiDanh[0].hocPhiMoiBuoi).toBe(250_000);
+
+    const gsDetail = anhXaChiTietLop(detailRow, VaiTro.GIA_SU);
+    expect(gsDetail.phanCongHienTai?.thuLaoMoiBuoi).toBe(180_000);
+    expect(gsDetail.ghiDanh[0].hocPhiMoiBuoi).toBeNull();
+
+    const phDetail = anhXaChiTietLop(detailRow, VaiTro.PHU_HUYNH);
+    expect(phDetail.phanCongHienTai?.thuLaoMoiBuoi).toBeNull();
+    expect(phDetail.ghiDanh[0].hocPhiMoiBuoi).toBe(250_000);
+  });
+
+  it('taoLoiTrungLich dựng đúng payload ScheduleConflictErrorDto 409', () => {
+    const err = taoLoiTrungLich(
+      MaLoiTrungLich.LICH_TRUNG_DB,
+      'Trùng lịch gia sư ở tầng cơ sở dữ liệu',
+    );
+    expect(err).toBeInstanceOf(ConflictException);
+    expect(err.getResponse()).toEqual({
+      statusCode: 409,
+      message: 'Trùng lịch gia sư ở tầng cơ sở dữ liệu',
+      error: 'Conflict',
+      code: MaLoiTrungLich.LICH_TRUNG_DB,
+      chiTietTrung: [],
+    });
+  });
+});

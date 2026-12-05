@@ -1,7 +1,14 @@
 import { HinhThucDay, TrangThaiGiaSu } from '../../common/enums/gia-su.enum.js';
 import type { CapHoc } from '../../common/enums/mon-hoc.enum.js';
 import { HinhThucHoc } from '../../common/enums/yeu-cau.enum.js';
-import { type KhungGio, phutTrongNgay } from '../../common/ngay-gio.js';
+import {
+  type KhungGio,
+  congNgay,
+  dauNgayVietNam,
+  phutTrongNgay,
+} from '../../common/ngay-gio.js';
+
+export { congNgay, dauNgayVietNam };
 
 /**
  * Tiêu chí ghép gia sư (Mục 6.3, Bảng 16 – phạm vi MVP) viết dạng hàm thuần
@@ -87,18 +94,6 @@ export function khoangTuanCuaKhung(khung: KhungGio): KhoangTuan {
     bd: phutTrongNgay(khung.gioBatDau),
     kt: phutTrongNgay(khung.gioKetThuc),
   };
-}
-
-export function congNgay(ngay: string, soNgay: number): string {
-  const d = new Date(`${ngay}T00:00:00.000Z`);
-  d.setUTCDate(d.getUTCDate() + soNgay);
-  return d.toISOString().slice(0, 10);
-}
-
-export function dauNgayVietNam(ngay: string): Date {
-  return new Date(
-    new Date(`${ngay}T00:00:00.000Z`).getTime() - LECH_MUI_GIO_VN_MS,
-  );
 }
 
 function ngayGioVietNam(moc: Date): { ngay: string; phut: number } {

@@ -4,7 +4,6 @@ import {
   Get,
   HttpCode,
   HttpStatus,
-  NotImplementedException,
   Param,
   ParseIntPipe,
   Post,
@@ -31,6 +30,7 @@ import {
 } from '../../common/auth/auth.decorators.js';
 import { ErrorResponseDto } from '../../common/dto/error-response.dto.js';
 import { VaiTro } from '../../common/enums/tai-khoan.enum.js';
+import { ClassSchedulesService } from './class-schedules.service.js';
 import {
   ClassSchedulesResponseDto,
   GenerateSessionsDto,
@@ -40,8 +40,6 @@ import {
   ReplaceSchedulesResponseDto,
 } from './dto/fixed-schedule.dto.js';
 import { ScheduleConflictErrorDto } from './dto/schedule-conflict.dto.js';
-
-const CHUA_CAI_DAT = 'Chưa cài đặt – logic thuộc task W3-BE2';
 
 const ID_LOP_HOC = {
   name: 'id',
@@ -61,6 +59,10 @@ const CHUA_DANG_NHAP = {
 @ApiTags('Class Schedules')
 @Controller('classes')
 export class ClassSchedulesController {
+  constructor(
+    private readonly classSchedulesService: ClassSchedulesService,
+  ) {}
+
   @Get(':id/schedules')
   @Roles(
     VaiTro.QUAN_LY,
@@ -92,10 +94,10 @@ export class ClassSchedulesController {
     description: 'Không tìm thấy lớp học (QUAN_LY / DIEU_PHOI)',
   })
   findSchedules(
-    @Param('id', ParseIntPipe) _id: number,
-    @Query() _query: ListSchedulesQueryDto,
-  ): ClassSchedulesResponseDto {
-    throw new NotImplementedException(CHUA_CAI_DAT);
+    @Param('id', ParseIntPipe) id: number,
+    @Query() query: ListSchedulesQueryDto,
+  ): Promise<ClassSchedulesResponseDto> {
+    return this.classSchedulesService.findSchedules(id, query);
   }
 
   @Put(':id/schedules')
@@ -127,11 +129,11 @@ export class ClassSchedulesController {
     description: 'Lớp đã KET_THUC hoặc HUY nên không thể thay đổi lịch cố định',
   })
   replaceSchedules(
-    @Param('id', ParseIntPipe) _id: number,
-    @Body() _dto: ReplaceClassSchedulesDto,
-    @CurrentUser() _user: AuthUser,
-  ): ReplaceSchedulesResponseDto {
-    throw new NotImplementedException(CHUA_CAI_DAT);
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: ReplaceClassSchedulesDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<ReplaceSchedulesResponseDto> {
+    return this.classSchedulesService.replaceSchedules(id, dto, user);
   }
 
   @Post(':id/schedules/generate')
@@ -164,10 +166,10 @@ export class ClassSchedulesController {
       'Lớp không ở DANG_HOC hoặc chưa có lịch cố định / phân công chính (TRANG_THAI_KHONG_HOP_LE); hoặc có buổi dự kiến bị trùng lịch gia sư/học viên S05 (LICH_TRUNG / LICH_TRUNG_DB)',
   })
   generateSessions(
-    @Param('id', ParseIntPipe) _id: number,
-    @Body() _dto: GenerateSessionsDto,
-    @CurrentUser() _user: AuthUser,
-  ): GenerateSessionsResponseDto {
-    throw new NotImplementedException(CHUA_CAI_DAT);
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: GenerateSessionsDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<GenerateSessionsResponseDto> {
+    return this.classSchedulesService.generateSessions(id, dto, user);
   }
 }
