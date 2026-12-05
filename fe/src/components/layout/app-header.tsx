@@ -15,6 +15,26 @@ export interface BreadcrumbItem {
 
 function buildBreadcrumbs(pathname: string): BreadcrumbItem[] {
   // Coordinator portal
+  const matchHocThu = pathname.match(/^\/dieu-phoi\/yeu-cau\/([^/]+)\/hoc-thu/);
+  if (matchHocThu) {
+    const ma = decodeURIComponent(matchHocThu[1]!);
+    return [
+      { label: "Điều phối", href: "/dieu-phoi" },
+      { label: "Yêu cầu tìm gia sư", href: "/dieu-phoi/yeu-cau" },
+      { label: ma, href: `/dieu-phoi/yeu-cau/${ma}` },
+      { label: "Buổi học thử" },
+    ];
+  }
+  const matchTaoLop = pathname.match(/^\/dieu-phoi\/yeu-cau\/([^/]+)\/tao-lop/);
+  if (matchTaoLop) {
+    const ma = decodeURIComponent(matchTaoLop[1]!);
+    return [
+      { label: "Điều phối", href: "/dieu-phoi" },
+      { label: "Yêu cầu tìm gia sư", href: "/dieu-phoi/yeu-cau" },
+      { label: ma, href: `/dieu-phoi/yeu-cau/${ma}` },
+      { label: "Lớp học" },
+    ];
+  }
   const matchGhep = pathname.match(/^\/dieu-phoi\/yeu-cau\/([^/]+)\/ghep-gia-su$/);
   if (matchGhep) {
     const ma = decodeURIComponent(matchGhep[1]!);
@@ -73,6 +93,34 @@ function buildBreadcrumbs(pathname: string): BreadcrumbItem[] {
     return [
       { label: "Điều phối", href: "/dieu-phoi" },
       { label: "Gia sư" },
+    ];
+  }
+  if (pathname === "/dieu-phoi/lop/tao") {
+    return [
+      { label: "Điều phối", href: "/dieu-phoi" },
+      { label: "Lớp học", href: "/dieu-phoi/lop" },
+      { label: "Tạo lớp" },
+    ];
+  }
+  const matchLop = pathname.match(/^\/dieu-phoi\/lop\/([^/]+)$/);
+  if (matchLop) {
+    const ma = decodeURIComponent(matchLop[1]!);
+    return [
+      { label: "Điều phối", href: "/dieu-phoi" },
+      { label: "Lớp học", href: "/dieu-phoi/lop" },
+      { label: ma },
+    ];
+  }
+  if (pathname === "/dieu-phoi/lop" || pathname.startsWith("/dieu-phoi/lop/")) {
+    return [
+      { label: "Điều phối", href: "/dieu-phoi" },
+      { label: "Lớp học" },
+    ];
+  }
+  if (pathname === "/dieu-phoi/lich-hoc" || pathname.startsWith("/dieu-phoi/lich-hoc/")) {
+    return [
+      { label: "Điều phối", href: "/dieu-phoi" },
+      { label: "Lịch học" },
     ];
   }
   if (pathname.startsWith("/dieu-phoi")) {

@@ -5,6 +5,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   ArrowLeft,
+  BookOpen,
+  CalendarDays,
   FolderKanban,
   GraduationCap,
   Inbox,
@@ -46,6 +48,8 @@ const PORTAL_NAV: Record<PortalVariant, { ariaLabel: string; groups: NavGroup[] 
         items: [
           { label: "Tổng quan", href: "/dieu-phoi", icon: LayoutDashboard, exact: true },
           { label: "Yêu cầu tìm gia sư", href: "/dieu-phoi/yeu-cau", icon: Inbox },
+          { label: "Lớp học", href: "/dieu-phoi/lop", icon: BookOpen },
+          { label: "Lịch học", href: "/dieu-phoi/lich-hoc", icon: CalendarDays },
           { label: "Phụ huynh & học viên", href: "/dieu-phoi/ho-so", icon: Users },
           { label: "Gia sư", href: "/dieu-phoi/gia-su", icon: GraduationCap },
         ],
@@ -78,6 +82,8 @@ const PORTAL_NAV: Record<PortalVariant, { ariaLabel: string; groups: NavGroup[] 
         title: "GIÁM SÁT VẬN HÀNH",
         items: [
           { label: "Yêu cầu tìm gia sư", href: "/dieu-phoi/yeu-cau", icon: Inbox },
+          { label: "Lớp học", href: "/dieu-phoi/lop", icon: BookOpen },
+          { label: "Lịch học", href: "/dieu-phoi/lich-hoc", icon: CalendarDays },
           { label: "Phụ huynh & học viên", href: "/dieu-phoi/ho-so", icon: Users },
           { label: "Gia sư", href: "/dieu-phoi/gia-su", icon: GraduationCap },
         ],

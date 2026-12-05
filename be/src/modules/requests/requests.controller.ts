@@ -207,7 +207,7 @@ export class RequestsController {
   @ApiOperation({
     summary: 'Sửa nhu cầu hoặc nhân viên phụ trách',
     description:
-      'Chỉ MOI, DA_TU_VAN, DANG_TIM_GS; trạng thái khác trả 409. Body nhuCau lồng, từng trường optional. Không đổi người thanh toán, học viên, kênh, mã, ngày tiếp nhận hoặc trạng thái. Kiểm tra sau merge: TAI_NHA phải có địa chỉ hợp lệ kể cả địa chỉ cũ; không bắt gửi lại khi PATCH. Đổi NV ghi nhật ký.',
+      'Chỉ MOI, DA_TU_VAN, DANG_TIM_GS; trạng thái khác trả 409. Body nhuCau lồng, từng trường optional. Điều phối viên có thể tự nhận yêu cầu chưa có người phụ trách; chỉ người đang phụ trách được bàn giao yêu cầu đã phân công và phải gửi lyDo (1–500 ký tự). Không đổi người thanh toán, học viên, kênh, mã, ngày tiếp nhận hoặc trạng thái. Kiểm tra sau merge: TAI_NHA phải có địa chỉ hợp lệ kể cả địa chỉ cũ; không bắt gửi lại khi PATCH. Thay đổi người phụ trách ghi nhật ký.',
   })
   @ApiOkResponse({ type: RequestDetailDto })
   @ApiBadRequestResponse({

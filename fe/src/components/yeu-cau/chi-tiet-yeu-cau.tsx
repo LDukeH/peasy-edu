@@ -10,6 +10,7 @@ import { Button, buttonClasses } from "@/components/ui/button";
 import { SelectField, TextareaField } from "@/components/ui/field";
 import { ConfirmDialog, Modal } from "@/components/ui/modal";
 import { PageHeader } from "@/components/ui/page-header";
+import { useLopTheoYeuCau } from "@/lib/lop/store";
 import { QuyTrinhStepper } from "@/components/yeu-cau/quy-trinh-stepper";
 import { useAuthSession } from "@/hooks/use-auth-session";
 import { cn } from "@/lib/utils";
@@ -87,6 +88,7 @@ type ActiveDialog = null | "ban-giao" | "huy";
 function NoiDung({ row }: { row: YeuCauRecord }) {
   const { user } = useAuthSession();
   const d = layChiTietYeuCau(row);
+  const lopDaTao = useLopTheoYeuCau(row.ma);
 
   // OQ-01: QUAN_LY giữ chỉ đọc ở MVP
   const isManagerReadOnly = user?.vaiTro === VaiTro.QUAN_LY;
@@ -190,6 +192,22 @@ function NoiDung({ row }: { row: YeuCauRecord }) {
                   className={buttonClasses("secondary")}
                 >
                   Xem đề xuất đã gửi
+                </Link>
+              )}
+              {row.trangThai === "DANG_HOC_THU" && (
+                <Link
+                  href={`/dieu-phoi/yeu-cau/${row.ma}/hoc-thu`}
+                  className={buttonClasses("default")}
+                >
+                  Xem học thử · Tạo lớp
+                </Link>
+              )}
+              {row.trangThai === "THANH_CONG" && lopDaTao && (
+                <Link
+                  href={`/dieu-phoi/lop/${lopDaTao.ma}`}
+                  className={buttonClasses("default")}
+                >
+                  Xem lớp {lopDaTao.ma}
                 </Link>
               )}
             </>

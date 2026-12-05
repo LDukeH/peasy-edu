@@ -10,6 +10,7 @@ import { RequestStatusBadge } from "@/components/ui/badge";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/modal";
 import { PageHeader } from "@/components/ui/page-header";
+import { useHocThu } from "@/lib/lop/store";
 import { QuyTrinhStepper } from "@/components/yeu-cau/quy-trinh-stepper";
 import { useAuthSession } from "@/hooks/use-auth-session";
 import { cn } from "@/lib/utils";
@@ -128,6 +129,7 @@ export function DaGuiYeuCau({ record }: { record: YeuCauRecord }) {
   const d = layChiTietYeuCau(record);
   const taiNha = y.hinhThuc === "TAI_NHA";
   const canCancel = choPhepTacDongYeuCau(record.trangThai);
+  const hocThu = useHocThu(record.ma);
   const guiLuc = record.guiLucText ?? record.ngayTiepNhan;
   const scheduleDisplay =
     y.khungGioSlots.length > 0 || y.khungGio.length > 0
@@ -180,6 +182,16 @@ export function DaGuiYeuCau({ record }: { record: YeuCauRecord }) {
         description={`${y.mon} — ${y.lop} — Học viên: ${record.hocVien}`}
         actions={
           <>
+            {hocThu && (
+              <Link
+                href={`/gia-dinh/yeu-cau/${record.ma}/hoc-thu`}
+                className={buttonClasses("default")}
+              >
+                {hocThu.giaDinhXacNhanLuc
+                  ? "Xem lịch học thử"
+                  : "Xác nhận lịch học thử"}
+              </Link>
+            )}
             {canCancel && (
               <Button
                 variant="destructive-outline"

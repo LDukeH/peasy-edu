@@ -1,0 +1,1 @@
+ALTER TABLE "YeuCau" ALTER COLUMN "nhanVienPhuTrachId" DROP NOT NULL;

@@ -14,8 +14,8 @@ export class RequestDto {
   nguoiThanhToanId: number;
   @ApiProperty({ type: 'integer', example: 1 })
   monHocId: number;
-  @ApiProperty({ type: 'integer', example: 1 })
-  nhanVienPhuTrachId: number;
+  @ApiProperty({ type: 'integer', nullable: true, example: null })
+  nhanVienPhuTrachId: number | null;
   @ApiProperty({ enum: CapHoc, enumName: 'CapHoc', example: CapHoc.THCS })
   capHoc: CapHoc;
   @ApiProperty({ example: '8' })

@@ -1,12 +1,15 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsEnum,
   IsInt,
   IsOptional,
   IsString,
   MaxLength,
   Min,
+  ValidateBy,
+  type ValidationArguments,
 } from 'class-validator';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto.js';
 import { TrangThaiYeuCau } from '../../../common/enums/yeu-cau.enum.js';
@@ -43,4 +46,29 @@ export class ListRequestsQueryDto extends PaginationQueryDto {
   @IsInt()
   @Min(1)
   nhanVienPhuTrachId?: number;
+  @ApiPropertyOptional({
+    description: 'Lọc các yêu cầu chưa có nhân viên phụ trách (nhanVienPhuTrachId = null)',
+    example: true,
+  })
+  @IsOptional()
+  @Transform(({ value }) =>
+    value === 'true' || value === true
+      ? true
+      : value === 'false' || value === false
+        ? false
+        : value,
+  )
+  @IsBoolean()
+  @ValidateBy({
+    name: 'khongLocTrungChuaPhanCongVaNhanVien',
+    validator: {
+      validate(value: unknown, args?: ValidationArguments) {
+        const obj = args?.object as ListRequestsQueryDto | undefined;
+        return !(value === true && obj?.nhanVienPhuTrachId !== undefined);
+      },
+      defaultMessage: () =>
+        'Không thể lọc đồng thời nhanVienPhuTrachId và chuaPhanCong=true',
+    },
+  })
+  chuaPhanCong?: boolean;
 }

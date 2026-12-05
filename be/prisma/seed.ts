@@ -5,6 +5,19 @@ import {
   docKhoa,
   maHoa,
 } from '../src/common/bao-mat/ma-hoa-du-lieu.js';
+import { maTiepTheo } from '../src/common/ma-nghiep-vu.js';
+import { taoBanGhiNhatKy } from '../src/common/nhat-ky.js';
+import {
+  HanhDongDeXuat,
+  LOAI_DOI_TUONG_DE_XUAT,
+  maDeXuat,
+} from '../src/modules/matching/quy-tac-de-xuat.js';
+import { tinhDiemPhuHop } from '../src/modules/matching/quy-tac-ghep.js';
+import {
+  HanhDongYeuCau,
+  LOAI_DOI_TUONG_YEU_CAU,
+} from '../src/modules/requests/quy-tac-yeu-cau.js';
+import { QUAN_HE_BAN_THAN } from '../src/modules/students/quy-tac-hoc-vien.js';
 import {
   HanhDongGiaSu,
   LOAI_DOI_TUONG_GIA_SU,
@@ -781,6 +794,398 @@ async function seedGiaSuMau() {
   console.log(`Đã thêm ${soTaoMoi}/${giaSuMau.length} gia sư mẫu còn thiếu.`);
 }
 
+interface HoSoMau {
+  /** SĐT gia sư mẫu 09110000xx (thứ tự trong giaSuMau). */
+  giaSu: string;
+  phuHuynh?: 'CHON' | 'TU_CHOI';
+  giaSuTraLoi?: 'NHAN' | 'TU_CHOI';
+  /** Lý do của bên từ chối. */
+  lyDo?: string;
+}
+
+interface YeuCauMau {
+  soDienThoai: string;
+  /** Họ tên phụ huynh; bỏ trống = học viên thành niên tự đại diện. */
+  phuHuynh?: string;
+  hocVien: {
+    hoTen: string;
+    ngaySinh: string;
+    capHoc: CapHocMau;
+    khoiLop: string;
+  };
+  maMon: string;
+  mucTieu: string;
+  hinhThuc: 'TAI_NHA' | 'ONLINE';
+  diaChi?: string;
+  soBuoiMoiTuan: number;
+  thoiLuongPhut: number;
+  khungGio: [number, string, string][];
+  nganSachMoiBuoi: number;
+  trangThai: 'DANG_TIM_GS' | 'DA_DE_XUAT' | 'DANG_HOC_THU';
+  /** Đợt 1 theo thứ tự ưu tiên; rỗng = chưa gửi đợt nào. */
+  dot1: HoSoMau[];
+}
+
+/** 5 yêu cầu ở các bước khác nhau của luồng ghép gia sư (sơ đồ B1). */
+const yeuCauMau: YeuCauMau[] = [
+  {
+    // Chưa gửi đợt nào: gợi ý ra Trương Khánh Vy và Nguyễn Minh Khoa (vượt ngân sách).
+    soDienThoai: '0912000001',
+    phuHuynh: 'Đặng Kim Chi',
+    hocVien: {
+      hoTen: 'Đặng Gia Bảo',
+      ngaySinh: '2013-05-20',
+      capHoc: 'THCS',
+      khoiLop: '8',
+    },
+    maMon: 'MH01',
+    mucTieu: 'Lấy lại gốc hình học, chuẩn bị thi vào lớp 10',
+    hinhThuc: 'TAI_NHA',
+    diaChi: '12 Nguyễn Văn Đậu, Phường Bình Thạnh, TP.HCM',
+    soBuoiMoiTuan: 2,
+    thoiLuongPhut: 90,
+    khungGio: [
+      [1, '18:30', '20:00'],
+      [2, '18:00', '19:30'],
+      [3, '18:30', '20:00'],
+      [4, '18:00', '19:30'],
+    ],
+    nganSachMoiBuoi: 200000,
+    trangThai: 'DANG_TIM_GS',
+    dot1: [],
+  },
+  {
+    // Đợt 1 đủ 3 hồ sơ, phụ huynh chưa trả lời.
+    soDienThoai: '0912000002',
+    phuHuynh: 'Võ Thanh Tùng',
+    hocVien: {
+      hoTen: 'Võ Minh Khang',
+      ngaySinh: '2010-02-11',
+      capHoc: 'THPT',
+      khoiLop: '11',
+    },
+    maMon: 'MH01',
+    mucTieu: 'Nâng cao Toán 11, hướng tới kỳ thi tốt nghiệp',
+    hinhThuc: 'ONLINE',
+    soBuoiMoiTuan: 2,
+    thoiLuongPhut: 90,
+    khungGio: [
+      [1, '19:30', '21:00'],
+      [2, '20:00', '21:30'],
+      [3, '19:30', '21:00'],
+      [4, '20:00', '21:30'],
+    ],
+    nganSachMoiBuoi: 280000,
+    trangThai: 'DA_DE_XUAT',
+    dot1: [
+      { giaSu: '0911000001' },
+      { giaSu: '0911000007' },
+      { giaSu: '0911000012' },
+    ],
+  },
+  {
+    // Phụ huynh đã chọn, lời mời đang chờ gia sư (hạn 24 giờ kể từ lúc seed).
+    soDienThoai: '0912000003',
+    phuHuynh: 'Bùi Ngọc Trâm',
+    hocVien: {
+      hoTen: 'Bùi Khánh Vy',
+      ngaySinh: '2018-09-03',
+      capHoc: 'TIEU_HOC',
+      khoiLop: '3',
+    },
+    maMon: 'MH05',
+    mucTieu: 'Làm quen đàn piano',
+    hinhThuc: 'TAI_NHA',
+    diaChi: '25 Võ Văn Ngân, Phường Thủ Đức, TP.HCM',
+    soBuoiMoiTuan: 2,
+    thoiLuongPhut: 60,
+    khungGio: [
+      [2, '17:30', '18:30'],
+      [4, '17:30', '18:30'],
+    ],
+    nganSachMoiBuoi: 300000,
+    trangThai: 'DA_DE_XUAT',
+    dot1: [{ giaSu: '0911000005', phuHuynh: 'CHON' }],
+  },
+  {
+    // Gia sư đã nhận: chờ nhân viên tạo lớp học thử qua /classes (W3-BE2).
+    soDienThoai: '0912000004',
+    phuHuynh: 'Phạm Hoài An',
+    hocVien: {
+      hoTen: 'Phạm Minh Thư',
+      ngaySinh: '2012-07-15',
+      capHoc: 'THCS',
+      khoiLop: '9',
+    },
+    maMon: 'MH02',
+    mucTieu: 'Ôn thi vào lớp 10 môn Ngữ văn',
+    hinhThuc: 'TAI_NHA',
+    diaChi: '45 Phan Văn Trị, Phường Gò Vấp, TP.HCM',
+    soBuoiMoiTuan: 2,
+    thoiLuongPhut: 90,
+    khungGio: [
+      [2, '18:30', '20:00'],
+      [4, '18:30', '20:00'],
+    ],
+    nganSachMoiBuoi: 240000,
+    trangThai: 'DANG_HOC_THU',
+    dot1: [{ giaSu: '0911000002', phuHuynh: 'CHON', giaSuTraLoi: 'NHAN' }],
+  },
+  {
+    // Gia sư từ chối nên YC về DANG_TIM_GS; gợi ý đợt 2 chỉ còn Lê Quốc Bảo.
+    soDienThoai: '0912000005',
+    hocVien: {
+      hoTen: 'Lê Hoàng Nam',
+      ngaySinh: '1998-12-01',
+      capHoc: 'NGUOI_DI_LAM',
+      khoiLop: 'IELTS 6.0',
+    },
+    maMon: 'MH04',
+    mucTieu: 'Đạt IELTS 6.5 trong 6 tháng',
+    hinhThuc: 'ONLINE',
+    soBuoiMoiTuan: 2,
+    thoiLuongPhut: 90,
+    khungGio: [
+      [1, '19:30', '21:00'],
+      [3, '19:30', '21:00'],
+    ],
+    nganSachMoiBuoi: 400000,
+    trangThai: 'DANG_TIM_GS',
+    dot1: [
+      {
+        giaSu: '0911000006',
+        phuHuynh: 'CHON',
+        giaSuTraLoi: 'TU_CHOI',
+        lyDo: 'Trùng lịch công tác trong tháng 12',
+      },
+    ],
+  },
+];
+
+/** Chuỗi trạng thái YC đã đi qua, để nhật ký giống luồng thật. */
+function chuoiTrangThai(mau: YeuCauMau): string[] {
+  const chuoi = ['MOI', 'DA_TU_VAN', 'DANG_TIM_GS'];
+  if (mau.dot1.length > 0) chuoi.push('DA_DE_XUAT');
+  if (chuoi.at(-1) !== mau.trangThai) chuoi.push(mau.trangThai);
+  return chuoi;
+}
+
+/**
+ * Yêu cầu và đợt đề xuất mẫu (W3-BE1): đăng nhập bằng SĐT 09120000xx +
+ * SEED_MAT_KHAU_MAU. Bỏ qua SĐT đã có nên chạy lại seed không tạo trùng.
+ */
+async function seedYeuCauMau() {
+  const matKhau = process.env.SEED_MAT_KHAU_MAU;
+  const dieuPhoi = await prisma.nhanVien.findFirst({
+    where: { taiKhoan: { tenDangNhap: 'dieuphoi01' } },
+    select: { id: true, taiKhoanId: true },
+  });
+  if (!matKhau || !dieuPhoi) {
+    console.log(
+      'Bỏ qua yêu cầu mẫu vì chưa đặt SEED_MAT_KHAU_MAU hoặc thiếu tài khoản dieuphoi01.',
+    );
+    return;
+  }
+  const matKhauHash = await bcrypt.hash(matKhau, 12);
+  const bayGio = Date.now();
+  const ngayTruoc = (soNgay: number) => new Date(bayGio - soNgay * 86_400_000);
+
+  let soTaoMoi = 0;
+  for (const mau of yeuCauMau) {
+    const { soDienThoai } = mau;
+    const [trungTaiKhoan, trungPhuHuynh, monHoc, giaSu] = await Promise.all([
+      prisma.taiKhoan.count({ where: { tenDangNhap: soDienThoai } }),
+      prisma.phuHuynh.count({ where: { soDienThoai } }),
+      prisma.monHoc.findUnique({ where: { ma: mau.maMon } }),
+      prisma.giaSu.findMany({
+        where: { soDienThoai: { in: mau.dot1.map((hoSo) => hoSo.giaSu) } },
+        select: {
+          id: true,
+          ma: true,
+          soDienThoai: true,
+          taiKhoanId: true,
+          thuLaoMongMuon: true,
+        },
+      }),
+    ]);
+    if (trungTaiKhoan + trungPhuHuynh > 0) continue;
+    if (!monHoc || giaSu.length < mau.dot1.length) {
+      console.log(
+        `Bỏ qua yêu cầu mẫu ${soDienThoai} vì thiếu môn học hoặc gia sư mẫu.`,
+      );
+      continue;
+    }
+
+    await prisma.$transaction(
+      async (tx) => {
+        const moiNhat = { orderBy: { ma: 'desc' }, select: { ma: true } } as const;
+        const [maPh, maHv, maYc] = [
+          maTiepTheo('PH', 5, [(await tx.phuHuynh.findFirst(moiNhat))?.ma ?? 'PH0']),
+          maTiepTheo('HV', 5, [(await tx.hocVien.findFirst(moiNhat))?.ma ?? 'HV0']),
+          maTiepTheo('YC', 5, [(await tx.yeuCau.findFirst(moiNhat))?.ma ?? 'YC0']),
+        ];
+
+        const taiKhoan = await tx.taiKhoan.create({
+          data: {
+            tenDangNhap: soDienThoai,
+            matKhauHash,
+            vaiTro: { connect: { ma: 'PHU_HUYNH' } },
+          },
+        });
+        const phuHuynh = mau.phuHuynh
+          ? await tx.phuHuynh.create({
+              data: {
+                ma: maPh,
+                hoTen: mau.phuHuynh,
+                soDienThoai,
+                diaChi: mau.diaChi ?? null,
+                kenhTiepNhan: 'WEBSITE',
+                dongYXuLyDuLieu: true,
+                thoiDiemGhiNhanDongY: ngayTruoc(5),
+                taiKhoanId: taiKhoan.id,
+              },
+            })
+          : null;
+        const hocVien = await tx.hocVien.create({
+          data: {
+            ma: maHv,
+            hoTen: mau.hocVien.hoTen,
+            ngaySinh: ngaySangDate(mau.hocVien.ngaySinh),
+            capHoc: mau.hocVien.capHoc,
+            khoiLop: mau.hocVien.khoiLop,
+            quanHeVoiNguoiDaiDien: phuHuynh ? 'Con' : QUAN_HE_BAN_THAN,
+            phuHuynhId: phuHuynh?.id ?? null,
+            soDienThoai: phuHuynh ? null : soDienThoai,
+            taiKhoanId: phuHuynh ? null : taiKhoan.id,
+          },
+        });
+        const nguoiThanhToan = await tx.nguoiThanhToan.create({
+          data: phuHuynh
+            ? { phuHuynhId: phuHuynh.id }
+            : { hocVienId: hocVien.id },
+        });
+        await tx.yeuCau.create({
+          data: {
+            ma: maYc,
+            nguoiThanhToanId: nguoiThanhToan.id,
+            monHocId: monHoc.id,
+            nhanVienPhuTrachId: dieuPhoi.id,
+            ngayTiepNhan: ngayTruoc(5),
+            kenhTiepNhan: 'WEBSITE',
+            capHoc: mau.hocVien.capHoc,
+            khoiLop: mau.hocVien.khoiLop,
+            mucTieu: mau.mucTieu,
+            hinhThuc: mau.hinhThuc,
+            diaChi: mau.diaChi ?? null,
+            soBuoiMoiTuan: mau.soBuoiMoiTuan,
+            thoiLuongPhut: mau.thoiLuongPhut,
+            khungGioMongMuon: mau.khungGio.map(
+              ([thu, gioBatDau, gioKetThuc]) => ({ thu, gioBatDau, gioKetThuc }),
+            ),
+            nganSachMoiBuoi: mau.nganSachMoiBuoi,
+            trangThai: mau.trangThai,
+            hocVien: { create: { hocVienId: hocVien.id } },
+            deXuatGiaSu: {
+              create: mau.dot1.map((hoSo, i) => {
+                const gs = giaSu.find((g) => g.soDienThoai === hoSo.giaSu)!;
+                return {
+                  ma: maDeXuat(maYc, 1, i + 1),
+                  giaSuId: gs.id,
+                  dot: 1,
+                  thuTu: i + 1,
+                  diemPhuHop: tinhDiemPhuHop({
+                    soLopCungMonCap: 0,
+                    soLopDangDay: 0,
+                    soLopToiDa: 5,
+                    nganSachMoiBuoi: mau.nganSachMoiBuoi,
+                    thuLaoMongMuon: gs.thuLaoMongMuon,
+                    phiDichVuPhanTram: 20,
+                  }),
+                  thoiDiemGui: ngayTruoc(1),
+                  hanPhanHoi: ngayTruoc(-1),
+                  phanHoiPhuHuynh: hoSo.phuHuynh,
+                  phanHoiGiaSu: hoSo.giaSuTraLoi,
+                  lyDoPhuHuynh:
+                    hoSo.phuHuynh === 'TU_CHOI' ? hoSo.lyDo : undefined,
+                  lyDoGiaSu:
+                    hoSo.giaSuTraLoi === 'TU_CHOI' ? hoSo.lyDo : undefined,
+                };
+              }),
+            },
+          },
+        });
+
+        const nhatKy = chuoiTrangThai(mau).map((trangThai, i, chuoi) =>
+          taoBanGhiNhatKy({
+            taiKhoanId: i === 0 ? taiKhoan.id : dieuPhoi.taiKhoanId,
+            hanhDong:
+              i === 0
+                ? HanhDongYeuCau.TAO_MOI
+                : HanhDongYeuCau.CHUYEN_TRANG_THAI,
+            loaiDoiTuong: LOAI_DOI_TUONG_YEU_CAU,
+            maBanGhi: maYc,
+            truong: 'trangThai',
+            giaTriCu: chuoi[i - 1],
+            giaTriMoi: trangThai,
+          }),
+        );
+        for (const [i, hoSo] of mau.dot1.entries()) {
+          const gs = giaSu.find((g) => g.soDienThoai === hoSo.giaSu)!;
+          const ghi = (
+            taiKhoanId: number | null,
+            hanhDong: string,
+            truong: string,
+            giaTriMoi: unknown,
+            lyDo?: string,
+          ) =>
+            nhatKy.push(
+              taoBanGhiNhatKy({
+                taiKhoanId,
+                hanhDong,
+                loaiDoiTuong: LOAI_DOI_TUONG_DE_XUAT,
+                maBanGhi: maDeXuat(maYc, 1, i + 1),
+                truong,
+                giaTriMoi,
+                lyDo,
+              }),
+            );
+          ghi(dieuPhoi.taiKhoanId, HanhDongDeXuat.GUI_DE_XUAT, 'giaSu', {
+            ma: gs.ma,
+          });
+          if (hoSo.phuHuynh) {
+            const chon = hoSo.phuHuynh === 'CHON';
+            ghi(
+              taiKhoan.id,
+              chon
+                ? HanhDongDeXuat.PHU_HUYNH_CHON
+                : HanhDongDeXuat.PHU_HUYNH_TU_CHOI,
+              'phanHoiPhuHuynh',
+              hoSo.phuHuynh,
+              chon ? undefined : hoSo.lyDo,
+            );
+          }
+          if (hoSo.giaSuTraLoi) {
+            ghi(
+              gs.taiKhoanId,
+              hoSo.giaSuTraLoi === 'NHAN'
+                ? HanhDongDeXuat.GIA_SU_NHAN
+                : HanhDongDeXuat.GIA_SU_TU_CHOI,
+              'phanHoiGiaSu',
+              hoSo.giaSuTraLoi,
+              hoSo.lyDo,
+            );
+          }
+        }
+        await tx.nhatKyThayDoi.createMany({ data: nhatKy });
+      },
+      // Nhiều lệnh tuần tự qua DB từ xa, mặc định 5 giây có thể không đủ.
+      { timeout: 20_000 },
+    );
+    soTaoMoi += 1;
+  }
+  console.log(`Đã thêm ${soTaoMoi}/${yeuCauMau.length} yêu cầu mẫu còn thiếu.`);
+}
+
 const thamSoMacDinh: Prisma.ThamSoNghiepVuCreateManyInput[] = [
   {
     ma: 'lop_so_hoc_vien_toi_da',
@@ -976,6 +1381,7 @@ async function main() {
 
   await seedTaiKhoanMau();
   await seedGiaSuMau();
+  await seedYeuCauMau();
 }
 
 main()

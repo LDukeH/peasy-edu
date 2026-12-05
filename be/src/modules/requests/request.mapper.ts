@@ -27,7 +27,7 @@ export function toRequestDto(yc: {
   ma: string;
   nguoiThanhToanId: number;
   monHocId: number;
-  nhanVienPhuTrachId: number;
+  nhanVienPhuTrachId: number | null;
   capHoc: string;
   khoiLop: string;
   mucTieu: string;

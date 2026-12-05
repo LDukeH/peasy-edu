@@ -16,6 +16,7 @@ describe('OwnershipService', () => {
     buoiHoc: taoBang(),
     phieuHocPhi: taoBang(),
     bangThuLao: taoBang(),
+    deXuatGiaSu: taoBang(),
   };
   const service = new OwnershipService(prisma as never);
 
@@ -32,6 +33,8 @@ describe('OwnershipService', () => {
     [giaSu, 'LOP_HOC', 'lopHoc'],
     [giaSu, 'BUOI_HOC', 'buoiHoc'],
     [giaSu, 'BANG_THU_LAO', 'bangThuLao'],
+    [phuHuynh, 'DE_XUAT', 'deXuatGiaSu'],
+    [giaSu, 'DE_XUAT', 'deXuatGiaSu'],
   ])('%o sở hữu %s: lọc theo id và tài khoản', async (user, taiNguyen, bang) => {
     await expect(service.laCuaMinh(user, taiNguyen, 9)).resolves.toBe(true);
 
@@ -40,6 +43,22 @@ describe('OwnershipService', () => {
     };
     expect(where.id).toBe(9);
     expect(JSON.stringify(where)).toContain(`"taiKhoanId":${user.id}`);
+  });
+
+  it('DE_XUAT: gia sư chỉ thấy lời mời PH đã CHON; PH thấy mọi hồ sơ của YC mình', async () => {
+    await service.laCuaMinh(giaSu, 'DE_XUAT', 9);
+    await service.laCuaMinh(phuHuynh, 'DE_XUAT', 9);
+
+    const [cuaGiaSu, cuaPhuHuynh] = prisma.deXuatGiaSu.count.mock.calls.map(
+      ([thamSo]) => (thamSo as { where: object }).where,
+    );
+    expect(cuaGiaSu).toEqual({
+      id: 9,
+      giaSu: { taiKhoanId: giaSu.id },
+      phanHoiPhuHuynh: 'CHON',
+    });
+    expect(cuaPhuHuynh).not.toHaveProperty('phanHoiPhuHuynh');
+    expect(cuaPhuHuynh).toHaveProperty('yeuCau.nguoiThanhToan');
   });
 
   it('không tìm thấy bản ghi khớp → false', async () => {

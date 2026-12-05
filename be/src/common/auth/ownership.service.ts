@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { PhanHoiDeXuatPhuHuynh } from '../enums/de-xuat.enum.js';
 import { VaiTro } from '../enums/tai-khoan.enum.js';
 import type { AuthUser } from './auth-user.js';
 
@@ -10,6 +11,7 @@ export type TaiNguyenCuaMinh =
   | 'HOC_VIEN'
   | 'GIA_SU'
   | 'YEU_CAU'
+  | 'DE_XUAT'
   | 'LOP_HOC'
   | 'BUOI_HOC'
   | 'PHIEU_HOC_PHI'
@@ -70,6 +72,25 @@ export class OwnershipService {
         if (laPhuHuynh) {
           soBanGhi = await this.prisma.yeuCau.count({
             where: { id, nguoiThanhToan: nguoiThanhToanCuaMinh(taiKhoanId) },
+          });
+        }
+        break;
+      case 'DE_XUAT':
+        if (laGiaSu) {
+          // Gia sư chỉ thấy lời mời sau khi PH chọn hồ sơ của mình (Mục 6.3).
+          soBanGhi = await this.prisma.deXuatGiaSu.count({
+            where: {
+              id,
+              giaSu: { taiKhoanId },
+              phanHoiPhuHuynh: PhanHoiDeXuatPhuHuynh.CHON,
+            },
+          });
+        } else if (laPhuHuynh) {
+          soBanGhi = await this.prisma.deXuatGiaSu.count({
+            where: {
+              id,
+              yeuCau: { nguoiThanhToan: nguoiThanhToanCuaMinh(taiKhoanId) },
+            },
           });
         }
         break;
