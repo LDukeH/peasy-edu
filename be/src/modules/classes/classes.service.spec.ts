@@ -138,11 +138,12 @@ function createMocks() {
     $transaction: vi.fn((fn: (client: typeof tx) => unknown) => fn(tx)),
     lopHoc: tx.lopHoc,
   } as unknown as PrismaService;
+  const kiemTraTrungLichTrongTx = vi.fn().mockResolvedValue([]);
   const schedulesService = {
-    kiemTraTrungLichTrongTx: vi.fn().mockResolvedValue([]),
+    kiemTraTrungLichTrongTx,
   } as unknown as ClassSchedulesService;
 
-  return { prisma, tx, schedulesService };
+  return { prisma, tx, schedulesService, kiemTraTrungLichTrongTx };
 }
 
 describe('ClassesService', () => {
@@ -165,7 +166,8 @@ describe('ClassesService', () => {
     };
 
     it('tự gán nhanVienPhuTrachId từ DIEU_PHOI khi YeuCau.nhanVienPhuTrachId = null và tạo lớp HOC_THU kèm buổi thử', async () => {
-      const { prisma, tx, schedulesService } = createMocks();
+      const { prisma, tx, schedulesService, kiemTraTrungLichTrongTx } =
+        createMocks();
       const service = new ClassesService(prisma, schedulesService);
 
       tx.yeuCau.findUnique.mockResolvedValue(baseYeuCau);
@@ -202,7 +204,7 @@ describe('ClassesService', () => {
         where: { id: 7 },
         data: { nhanVienPhuTrachId: 2 },
       });
-      expect(schedulesService.kiemTraTrungLichTrongTx).toHaveBeenCalledTimes(1);
+      expect(kiemTraTrungLichTrongTx).toHaveBeenCalledTimes(1);
       expect(res.buoiHocThu?.ma).toBe('BH000001');
       expect(res.lopHoc.ma).toBe('LP00012');
     });
