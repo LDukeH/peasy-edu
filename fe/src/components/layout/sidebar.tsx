@@ -26,6 +26,8 @@ interface NavItem {
   href: string | null;
   icon: React.ComponentType<{ className?: string }>;
   badge?: string;
+  /** Làm nổi mục (kể cả mục chưa có href) khi đường dẫn bắt đầu bằng tiền tố này. */
+  activePrefix?: string;
 }
 
 interface NavGroup {
@@ -48,8 +50,8 @@ const COORDINATOR_GROUPS: NavGroup[] = [
   {
     title: "GIẢNG DẠY",
     items: [
-      { label: "Lớp học", href: null, icon: BookOpen },
-      { label: "Lịch học", href: null, icon: Calendar },
+      { label: "Lớp học", href: "/dieu-phoi/lop", icon: BookOpen },
+      { label: "Lịch học", href: null, icon: Calendar, activePrefix: "/dieu-phoi/lich-hoc" },
       { label: "Điểm danh", href: null, icon: ClipboardCheck },
       { label: "Báo cáo buổi học", href: null, icon: FileText },
     ],
@@ -97,7 +99,7 @@ export function Sidebar() {
                 <div className="flex flex-col gap-1">
                   {group.items.map((item) => {
                     const baseHref = item.href?.split("?")[0] ?? null;
-                    const active = baseHref
+                    const active = (item.activePrefix ? pathname.startsWith(item.activePrefix) : false) || (baseHref
                       ? baseHref === "/dieu-phoi"
                         ? pathname === "/dieu-phoi"
                         : item.href === "/dieu-phoi/gia-su"
@@ -105,7 +107,7 @@ export function Sidebar() {
                           : item.href?.includes("?")
                             ? false
                             : pathname === baseHref || pathname.startsWith(`${baseHref}/`)
-                      : false;
+                      : false);
                     const Icon = item.icon;
                     const cls = cn(
                       "flex h-[44px] items-center gap-3 rounded-[8px] pl-[14px] pr-3 text-sm transition-colors",

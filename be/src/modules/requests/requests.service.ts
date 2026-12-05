@@ -199,7 +199,7 @@ export class RequestsService {
       : (dangKy as SubmitSelfRegistrationDto).banThan.soDienThoai;
 
     await this.kiemTraTrungSoDienThoai(soDienThoaiDangNhap);
-    const nhanVienPhuTrachId = await this.chonNhanVienDieuPhoiMacDinh();
+    const nhanVienPhuTrachId = null;
     const matKhauHash = await bcrypt.hash(dangKy.matKhau, BCRYPT_ROUNDS);
     const thoiDiem = new Date();
     const diaChiYeuCau =
@@ -394,7 +394,7 @@ export class RequestsService {
   ): Promise<RequestDetailDto> {
     const laPhuHuynh = user.vaiTro === VaiTro.PHU_HUYNH;
     let kenhTiepNhan: string;
-    let nhanVienPhuTrachId: number;
+    let nhanVienPhuTrachId: number | null;
     let payer: {
       id: number;
       phuHuynhId: number | null;
@@ -446,7 +446,7 @@ export class RequestsService {
       }
 
       kenhTiepNhan = 'WEBSITE';
-      nhanVienPhuTrachId = await this.chonNhanVienDieuPhoiMacDinh();
+      nhanVienPhuTrachId = null;
     } else {
       if (!dto.kenhTiepNhan || !dto.kenhTiepNhan.trim()) {
         throw new BadRequestException(
@@ -626,8 +626,19 @@ export class RequestsService {
     if (query.nguoiThanhToanId !== undefined) {
       dieuKien.push({ nguoiThanhToanId: query.nguoiThanhToanId });
     }
+    if (
+      query.chuaPhanCong === true &&
+      query.nhanVienPhuTrachId !== undefined
+    ) {
+      throw new BadRequestException(
+        'Không thể lọc đồng thời nhanVienPhuTrachId và chuaPhanCong=true',
+      );
+    }
     if (query.nhanVienPhuTrachId !== undefined) {
       dieuKien.push({ nhanVienPhuTrachId: query.nhanVienPhuTrachId });
+    }
+    if (query.chuaPhanCong === true) {
+      dieuKien.push({ nhanVienPhuTrachId: null });
     }
     if (tuKhoa) {
       dieuKien.push({ ma: { contains: tuKhoa, mode: 'insensitive' } });
@@ -667,6 +678,12 @@ export class RequestsService {
     dto: UpdateRequestDto,
     user: AuthUser,
   ): Promise<RequestDetailDto> {
+    if (user.vaiTro !== VaiTro.DIEU_PHOI) {
+      throw new ForbiddenException(
+        'Chỉ nhân viên điều phối được sửa yêu cầu',
+      );
+    }
+
     const hienTai = await this.prisma.yeuCau.findUnique({
       where: { id },
       include: YEU_CAU_CHI_TIET_INCLUDE,
@@ -685,14 +702,71 @@ export class RequestsService {
       );
     }
 
+    const nhanVienHienTai = await this.layNhanVienDieuPhoiCuaTaiKhoan(user.id);
+    const nhanVienMoiId = dto.nhanVienPhuTrachId;
+    const doiNguoiPhuTrach =
+      nhanVienMoiId !== undefined &&
+      nhanVienMoiId !== hienTai.nhanVienPhuTrachId;
+    const lyDo = dto.lyDo?.trim();
+
     if (
-      dto.nhanVienPhuTrachId !== undefined &&
-      dto.nhanVienPhuTrachId !== hienTai.nhanVienPhuTrachId
+      !doiNguoiPhuTrach &&
+      dto.nhuCau === undefined &&
+      nhanVienMoiId !== undefined &&
+      nhanVienMoiId === hienTai.nhanVienPhuTrachId
     ) {
-      await this.kiemTraNhanVienDieuPhoi(dto.nhanVienPhuTrachId);
+      return toRequestDetailDto(hienTai);
+    }
+
+    if (dto.lyDo !== undefined && !doiNguoiPhuTrach) {
+      throw new BadRequestException(
+        'Chỉ gửi lý do khi thay đổi người phụ trách',
+      );
+    }
+
+    if (doiNguoiPhuTrach) {
+      if (hienTai.nhanVienPhuTrachId === null) {
+        if (nhanVienMoiId !== nhanVienHienTai) {
+          throw new ForbiddenException(
+            'Bạn chỉ có thể nhận phụ trách yêu cầu cho chính mình',
+          );
+        }
+        if (dto.lyDo !== undefined) {
+          throw new BadRequestException(
+            'Không gửi lý do khi tự nhận yêu cầu chưa có người phụ trách',
+          );
+        }
+      } else {
+        if (
+          hienTai.nhanVienPhuTrachId !== nhanVienHienTai &&
+          (await this.laNhanVienDieuPhoiDangHoatDong(
+            hienTai.nhanVienPhuTrachId,
+          ))
+        ) {
+          throw new ForbiddenException(
+            'Chỉ người đang phụ trách mới được bàn giao yêu cầu',
+          );
+        }
+        if (!lyDo) {
+          throw new BadRequestException(
+            'Cần nhập lý do bàn giao (1–500 ký tự)',
+          );
+        }
+      }
+
+      await this.kiemTraNhanVienDieuPhoi(nhanVienMoiId);
     }
 
     const nc = dto.nhuCau;
+    if (
+      nc !== undefined &&
+      hienTai.nhanVienPhuTrachId !== nhanVienHienTai &&
+      !(doiNguoiPhuTrach && nhanVienMoiId === nhanVienHienTai)
+    ) {
+      throw new ForbiddenException(
+        'Chỉ người đang phụ trách mới được sửa nhu cầu yêu cầu',
+      );
+    }
     const monHocIdMoi = nc?.monHocId ?? hienTai.monHocId;
     const capHocMoi = (nc?.capHoc ?? hienTai.capHoc) as CapHoc;
     const hinhThucMoi = (nc?.hinhThuc ?? hienTai.hinhThuc) as HinhThucHoc;
@@ -827,6 +901,9 @@ export class RequestsService {
             monHocId: hienTai.monHocId,
             capHoc: hienTai.capHoc,
           }),
+          ...((doiNguoiPhuTrach || nc !== undefined) && {
+            nhanVienPhuTrachId: hienTai.nhanVienPhuTrachId,
+          }),
         },
         data: duLieuDb,
       });
@@ -845,6 +922,9 @@ export class RequestsService {
             truong: muc.truong,
             giaTriCu: muc.giaTriCu,
             giaTriMoi: muc.giaTriMoi,
+            ...(muc.truong === 'nhanVienPhuTrachId' && {
+              lyDo: lyDo ?? null,
+            }),
           }),
         ),
       });
@@ -866,7 +946,7 @@ export class RequestsService {
   ): Promise<RequestDetailDto> {
     const hienTai = await this.prisma.yeuCau.findUnique({
       where: { id },
-      select: { id: true, ma: true, trangThai: true },
+      select: { id: true, ma: true, trangThai: true, nhanVienPhuTrachId: true },
     });
     if (!hienTai) {
       throw new NotFoundException('Không tìm thấy yêu cầu tìm gia sư');
@@ -875,15 +955,27 @@ export class RequestsService {
     const trangThaiHienTai = hienTai.trangThai as TrangThaiYeuCau;
     kiemTraChuyenTrangThai(user.vaiTro, trangThaiHienTai, dto.trangThai);
 
+    const tuGanNhanVienId =
+      user.vaiTro === VaiTro.DIEU_PHOI && hienTai.nhanVienPhuTrachId === null
+        ? await this.layNhanVienDieuPhoiCuaTaiKhoan(user.id)
+        : null;
+
     const laHuy = dto.trangThai === TrangThaiCapNhatYeuCau.HUY;
     const lyDoHuy = laHuy ? (dto.lyDoHuy?.trim() ?? null) : null;
 
     const capNhat = await this.prisma.$transaction(async (tx) => {
       const { count } = await tx.yeuCau.updateMany({
-        where: { id, trangThai: trangThaiHienTai },
+        where: {
+          id,
+          trangThai: trangThaiHienTai,
+          ...(tuGanNhanVienId !== null && { nhanVienPhuTrachId: null }),
+        },
         data: {
           trangThai: dto.trangThai,
           ...(laHuy && { lyDoHuy }),
+          ...(tuGanNhanVienId !== null && {
+            nhanVienPhuTrachId: tuGanNhanVienId,
+          }),
         },
       });
       if (count === 0) {
@@ -905,6 +997,20 @@ export class RequestsService {
           lyDo: lyDoHuy,
         }),
       });
+      if (tuGanNhanVienId !== null) {
+        await tx.nhatKyThayDoi.create({
+          data: taoBanGhiNhatKy({
+            taiKhoanId: user.id,
+            hanhDong: HanhDongYeuCau.CAP_NHAT_NHU_CAU,
+            loaiDoiTuong: LOAI_DOI_TUONG_YEU_CAU,
+            maBanGhi: hienTai.ma,
+            truong: 'nhanVienPhuTrachId',
+            giaTriCu: null,
+            giaTriMoi: tuGanNhanVienId,
+            lyDo: null,
+          }),
+        });
+      }
       return tx.yeuCau.findUniqueOrThrow({
         where: { id },
         include: YEU_CAU_CHI_TIET_INCLUDE,
@@ -980,6 +1086,27 @@ export class RequestsService {
     return nv.id;
   }
 
+  private async laNhanVienDieuPhoiDangHoatDong(id: number): Promise<boolean> {
+    const nv = await this.prisma.nhanVien.findUnique({
+      where: { id },
+      select: {
+        trangThai: true,
+        taiKhoan: {
+          select: {
+            trangThai: true,
+            vaiTro: { select: { ma: true } },
+          },
+        },
+      },
+    });
+    return Boolean(
+      nv &&
+        nv.trangThai === TrangThaiTaiKhoan.HOAT_DONG &&
+        nv.taiKhoan?.trangThai === TrangThaiTaiKhoan.HOAT_DONG &&
+        nv.taiKhoan.vaiTro.ma === VaiTro.DIEU_PHOI,
+    );
+  }
+
   private async kiemTraNhanVienDieuPhoi(nhanVienId: number): Promise<number> {
     const nv = await this.prisma.nhanVien.findUnique({
       where: { id: nhanVienId },
@@ -1001,6 +1128,28 @@ export class RequestsService {
     ) {
       throw new BadRequestException(
         'Nhân viên phụ trách phải là nhân viên điều phối đang hoạt động',
+      );
+    }
+    return nv.id;
+  }
+
+  private async layNhanVienDieuPhoiCuaTaiKhoan(
+    taiKhoanId: number,
+  ): Promise<number> {
+    const nv = await this.prisma.nhanVien.findFirst({
+      where: {
+        taiKhoanId,
+        trangThai: TrangThaiTaiKhoan.HOAT_DONG,
+        taiKhoan: {
+          trangThai: TrangThaiTaiKhoan.HOAT_DONG,
+          vaiTro: { ma: VaiTro.DIEU_PHOI },
+        },
+      },
+      select: { id: true },
+    });
+    if (!nv) {
+      throw new ForbiddenException(
+        'Tài khoản không có hồ sơ nhân viên điều phối đang hoạt động',
       );
     }
     return nv.id;

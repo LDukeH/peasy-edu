@@ -24,6 +24,10 @@ const NOTIFICATIONS = [
 ];
 
 const ROUTE_CRUMBS: Array<{ prefix?: string; test?: RegExp; section: string; current: string }> = [
+  { test: /^\/dieu-phoi\/yeu-cau\/[^/]+\/hoc-thu/, section: "Điều phối", current: "Buổi học thử" },
+  { test: /^\/dieu-phoi\/yeu-cau\/[^/]+\/tao-lop/, section: "Điều phối", current: "Lớp học" },
+  { prefix: "/dieu-phoi/lop", section: "Điều phối", current: "Lớp học" },
+  { prefix: "/dieu-phoi/lich-hoc", section: "Điều phối", current: "Lịch học" },
   { test: /^\/dieu-phoi\/yeu-cau\/[^/]+\/ghep-gia-su/, section: "Điều phối", current: "Ghép gia sư" },
   { prefix: "/dieu-phoi/yeu-cau/tao", section: "Điều phối", current: "Tạo yêu cầu thay phụ huynh" },
   { prefix: "/dieu-phoi/yeu-cau", section: "Điều phối", current: "Yêu cầu" },
@@ -59,6 +63,11 @@ export function DashboardHeader({
       </p>
 
       <div className="flex items-center gap-3">
+        {pathname === "/dieu-phoi/lop" && (
+          <Link href="/dieu-phoi/lop/tao" className={buttonClasses("default")}>
+            + Tạo lớp
+          </Link>
+        )}
         {pathname === "/dieu-phoi/yeu-cau" && (
           <Link href="/dieu-phoi/yeu-cau/tao" className={buttonClasses("default")}>
             + Tạo yêu cầu

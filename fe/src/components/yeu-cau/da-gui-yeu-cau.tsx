@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Check, Circle } from "lucide-react";
 import { buttonClasses } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { useHocThu } from "@/lib/lop/store";
 import { QuyTrinhStepper } from "@/components/yeu-cau/quy-trinh-stepper";
 import {
   TRANG_THAI_YEU_CAU_LABEL,
@@ -71,6 +72,7 @@ export function DaGuiYeuCau({ record }: { record: YeuCauRecord }) {
       : y.nganSachMax !== null
         ? `${y.nganSachMax.toLocaleString("vi-VN")} ₫`
         : "—";
+  const hocThu = useHocThu(record.ma);
   const dangCho = record.trangThai === "MOI" || record.trangThai === "DA_TU_VAN";
   const guiLuc = record.guiLucText ?? record.ngayTiepNhan;
 
@@ -155,15 +157,25 @@ export function DaGuiYeuCau({ record }: { record: YeuCauRecord }) {
       </div>
 
       <div className="flex flex-wrap items-center gap-4">
+        {hocThu && (
+          <Link href={`/gia-dinh/yeu-cau/${record.ma}/hoc-thu`} className={buttonClasses("default")}>
+            {hocThu.giaDinhXacNhanLuc ? "Xem lịch học thử" : "Xác nhận lịch học thử"}
+          </Link>
+        )}
         {(record.trangThai === "DA_DE_XUAT" || record.trangThai === "DANG_HOC_THU") && (
-          <Link href={`/gia-dinh/chon-gia-su?ma=${record.ma}`} className={buttonClasses("default")}>
+          <Link
+            href={`/gia-dinh/chon-gia-su?ma=${record.ma}`}
+            className={buttonClasses(hocThu ? "outline" : "default")}
+          >
             {record.trangThai === "DA_DE_XUAT" ? "So sánh & chọn gia sư →" : "Xem gia sư đã chọn →"}
           </Link>
         )}
         <Link
           href="/gia-dinh/yeu-cau"
           className={buttonClasses(
-            record.trangThai === "DA_DE_XUAT" || record.trangThai === "DANG_HOC_THU" ? "outline" : "default",
+            hocThu || record.trangThai === "DA_DE_XUAT" || record.trangThai === "DANG_HOC_THU"
+              ? "outline"
+              : "default",
           )}
         >
           Xem tất cả yêu cầu
