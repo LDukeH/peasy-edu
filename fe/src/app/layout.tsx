@@ -36,7 +36,21 @@ export default function RootLayout({
       className={`${inter.variable} ${beVietnamPro.variable} ${fredoka.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col font-sans bg-background text-foreground">
-        <AppProviders>{children}</AppProviders>
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-md focus:bg-white focus:px-4 focus:py-3 focus:font-semibold focus:text-[#172b4d] focus:shadow-lg focus-visible:outline-2 focus-visible:outline-[#116f7c]"
+        >
+          Bỏ qua đến nội dung chính
+        </a>
+        <AppProviders>
+          <div
+            id="main-content"
+            tabIndex={-1}
+            className="flex min-h-full flex-1 flex-col"
+          >
+            {children}
+          </div>
+        </AppProviders>
       </body>
     </html>
   );

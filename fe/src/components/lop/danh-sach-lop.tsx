@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ChevronDown, Search } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClasses } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { ChuThich } from "@/components/lop/ui";
 import { cn } from "@/lib/utils";
@@ -113,6 +113,9 @@ export function DanhSachLop() {
       <h1 className="sr-only">Danh sách lớp học</h1>
 
       <div className="flex flex-wrap items-center gap-3">
+        <Link href="/dieu-phoi/lop/tao" className={buttonClasses("default")}>
+          + Tạo lớp
+        </Link>
         <ChuThich title="Màn Chi tiết lớp nhóm thuộc task khác — sắp có">
           <Button variant="outline" disabled>
             Xem chi tiết lớp nhóm

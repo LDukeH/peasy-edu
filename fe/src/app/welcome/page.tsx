@@ -2,11 +2,10 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { VaiTro } from "@/api/generated/model";
+import { LogoPeasyEdu } from "@/components/common/logo";
 import { Button } from "@/components/ui/button";
-import { Logo } from "@/components/ui/logo";
 import { useAuthSession, useSignOut } from "@/hooks/use-auth-session";
-import { formatPhone, VAI_TRO_LABEL } from "@/lib/auth-labels";
+import { formatPhone, homeForRole, VAI_TRO_LABEL } from "@/lib/auth-labels";
 
 export default function WelcomePage() {
   const router = useRouter();
@@ -16,14 +15,14 @@ export default function WelcomePage() {
   useEffect(() => {
     if (!ready) return;
     if (!user) router.replace("/login");
-    else if (user.vaiTro === VaiTro.QUAN_LY) router.replace("/admin/settings");
+    else router.replace(homeForRole(user.vaiTro));
   }, [ready, user, router]);
 
   if (!ready || !user) {
     return (
       <div
         role="status"
-        className="flex flex-1 items-center justify-center p-8 text-sm text-text-muted"
+        className="flex flex-1 items-center justify-center p-8 text-sm text-[#52677d]"
       >
         Đang kiểm tra phiên đăng nhập…
       </div>
@@ -33,14 +32,14 @@ export default function WelcomePage() {
   return (
     <main className="flex flex-1 items-center justify-center p-8">
       <div className="flex w-full max-w-[520px] flex-col gap-5 rounded-[12px] border border-[#dce4eb] bg-white p-8">
-        <Logo />
-        <h1 className="text-2xl font-semibold leading-10 text-ink">
+        <LogoPeasyEdu size="md" boxed />
+        <h1 className="text-2xl font-semibold leading-8 text-[#172b4d]">
           Xin chào, {user.hoTen}
         </h1>
-        <p className="text-sm leading-[22px] text-text-muted">
+        <p className="text-sm leading-[22px] text-[#52677d]">
           Đăng nhập thành công với vai trò <b>{VAI_TRO_LABEL[user.vaiTro]}</b> (
           {user.soDienThoai ? formatPhone(user.soDienThoai) : user.tenDangNhap}
-          ). Giao diện cho vai trò này sẽ được bổ sung ở các bước sau.
+          ). Đang chuyển tới không gian làm việc của bạn…
         </p>
         <div>
           <Button variant="secondary" disabled={isPending} onClick={signOut}>
