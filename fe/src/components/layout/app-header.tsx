@@ -128,6 +128,12 @@ function buildBreadcrumbs(pathname: string): BreadcrumbItem[] {
   }
 
   // Family portal
+  if (pathname === "/gia-dinh/chon-gia-su" || pathname.startsWith("/gia-dinh/chon-gia-su/")) {
+    return [
+      { label: "Gia đình", href: "/gia-dinh/yeu-cau" },
+      { label: "Chọn gia sư" },
+    ];
+  }
   if (pathname === "/gia-dinh/yeu-cau/tao") {
     return [
       { label: "Gia đình", href: "/gia-dinh/yeu-cau" },
@@ -166,6 +172,19 @@ function buildBreadcrumbs(pathname: string): BreadcrumbItem[] {
   }
 
   // Tutor portal
+  if (pathname.startsWith("/gia-su/loi-moi/chi-tiet")) {
+    return [
+      { label: "Cổng gia sư", href: "/gia-su" },
+      { label: "Lời mời nhận lớp", href: "/gia-su/loi-moi" },
+      { label: "Chi tiết lời mời" },
+    ];
+  }
+  if (pathname.startsWith("/gia-su/loi-moi")) {
+    return [
+      { label: "Cổng gia sư", href: "/gia-su" },
+      { label: "Lời mời nhận lớp" },
+    ];
+  }
   if (pathname.startsWith("/gia-su/ho-so")) {
     return [
       { label: "Cổng gia sư", href: "/gia-su" },

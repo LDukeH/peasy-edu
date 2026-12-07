@@ -3,11 +3,15 @@
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle } from "lucide-react";
-import { useTutorsFindMe } from "@/api/generated/peasyApi";
+import { useProposalsFindMyInvitations, useTutorsFindMe } from "@/api/generated/peasyApi";
+import { PhanHoiDeXuatGiaSu } from "@/api/generated/model";
 import { useAuthSession } from "@/hooks/use-auth-session";
 import { isMockingEnabled } from "@/mocks/init";
 import { buttonClasses } from "@/components/ui/button";
+import { formatDateTimeVN, formatKhungGioList } from "@/lib/matching-helpers";
 import { MOCK_TUTOR_DETAILS, TRANG_THAI_GIA_SU_LABEL } from "@/lib/tutor-helpers";
+import { gopKhungGio } from "@/lib/yeu-cau/data";
+import { useLoiMoiGiaSuList } from "@/lib/yeu-cau/store";
 import { cn } from "@/lib/utils";
 
 const UPCOMING_LESSONS = [
@@ -46,6 +50,17 @@ export default function TutorOverviewPage() {
   const { data: meData } = useTutorsFindMe({
     query: { enabled: !isMockingEnabled },
   });
+  const { data: invitationsData } = useProposalsFindMyInvitations(
+    { page: 1, pageSize: 5, phanHoiGiaSu: PhanHoiDeXuatGiaSu.CHUA_PHAN_HOI },
+    { query: { enabled: !isMockingEnabled } },
+  );
+  const mockInvitations = useLoiMoiGiaSuList("GS-001");
+
+  const latestMockInv = useMemo(
+    () => mockInvitations.find((i) => i.proposal.phanHoiGiaSu === "CHUA_PHAN_HOI") ?? mockInvitations[0],
+    [mockInvitations],
+  );
+  const latestApiInv = invitationsData?.items?.[0];
 
   const tutor = useMemo(() => {
     if (!isMockingEnabled && meData && meData.ma) return meData;
@@ -162,34 +177,99 @@ export default function TutorOverviewPage() {
 
           {/* Lời mời nhận lớp mới */}
           <div className="rounded-xl border border-[#dce4eb] bg-white p-6 shadow-xs space-y-4">
-            <h2 className="text-base font-bold text-[#10213a]">Lời mời nhận lớp mới</h2>
-
-            <div className="space-y-1">
-              <p className="text-sm font-bold text-[#10213a]">YC01042 · Toán lớp 7</p>
-              <p className="text-xs text-[#52677d]">Bình Thạnh · Thứ 2, 6 · 18:30–20:00</p>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-              <div>
-                <p className="text-[#52677d]">Thù lao đề nghị</p>
-                <p className="text-sm font-bold text-[#10213a] mt-0.5">200.000 ₫ / 90 phút</p>
-              </div>
-              <div>
-                <p className="text-[#52677d]">Hạn phản hồi</p>
-                <p className="text-sm font-bold text-[#10213a] mt-0.5">25/11 · 17:00</p>
-              </div>
-            </div>
-
-            <p className="text-xs text-[#52677d] leading-relaxed">
-              Học viên cần củng cố số hữu tỉ và rèn cách trình bày. Cần kiểm tra xung đột lịch
-              trước khi nhận.
-            </p>
-
-            <div>
-              <Link href="/gia-su/ho-so" className={buttonClasses("default")}>
-                Xem hồ sơ &amp; lịch rảnh
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-base font-bold text-[#10213a]">Lời mời nhận lớp mới</h2>
+              <Link href="/gia-su/loi-moi" className="text-xs font-semibold text-[#116f7c] hover:underline">
+                Xem tất cả →
               </Link>
             </div>
+
+            {isMockingEnabled ? (
+              latestMockInv ? (
+                <>
+                  <div className="space-y-1">
+                    <p className="text-sm font-bold text-[#10213a]">
+                      {latestMockInv.yeuCau.ma} · {latestMockInv.yeuCau.mon} lớp {latestMockInv.yeuCau.lop}
+                    </p>
+                    <p className="text-xs text-[#52677d]">
+                      {latestMockInv.yeuCau.khuVuc} ·{" "}
+                      {latestMockInv.yeuCau.form?.khungGio?.length
+                        ? gopKhungGio(latestMockInv.yeuCau.form.khungGio)
+                        : "Thứ 2, 6 · 18:30–20:00"}
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                    <div>
+                      <p className="text-[#52677d]">Thù lao đề nghị</p>
+                      <p className="text-sm font-bold text-[#10213a] mt-0.5">200.000 ₫ / 90 phút</p>
+                    </div>
+                    <div>
+                      <p className="text-[#52677d]">Hạn phản hồi</p>
+                      <p className="text-sm font-bold text-[#10213a] mt-0.5">
+                        {latestMockInv.proposal.hanPhanHoiGiaSu ?? "24 giờ"}
+                      </p>
+                    </div>
+                  </div>
+
+                  <p className="text-xs text-[#52677d] leading-relaxed">
+                    {latestMockInv.yeuCau.form?.mucTieu ??
+                      "Học viên cần củng cố kiến thức nền tảng. Kiểm tra kỹ lịch trước khi nhận."}
+                  </p>
+
+                  <div>
+                    <Link
+                      href={`/gia-su/loi-moi/chi-tiet?id=${latestMockInv.proposal.id}`}
+                      className={buttonClasses("default")}
+                    >
+                      Xem lời mời
+                    </Link>
+                  </div>
+                </>
+              ) : (
+                <p className="text-xs text-[#52677d]">Hiện chưa có lời mời nhận lớp mới.</p>
+              )
+            ) : latestApiInv ? (
+              <>
+                <div className="space-y-1">
+                  <p className="text-sm font-bold text-[#10213a]">
+                    {latestApiInv.yeuCau.ma} · {latestApiInv.yeuCau.tenMonHoc} lớp {latestApiInv.yeuCau.khoiLop}
+                  </p>
+                  <p className="text-xs text-[#52677d]">
+                    {latestApiInv.yeuCau.khuVucHoc ?? "Trực tuyến"} ·{" "}
+                    {formatKhungGioList(latestApiInv.yeuCau.khungGioMongMuon)}
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                  <div>
+                    <p className="text-[#52677d]">Thời lượng</p>
+                    <p className="text-sm font-bold text-[#10213a] mt-0.5">
+                      {latestApiInv.yeuCau.soBuoiMoiTuan} buổi/tuần · {latestApiInv.yeuCau.thoiLuongPhut} phút
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[#52677d]">Hạn phản hồi</p>
+                    <p className="text-sm font-bold text-[#10213a] mt-0.5">
+                      {formatDateTimeVN(latestApiInv.hanPhanHoi)}
+                    </p>
+                  </div>
+                </div>
+
+                <p className="text-xs text-[#52677d] leading-relaxed">{latestApiInv.yeuCau.mucTieu}</p>
+
+                <div>
+                  <Link
+                    href={`/gia-su/loi-moi/chi-tiet?id=${latestApiInv.id}`}
+                    className={buttonClasses("default")}
+                  >
+                    Xem lời mời
+                  </Link>
+                </div>
+              </>
+            ) : (
+              <p className="text-xs text-[#52677d]">Hiện chưa có lời mời nhận lớp mới.</p>
+            )}
           </div>
         </div>
 

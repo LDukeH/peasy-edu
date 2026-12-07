@@ -22,6 +22,7 @@ import {
   type YeuCauChiTiet,
   type YeuCauChiTietNguon,
 } from "./data";
+import { DANH_SACH_GIA_SU, tongDiem } from "./tutors";
 
 /* ================================ Hằng số ================================ */
 
@@ -87,12 +88,38 @@ export interface DeXuatGiaSu {
   capNhatLuc: string;
 }
 
+export interface HoSoDeXuatMock {
+  id: number;
+  ma: string;
+  dot: number;
+  thuTu: number;
+  tutorId: string;
+  diemPhuHop: number;
+  phanHoiPhuHuynh: "CHUA_PHAN_HOI" | "CHON" | "TU_CHOI";
+  lyDoPhuHuynh: string | null;
+  phanHoiGiaSu: "CHUA_PHAN_HOI" | "NHAN" | "TU_CHOI" | "QUA_HAN";
+  lyDoGiaSu: string | null;
+  loiNhanGiaSu?: string | null;
+  hanPhanHoiGiaSu: string | null;
+  chonLucText?: string | null;
+  phanHoiLucText?: string | null;
+}
+
+export interface DotDeXuatMock {
+  dot: number;
+  thoiDiemGuiText: string;
+  nguoiGui: string;
+  loiNhan: string;
+  deXuat: HoSoDeXuatMock[];
+}
+
 export interface YeuCauRecord extends YeuCauChiTietNguon {
   hocVienMa?: string;
   guiLucText?: string;
   form?: YeuCauForm;
   lichSuThem: LichSuItem[];
   deXuat?: DeXuatGiaSu;
+  dotDeXuat?: DotDeXuatMock[];
   lyDoHuy?: string;
 }
 
@@ -207,15 +234,125 @@ const FORM_YC01024: YeuCauForm = {
   diaChi: "25/4 Nguyễn Xí, Phường 25, Bình Thạnh, TP.HCM",
 };
 
+const FORM_YC01041: YeuCauForm = {
+  ...FORM_YC01024,
+  truong: "THCS Đống Đa",
+  lop: "Lớp 8",
+  mon: "Toán",
+  mucTieu: "Củng cố đại số từng bước, rèn kỹ năng trình bày và giảm nhầm dấu trong các bài kiểm tra.",
+  mucHienTai: "Điểm gần nhất 6,5 / 10",
+  khuVuc: "Phường 25, Bình Thạnh, TP.HCM",
+  hinhThuc: "TAI_NHA",
+  khungGio: ["Thứ 3 18:30–20:00", "Thứ 5 18:30–20:00"],
+  batDau: "2026-11-03",
+  nganSachMoiBuoi: 300000,
+  diaChi: "12 Nguyễn Văn Đậu, Phường 25, Bình Thạnh, TP.HCM",
+};
+
+const FORM_YC01042: YeuCauForm = {
+  ...FORM_YC01024,
+  truong: "THCS Lê Văn Tám",
+  lop: "Lớp 7",
+  mon: "Toán",
+  mucTieu: "Học viên cần củng cố số hữu tỉ và rèn cách trình bày. Mục tiêu đạt từ 8 điểm kiểm tra học kỳ.",
+  mucHienTai: "6,5 / 10 · Căn bản chưa chắc",
+  khuVuc: "Phường 25, Bình Thạnh, TP.HCM",
+  hinhThuc: "TAI_NHA",
+  khungGioSlots: [
+    { thu: 1, gioBatDau: "18:30", gioKetThuc: "20:00" },
+    { thu: 5, gioBatDau: "18:30", gioKetThuc: "20:00" },
+  ],
+  khungGio: ["Thứ 2 18:30–20:00", "Thứ 6 18:30–20:00"],
+  batDau: "2026-12-10",
+  nganSachMoiBuoi: 260000,
+  diaChi: "48/6 D2, Phường 25, Bình Thạnh, TP.HCM",
+};
+
+let mockProposalSeq = 100;
+function nextProposalId(): number {
+  mockProposalSeq += 1;
+  return mockProposalSeq;
+}
+
+function buildDotDeXuat(
+  maYc: string,
+  dot: number,
+  tutorIds: string[],
+  loiNhan: string,
+  nguoiGui: string,
+  thoiDiemGuiText: string,
+  presetSelectedTutorId?: string,
+  presetTutorStatus?: "CHUA_PHAN_HOI" | "NHAN" | "TU_CHOI" | "QUA_HAN",
+): DotDeXuatMock {
+  return {
+    dot,
+    thoiDiemGuiText,
+    nguoiGui,
+    loiNhan,
+    deXuat: tutorIds.map((tid, idx) => {
+      const g = DANH_SACH_GIA_SU.find((item) => item.id === tid);
+      const isSelected = presetSelectedTutorId === tid;
+      return {
+        id: nextProposalId(),
+        ma: `${maYc}-D${dot}-${idx + 1}`,
+        dot,
+        thuTu: idx + 1,
+        tutorId: tid,
+        diemPhuHop: g ? tongDiem(g) : 80,
+        phanHoiPhuHuynh: isSelected ? "CHON" : "CHUA_PHAN_HOI",
+        lyDoPhuHuynh: null,
+        phanHoiGiaSu: isSelected ? (presetTutorStatus ?? "CHUA_PHAN_HOI") : "CHUA_PHAN_HOI",
+        lyDoGiaSu: null,
+        loiNhanGiaSu: isSelected && presetTutorStatus === "NHAN"
+          ? "Tôi đồng ý lịch học thử và mức thù lao. Sẽ chuẩn bị bài đánh giá ngắn cho học viên."
+          : null,
+        hanPhanHoiGiaSu: isSelected ? "28/12/2026 · 17:00" : null,
+        chonLucText: isSelected ? "27/11/2026 · 15:40" : null,
+        phanHoiLucText: isSelected && presetTutorStatus === "NHAN" ? "27/11/2026 · 16:10" : null,
+      };
+    }),
+  };
+}
+
 function seedYeuCau(): YeuCauRecord[] {
-  return YEU_CAU_ROWS.map((r) => {
+  const base: YeuCauRecord[] = YEU_CAU_ROWS.map((r) => {
     if (r.ma === "YC01024") {
+      return { ...r, hocVienMa: "HV00042", guiLucText: "26/10/2026 · 09:10", form: FORM_YC01024, lichSuThem: [] };
+    }
+    if (r.ma === "YC01023") {
+      const dot1 = buildDotDeXuat(
+        "YC01023",
+        1,
+        ["GS-001", "GS-003"],
+        "Cô Minh Anh phù hợp với mục tiêu lấy lại nền tảng Tiếng Anh & phương pháp học bài bản.",
+        "Hồng Nhung",
+        "26/10/2026 · 10:12",
+        "GS-001",
+        "NHAN",
+      );
       return {
         ...r,
-        hocVienMa: "HV00042",
-        guiLucText: "26/10/2026 09:10",
-        form: FORM_YC01024,
+        guiLucText: "25/10/2026 · 14:20",
         lichSuThem: [],
+        deXuat: { tutorIds: ["GS-001", "GS-003"], loiNhan: dot1.loiNhan, trangThai: "DA_GUI", capNhatLuc: dot1.thoiDiemGuiText },
+        dotDeXuat: [dot1],
+      };
+    }
+    if (r.ma === "YC01021") {
+      const dot1 = buildDotDeXuat(
+        "YC01021",
+        1,
+        ["GS-007", "GS-003"],
+        "Đã lọc 2 gia sư có kinh nghiệm học sinh tiểu học, kiên nhẫn.",
+        "Hồng Nhung",
+        "25/10/2026 · 09:30",
+      );
+      return {
+        ...r,
+        guiLucText: "24/10/2026 · 16:00",
+        lichSuThem: [],
+        deXuat: { tutorIds: ["GS-007", "GS-003"], loiNhan: dot1.loiNhan, trangThai: "DA_GUI", capNhatLuc: dot1.thoiDiemGuiText },
+        dotDeXuat: [dot1],
       };
     }
     if (r.ma === "YC01017") {
@@ -227,6 +364,91 @@ function seedYeuCau(): YeuCauRecord[] {
     }
     return { ...r, lichSuThem: [] };
   });
+
+  const yc01041Dot = buildDotDeXuat(
+    "YC01041",
+    1,
+    ["GS-001", "GS-002", "GS-003"],
+    "Cô Minh Anh có nhiều kinh nghiệm củng cố đại số THCS và cách hướng dẫn từng bước, phù hợp với mục tiêu giúp Nam tự tin hơn.",
+    "Phạm Ngọc Linh",
+    "27/10/2026 · 10:12",
+  );
+  const yc01041: YeuCauRecord = {
+    ma: "YC01041",
+    phuHuynh: "Trần Thu Hà",
+    phuHuynhMa: "PH00042",
+    soDienThoai: "090 123 4567",
+    email: "ha.tran@email.com",
+    hocVien: "Lê Hoàng Nam",
+    hocVienMa: "HV00042",
+    mon: "Toán",
+    lop: 8,
+    truong: "THCS Đống Đa",
+    khuVuc: "Bình Thạnh",
+    diaChi: "Phường 25, Bình Thạnh, TP.HCM",
+    nganSachMoiBuoi: FORM_YC01041.nganSachMoiBuoi,
+    nganSachMin: 230000,
+    nganSachMax: 300000,
+    trangThai: "DA_DE_XUAT",
+    phuTrach: "Ngọc Linh",
+    ngayTiepNhan: "27/10/2026",
+    guiLucText: "27/10/2026 · 09:10",
+    form: FORM_YC01041,
+    lichSuThem: [
+      { title: "Gửi 3 đề xuất gia sư", note: "Phạm Ngọc Linh: Nguyễn Minh Anh, Trần Quốc Bảo, Lê Thảo Vy · 27/10/2026 · 10:12" },
+    ],
+    deXuat: {
+      tutorIds: ["GS-001", "GS-002", "GS-003"],
+      loiNhan: yc01041Dot.loiNhan,
+      trangThai: "DA_GUI",
+      capNhatLuc: "27/10/2026 · 10:12",
+    },
+    dotDeXuat: [yc01041Dot],
+  };
+
+  const yc01042Dot = buildDotDeXuat(
+    "YC01042",
+    1,
+    ["GS-001", "GS-003"],
+    "Học viên cần củng cố số hữu tỉ và rèn cách trình bày. Cần kiểm tra xung đột lịch trước khi nhận.",
+    "Phạm Ngọc Linh",
+    "27/11/2026 · 10:12",
+    "GS-001",
+    "CHUA_PHAN_HOI",
+  );
+  const yc01042: YeuCauRecord = {
+    ma: "YC01042",
+    phuHuynh: "Phạm Minh Tuấn",
+    phuHuynhMa: "PH00050",
+    soDienThoai: "090 877 1234",
+    email: "tuan.pham@email.com",
+    hocVien: "Phạm Gia Huy",
+    mon: "Toán",
+    lop: 7,
+    truong: "THCS Lê Văn Tám",
+    khuVuc: "Bình Thạnh",
+    diaChi: "Phường 25, Bình Thạnh, TP.HCM",
+    nganSachMoiBuoi: FORM_YC01042.nganSachMoiBuoi,
+    nganSachMin: 200000,
+    nganSachMax: 260000,
+    trangThai: "DA_DE_XUAT",
+    phuTrach: "Ngọc Linh",
+    ngayTiepNhan: "26/11/2026",
+    guiLucText: "26/11/2026 · 08:45",
+    form: FORM_YC01042,
+    lichSuThem: [
+      { title: "Phụ huynh đã chọn Nguyễn Minh Anh", note: "Đã gửi lời mời dạy học thử cho gia sư · 27/11/2026 · 15:40" },
+    ],
+    deXuat: {
+      tutorIds: ["GS-001", "GS-003"],
+      loiNhan: yc01042Dot.loiNhan,
+      trangThai: "DA_GUI",
+      capNhatLuc: "27/11/2026 · 10:12",
+    },
+    dotDeXuat: [yc01042Dot],
+  };
+
+  return [yc01041, yc01042, ...base];
 }
 
 function seedHoSo(): HoSoRecord[] {
@@ -325,7 +547,28 @@ function ensureLoaded() {
     if (raw) {
       const parsed = JSON.parse(raw) as { v?: number; state?: State };
       if (parsed?.v === 2 && parsed.state?.yeuCau && parsed.state?.hoSo) {
-        state = parsed.state;
+        const existingMas = new Set(parsed.state.yeuCau.map((y) => y.ma));
+        const missingSeeds = SEED.yeuCau.filter((s) => !existingMas.has(s.ma));
+        const mergedYeuCau = [
+          ...missingSeeds,
+          ...parsed.state.yeuCau.map((item) => {
+            if (!item.dotDeXuat) {
+              const seedItem = SEED.yeuCau.find((s) => s.ma === item.ma);
+              if (seedItem?.dotDeXuat && item.trangThai === seedItem.trangThai) {
+                return { ...item, dotDeXuat: seedItem.dotDeXuat, deXuat: item.deXuat ?? seedItem.deXuat };
+              }
+            }
+            return item;
+          }),
+        ];
+        state = { yeuCau: mergedYeuCau, hoSo: parsed.state.hoSo };
+        for (const request of mergedYeuCau) {
+          for (const batch of request.dotDeXuat ?? []) {
+            for (const proposal of batch.deXuat) {
+              mockProposalSeq = Math.max(mockProposalSeq, proposal.id);
+            }
+          }
+        }
       }
     }
   } catch {
@@ -751,17 +994,189 @@ export function guiDeXuat(
   by: string,
 ) {
   const stamp = fmtDateTime(new Date());
-  patchYeuCau(ma, (r) =>
-    them(
+  patchYeuCau(ma, (r) => {
+    const prevBatches = r.dotDeXuat ?? [];
+    const nextDotNum = prevBatches.length ? Math.max(...prevBatches.map((b) => b.dot)) + 1 : 1;
+    const newBatch = buildDotDeXuat(ma, nextDotNum, tutorIds, loiNhan, by, stamp);
+    return them(
       {
         ...r,
         trangThai: "DA_DE_XUAT",
         deXuat: { tutorIds, loiNhan, trangThai: "DA_GUI", capNhatLuc: stamp },
+        dotDeXuat: [newBatch, ...prevBatches],
       },
-      `Gửi ${tutorIds.length} đề xuất gia sư`,
-      `${by}: ${tenGiaSu.join(", ")} — ${stamp}`,
-    ),
+      `Gửi ${tutorIds.length} đề xuất gia sư (Đợt ${nextDotNum})`,
+      `${by}: ${tenGiaSu.join(", ")} · ${stamp}`,
+    );
+  });
+}
+
+function isBatchExhausted(batch: DotDeXuatMock): boolean {
+  return batch.deXuat.every(
+    (d) =>
+      d.phanHoiPhuHuynh === "TU_CHOI" ||
+      (d.phanHoiPhuHuynh === "CHON" && (d.phanHoiGiaSu === "TU_CHOI" || d.phanHoiGiaSu === "QUA_HAN")),
   );
+}
+
+/**
+ * Phụ huynh chọn hoặc từ chối một hồ sơ trong đợt mới nhất (A02 · So sánh ba gia sư).
+ * → BE: POST /api/proposals/:id/parent-response
+ */
+export function phanHoiDeXuatPhuHuynh(
+  maYeuCau: string,
+  proposalId: number,
+  phanHoi: "CHON" | "TU_CHOI",
+  lyDo?: string,
+) {
+  const now = new Date();
+  const stamp = fmtDateTime(now);
+  const han = fmtDateTime(new Date(now.getTime() + 24 * 60 * 60 * 1000));
+  patchYeuCau(maYeuCau, (r) => {
+    const batches = r.dotDeXuat ?? [];
+    if (batches.length === 0) return r;
+    const [latest, ...rest] = batches;
+    let chosenTutorName = "";
+    const updatedItems = latest.deXuat.map((item) => {
+      if (item.id !== proposalId) return item;
+      const g = DANH_SACH_GIA_SU.find((t) => t.id === item.tutorId);
+      chosenTutorName = g?.ten ?? item.tutorId;
+      if (phanHoi === "CHON") {
+        return {
+          ...item,
+          phanHoiPhuHuynh: "CHON" as const,
+          lyDoPhuHuynh: null,
+          phanHoiGiaSu: "CHUA_PHAN_HOI" as const,
+          hanPhanHoiGiaSu: han,
+          chonLucText: stamp,
+        };
+      }
+      return {
+        ...item,
+        phanHoiPhuHuynh: "TU_CHOI" as const,
+        lyDoPhuHuynh: lyDo?.trim() || "Chưa phù hợp",
+      };
+    });
+    const nextLatest: DotDeXuatMock = { ...latest, deXuat: updatedItems };
+    const exhausted = phanHoi === "TU_CHOI" && isBatchExhausted(nextLatest);
+    const nextStatus: TrangThaiYeuCau = exhausted ? "DANG_TIM_GS" : r.trangThai;
+    return them(
+      { ...r, trangThai: nextStatus, dotDeXuat: [nextLatest, ...rest] },
+      phanHoi === "CHON" ? `Phụ huynh chọn ${chosenTutorName}` : `Phụ huynh từ chối ${chosenTutorName}`,
+      phanHoi === "CHON"
+        ? `Gửi lời mời cho ${chosenTutorName} (hạn ${han}) · ${stamp}`
+        : `${lyDo?.trim() || "Chưa phù hợp"}${exhausted ? " · Đã hết hồ sơ, quay về Đang tìm gia sư" : ""} · ${stamp}`,
+    );
+  });
+}
+
+/**
+ * Phụ huynh từ chối tất cả các hồ sơ chưa phản hồi trong đợt hiện tại để yêu cầu đợt mới.
+ */
+export function tuChoiTatCaDeXuatPhuHuynh(maYeuCau: string, lyDo: string) {
+  const stamp = fmtDateTime(new Date());
+  const reason = lyDo.trim() || "Gia đình muốn xem thêm hồ sơ phù hợp hơn";
+  patchYeuCau(maYeuCau, (r) => {
+    const batches = r.dotDeXuat ?? [];
+    if (batches.length === 0) return r;
+    const [latest, ...rest] = batches;
+    const updatedItems = latest.deXuat.map((item) =>
+      item.phanHoiPhuHuynh === "CHUA_PHAN_HOI"
+        ? { ...item, phanHoiPhuHuynh: "TU_CHOI" as const, lyDoPhuHuynh: reason }
+        : item,
+    );
+    const nextLatest: DotDeXuatMock = { ...latest, deXuat: updatedItems };
+    const exhausted = isBatchExhausted(nextLatest);
+    return them(
+      {
+        ...r,
+        trangThai: exhausted ? "DANG_TIM_GS" : r.trangThai,
+        dotDeXuat: [nextLatest, ...rest],
+      },
+      "Phụ huynh yêu cầu đề xuất đợt khác",
+      `${reason} · ${stamp}`,
+    );
+  });
+}
+
+/**
+ * Gia sư nhận hoặc từ chối lời mời dạy học thử (A03 · Chi tiết lời mời).
+ * → BE: POST /api/proposals/:id/tutor-response
+ */
+export function phanHoiLoiMoiGiaSu(
+  proposalId: number,
+  phanHoi: "NHAN" | "TU_CHOI",
+  lyDo?: string,
+  loiNhanGiaSu?: string,
+) {
+  const stamp = fmtDateTime(new Date());
+  const targetReq = state.yeuCau.find((r) =>
+    r.dotDeXuat?.some((b) => b.deXuat.some((d) => d.id === proposalId)),
+  );
+  if (!targetReq) return;
+
+  patchYeuCau(targetReq.ma, (r) => {
+    const batches = r.dotDeXuat ?? [];
+    let tutorName = "";
+    const nextBatches = batches.map((b) => ({
+      ...b,
+      deXuat: b.deXuat.map((d) => {
+        if (d.id !== proposalId) return d;
+        const g = DANH_SACH_GIA_SU.find((t) => t.id === d.tutorId);
+        tutorName = g?.ten ?? d.tutorId;
+        return {
+          ...d,
+          phanHoiGiaSu: phanHoi,
+          lyDoGiaSu: phanHoi === "TU_CHOI" ? lyDo?.trim() || "Không phù hợp lịch" : null,
+          loiNhanGiaSu: phanHoi === "NHAN" ? (loiNhanGiaSu?.trim() || null) : null,
+          phanHoiLucText: stamp,
+        };
+      }),
+    }));
+
+    const latest = nextBatches[0];
+    const exhausted = phanHoi === "TU_CHOI" && latest ? isBatchExhausted(latest) : false;
+    const nextStatus: TrangThaiYeuCau =
+      phanHoi === "NHAN" ? "DANG_HOC_THU" : exhausted ? "DANG_TIM_GS" : r.trangThai;
+
+    return them(
+      { ...r, trangThai: nextStatus, dotDeXuat: nextBatches },
+      phanHoi === "NHAN" ? `${tutorName} đã đồng ý học thử` : `${tutorName} đã từ chối lời mời`,
+      phanHoi === "NHAN"
+        ? `Yêu cầu chuyển sang Đang học thử · ${stamp}`
+        : `${lyDo?.trim() || "Từ chối"}${exhausted ? " · Đã hết hồ sơ trong đợt, quay về Đang tìm gia sư" : ""} · ${stamp}`,
+    );
+  });
+}
+
+export interface MockLoiMoiItem {
+  proposal: HoSoDeXuatMock;
+  batch: DotDeXuatMock;
+  yeuCau: YeuCauRecord;
+}
+
+export function useLoiMoiGiaSuList(tutorId = "GS-001"): MockLoiMoiItem[] {
+  const yeuCauList = useYeuCauList();
+  const list: MockLoiMoiItem[] = [];
+  for (const yc of yeuCauList) {
+    for (const batch of yc.dotDeXuat ?? []) {
+      for (const proposal of batch.deXuat) {
+        if (proposal.phanHoiPhuHuynh === "CHON" && proposal.tutorId === tutorId) {
+          list.push({ proposal, batch, yeuCau: yc });
+        }
+      }
+    }
+  }
+  return list.sort((a, b) => {
+    const aPending = a.proposal.phanHoiGiaSu === "CHUA_PHAN_HOI" ? 0 : 1;
+    const bPending = b.proposal.phanHoiGiaSu === "CHUA_PHAN_HOI" ? 0 : 1;
+    if (aPending !== bPending) return aPending - bPending;
+    return b.proposal.id - a.proposal.id;
+  });
+}
+
+export function useLoiMoiGiaSu(proposalId: number, tutorId = "GS-001"): MockLoiMoiItem | undefined {
+  return useLoiMoiGiaSuList(tutorId).find((item) => item.proposal.id === proposalId);
 }
 
 export function ghiNhanKhongTimDuoc(ma: string, lyDo: string, by: string) {

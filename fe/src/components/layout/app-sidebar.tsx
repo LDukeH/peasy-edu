@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import {
   ArrowLeft,
   BookOpen,
+  Briefcase,
   CalendarDays,
   FolderKanban,
   GraduationCap,
@@ -63,6 +64,7 @@ const PORTAL_NAV: Record<PortalVariant, { ariaLabel: string; groups: NavGroup[] 
         title: "GIA ĐÌNH",
         items: [
           { label: "Yêu cầu tìm gia sư", href: "/gia-dinh/yeu-cau", icon: Inbox },
+          { label: "Chọn gia sư", href: "/gia-dinh/chon-gia-su", icon: Users },
         ],
       },
     ],
@@ -98,6 +100,7 @@ const PORTAL_NAV: Record<PortalVariant, { ariaLabel: string; groups: NavGroup[] 
         items: [
           { label: "Tổng quan", href: "/gia-su", icon: LayoutDashboard, exact: true },
           { label: "Hồ sơ của tôi", href: "/gia-su/ho-so", icon: User },
+          { label: "Lời mời nhận lớp", href: "/gia-su/loi-moi", icon: Briefcase },
         ],
       },
     ],

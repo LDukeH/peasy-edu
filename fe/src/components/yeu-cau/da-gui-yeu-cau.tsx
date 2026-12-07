@@ -192,6 +192,14 @@ export function DaGuiYeuCau({ record }: { record: YeuCauRecord }) {
                   : "Xác nhận lịch học thử"}
               </Link>
             )}
+            {(record.trangThai === "DA_DE_XUAT" || record.trangThai === "DANG_HOC_THU") && (
+              <Link
+                href={`/gia-dinh/chon-gia-su?ma=${record.ma}`}
+                className={buttonClasses(hocThu ? "secondary" : "default")}
+              >
+                {record.trangThai === "DA_DE_XUAT" ? "So sánh & chọn gia sư →" : "Xem gia sư đã chọn →"}
+              </Link>
+            )}
             {canCancel && (
               <Button
                 variant="destructive-outline"
