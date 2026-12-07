@@ -4,7 +4,6 @@ import {
   Get,
   HttpCode,
   HttpStatus,
-  NotImplementedException,
   Param,
   ParseIntPipe,
   Post,
@@ -31,6 +30,7 @@ import {
 } from '../../common/auth/auth.decorators.js';
 import { ErrorResponseDto } from '../../common/dto/error-response.dto.js';
 import { VaiTro } from '../../common/enums/tai-khoan.enum.js';
+import { ClassesService } from './classes.service.js';
 import {
   ClassDetailDto,
   ClassListResponseDto,
@@ -45,8 +45,6 @@ import {
   RecordTrialResultDto,
   TrialResultResponseDto,
 } from './dto/trial-result.dto.js';
-
-const CHUA_CAI_DAT = 'Chưa cài đặt – logic thuộc task W3-BE2';
 
 const ID_LOP_HOC = {
   name: 'id',
@@ -66,6 +64,8 @@ const CHUA_DANG_NHAP = {
 @ApiTags('Classes')
 @Controller('classes')
 export class ClassesController {
+  constructor(private readonly classesService: ClassesService) {}
+
   @Post()
   @Roles(VaiTro.DIEU_PHOI)
   @ApiCookieAuth()
@@ -95,10 +95,10 @@ export class ClassesController {
       'Yêu cầu không ở DANG_HOC_THU / đã có lớp mở / gia sư không khớp đề xuất đã NHAN (TRANG_THAI_KHONG_HOP_LE); hoặc buổi học thử bị trùng lịch gia sư/học viên S05 (LICH_TRUNG / LICH_TRUNG_DB)',
   })
   create(
-    @Body() _dto: CreateClassDto,
-    @CurrentUser() _user: AuthUser,
-  ): CreateClassResponseDto {
-    throw new NotImplementedException(CHUA_CAI_DAT);
+    @Body() dto: CreateClassDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<CreateClassResponseDto> {
+    return this.classesService.create(dto, user);
   }
 
   @Get()
@@ -125,10 +125,10 @@ export class ClassesController {
     description: 'Vai trò không có quyền xem danh sách lớp học',
   })
   findAll(
-    @Query() _query: ListClassesQueryDto,
-    @CurrentUser() _user: AuthUser,
-  ): ClassListResponseDto {
-    throw new NotImplementedException(CHUA_CAI_DAT);
+    @Query() query: ListClassesQueryDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<ClassListResponseDto> {
+    return this.classesService.findAll(query, user);
   }
 
   @Get(':id')
@@ -162,10 +162,10 @@ export class ClassesController {
     description: 'Không tìm thấy lớp học (QUAN_LY / DIEU_PHOI)',
   })
   findOne(
-    @Param('id', ParseIntPipe) _id: number,
-    @CurrentUser() _user: AuthUser,
-  ): ClassDetailDto {
-    throw new NotImplementedException(CHUA_CAI_DAT);
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: AuthUser,
+  ): Promise<ClassDetailDto> {
+    return this.classesService.findOne(id, user);
   }
 
   @Post(':id/trial-result')
@@ -199,10 +199,10 @@ export class ClassesController {
       'Lớp không ở trạng thái HOC_THU hoặc buổi học thử đã được ghi nhận kết quả trước đó',
   })
   recordTrialResult(
-    @Param('id', ParseIntPipe) _id: number,
-    @Body() _dto: RecordTrialResultDto,
-    @CurrentUser() _user: AuthUser,
-  ): TrialResultResponseDto {
-    throw new NotImplementedException(CHUA_CAI_DAT);
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: RecordTrialResultDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<TrialResultResponseDto> {
+    return this.classesService.recordTrialResult(id, dto, user);
   }
 }

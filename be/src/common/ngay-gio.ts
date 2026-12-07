@@ -7,12 +7,52 @@ export interface KhungGio {
 }
 
 const GIO_PHUT = /^(\d{2}):(\d{2})$/;
+const LECH_MUI_GIO_VN_MS = 7 * 60 * 60 * 1000;
 
 /** 'HH:mm' → số phút từ 00:00. */
 export function phutTrongNgay(gio: string): number {
   const khop = GIO_PHUT.exec(gio);
   if (!khop) throw new BadRequestException(`Giờ không hợp lệ: ${gio}`);
   return Number(khop[1]) * 60 + Number(khop[2]);
+}
+
+/** Cộng thêm số ngày dương/âm vào chuỗi 'YYYY-MM-DD'. */
+export function congNgay(ngay: string, soNgay: number): string {
+  const d = new Date(`${ngay}T00:00:00.000Z`);
+  d.setUTCDate(d.getUTCDate() + soNgay);
+  return d.toISOString().slice(0, 10);
+}
+
+/** 00:00:00 giờ Việt Nam (+07:00) của ngày 'YYYY-MM-DD' → Date UTC. */
+export function dauNgayVietNam(ngay: string): Date {
+  return new Date(
+    new Date(`${ngay}T00:00:00.000Z`).getTime() - LECH_MUI_GIO_VN_MS,
+  );
+}
+
+/** Ngày 'YYYY-MM-DD' + giờ 'HH:mm' (giờ Việt Nam) → Date UTC. */
+export function ngayGioVietNamSangDate(ngay: string, gio: string): Date {
+  return new Date(dauNgayVietNam(ngay).getTime() + phutTrongNgay(gio) * 60_000);
+}
+
+/** Cột TIME(0) (Prisma đọc UTC 1970-01-01) → 'HH:mm'. */
+export function timeSangChuoi(gio: Date): string {
+  const h = String(gio.getUTCHours()).padStart(2, '0');
+  const m = String(gio.getUTCMinutes()).padStart(2, '0');
+  return `${h}:${m}`;
+}
+
+/** 'HH:mm' → Date 1970-01-01 UTC để ghi cột @db.Time(0). */
+export function chuoiSangTime(gio: string): Date {
+  const phut = phutTrongNgay(gio);
+  const h = String(Math.floor(phut / 60)).padStart(2, '0');
+  const m = String(phut % 60).padStart(2, '0');
+  return new Date(`1970-01-01T${h}:${m}:00.000Z`);
+}
+
+/** Kỳ tháng 'YYYY-MM' theo giờ Việt Nam (dùng cho kyThuLao). */
+export function kyThangTaiVietNam(moc: Date): string {
+  return new Date(moc.getTime() + LECH_MUI_GIO_VN_MS).toISOString().slice(0, 7);
 }
 
 /** Cột DATE: 'YYYY-MM-DD' → Date 00:00 UTC, không lệch ngày theo múi giờ máy chủ. */
