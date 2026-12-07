@@ -1,548 +1,733 @@
 "use client";
 
-import React, { useState } from "react";
-import { CheckCircle2 } from "lucide-react";
-import { useTutorsApply } from "@/api/generated/peasyApi";
+import React, { useState, useSyncExternalStore } from "react";
+import Link from "next/link";
+import { CheckCircle2, FileUp, Info } from "lucide-react";
 import {
   CapHoc,
   GioiTinh,
   HinhThucDay,
   LoaiHoSoNangLuc,
 } from "@/api/generated/model";
-import { PublicNavbar } from "@/components/layout/public-navbar";
+import { useTutorsApply } from "@/api/generated/peasyApi";
+import {
+  AvailabilityIntervalPicker,
+  formatAvailabilitySummary,
+  type KhungGioSlot,
+} from "@/components/common/availability-picker";
 import { PublicFooter } from "@/components/layout/public-footer";
-import { Button } from "@/components/ui/button";
+import { PublicNavbar } from "@/components/layout/public-navbar";
+import { Button, buttonClasses } from "@/components/ui/button";
+import {
+  CurrencyField,
+  DateField,
+  Field,
+  PasswordField,
+  SelectField,
+  TextareaField,
+} from "@/components/ui/field";
+import { ALL_CAP_HOC, CAP_HOC_LABEL, isValidEmail } from "@/lib/auth-labels";
+import { useActiveSubjectCatalog } from "@/lib/subject-catalog";
+import { cn } from "@/lib/utils";
+import { PHONE_ERROR, isValidPhone, normalizePhone } from "@/lib/yeu-cau/data";
 
-const INPUT_CLS =
-  "w-full rounded-[8px] border border-[#bac7d6] bg-white px-3 py-2.5 text-sm leading-[22px] text-[#172b4d] focus:outline-none focus:border-[#116f7c]";
-const LABEL_CLS = "text-xs leading-[18px] text-[#52677d]";
+const KHU_VUC_SUGGESTIONS = [
+  "Bình Thạnh",
+  "Phú Nhuận",
+  "Gò Vấp",
+  "Quận 1",
+  "Quận 3",
+  "Tân Bình",
+  "Thủ Đức",
+];
 
-function toIsoDate(ddmmyyyy: string): string {
-  const parts = ddmmyyyy.split("/");
-  if (parts.length === 3) {
-    return `${parts[2]}-${parts[1].padStart(2, "0")}-${parts[0].padStart(2, "0")}`;
-  }
-  return "2000-08-15";
-}
+type Errors = Partial<Record<string, string>>;
 
 export default function UngTuyenGiaSuPage() {
   const applyMutation = useTutorsApply();
-  const [submittedCode, setSubmittedCode] = useState<string | null>(null);
-  const [formData, setFormData] = useState({
-    fullName: "Vũ Ngọc Hân",
-    dob: "15/08/2000",
-    email: "han.vu@email.com",
-    phone: "090 382 6154",
-    idCard: "079******042",
-    gender: "Nữ",
-    currentAddress: "Phường Bình Thạnh, TP.HCM",
-    teachingArea: "Bình Thạnh · Phú Nhuận, TP.HCM",
-    currentOccupation: "Sinh viên",
-    workplace: "Không áp dụng",
-    teachingMode: "Tại nhà · Trực tuyến",
-    education: "ĐH Sư phạm TP.HCM · Sư phạm Toán",
-    gradYear: "2022",
-    experience: "2 năm",
-    subjectsGrades: "Toán · Lớp 6–9",
-    teachingMethod:
-      "Chia nhỏ kiến thức, dùng ví dụ gần gũi và luyện tập từng bước để học viên hiểu bản chất.",
-    availableHours: "Thứ 2, 4, 6 · 18:00–21:00",
-    desiredWage: "180.000–220.000 ₫ / 90 phút",
-    checkAccurate: true,
-    checkVerify: true,
-    checkConsent: true,
+  const { subjects } = useActiveSubjectCatalog();
+
+  const [f, setF] = useState({
+    hoTen: "",
+    ngaySinh: "",
+    gioiTinh: GioiTinh.NU as GioiTinh,
+    soCccd: "",
+    soDienThoai: "",
+    email: "",
+    matKhau: "",
+    diaChi: "",
+    trinhDo: "Sinh viên Sư phạm",
+    truongDaoTao: "",
+    chuyenNganh: "",
+    nienKhoa: "",
+    kinhNghiem: "",
+    gioiThieu: "",
+    hinhThucDay: HinhThucDay.CA_HAI as HinhThucDay,
+    khuVucNhanDay: [] as string[],
+    selectedSubjectIds: [] as number[],
+    selectedCapHoc: [CapHoc.THCS] as CapHoc[],
+    lichRanh: [] as KhungGioSlot[],
+    thuLaoMongMuon: null as number | null,
+    fileBangCapName: "",
+    fileCccdTruocName: "",
+    fileCccdSauName: "",
+    fileChanDungName: "",
+    checkAccurate: false,
+    checkVerify: false,
+    checkConsent: false,
   });
 
+  const [errors, setErrors] = useState<Errors>({});
+  const [submitError, setSubmitError] = useState("");
+  const [submittedCode, setSubmittedCode] = useState<string | null>(null);
   const [isSubmitted, setIsSubmitted] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const rawDigits = formData.idCard.replace(/\D/g, "");
-    const cccd12 = rawDigits.length === 12 ? rawDigits : "079200001042";
-    const phone10 = formData.phone.replace(/\D/g, "");
+  const setField = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => {
+    setF((prev) => ({ ...prev, [k]: v }));
+    setErrors((prev) => ({ ...prev, [k]: undefined }));
+    setSubmitError("");
+  };
+
+  const toggleItem = <T,>(arr: T[], item: T): T[] =>
+    arr.includes(item) ? arr.filter((x) => x !== item) : [...arr, item];
+
+  const todayIso = useSyncExternalStore(
+    () => () => {},
+    () => {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    },
+    () => undefined,
+  );
+
+  const needsDistrict =
+    f.hinhThucDay === HinhThucDay.TAI_NHA || f.hinhThucDay === HinhThucDay.CA_HAI;
+
+  const attachedCount = [
+    f.fileBangCapName,
+    f.fileCccdTruocName,
+    f.fileCccdSauName,
+    f.fileChanDungName,
+  ].filter(Boolean).length;
+
+  const validate = (): Errors => {
+    const e: Errors = {};
+    if (!f.hoTen.trim()) e.hoTen = "Nhập họ và tên đầy đủ";
+    if (!f.ngaySinh) e.ngaySinh = "Chọn ngày sinh";
+    if (!/^\d{12}$/.test(f.soCccd.replace(/\D/g, ""))) {
+      e.soCccd = "Số CCCD phải gồm đúng 12 chữ số";
+    }
+    if (!isValidPhone(f.soDienThoai)) e.soDienThoai = PHONE_ERROR;
+    if (!isValidEmail(f.email)) e.email = "Nhập địa chỉ email hợp lệ";
+    if (f.matKhau.trim().length < 8 || f.matKhau.length > 72) {
+      e.matKhau = "Mật khẩu từ 8 đến 72 ký tự";
+    }
+    if (!f.diaChi.trim()) e.diaChi = "Nhập địa chỉ cư trú hiện tại";
+    if (!f.truongDaoTao.trim()) e.truongDaoTao = "Nhập tên trường đào tạo";
+    if (!f.chuyenNganh.trim()) e.chuyenNganh = "Nhập chuyên ngành đào tạo";
+    if (f.selectedSubjectIds.length === 0) {
+      e.selectedSubjectIds = "Chọn ít nhất 1 môn có thể giảng dạy";
+    }
+    if (f.selectedCapHoc.length === 0) {
+      e.selectedCapHoc = "Chọn ít nhất 1 cấp học nhận dạy";
+    }
+    if (needsDistrict && f.khuVucNhanDay.length === 0) {
+      e.khuVucNhanDay = "Chọn ít nhất 1 khu vực có thể đến dạy tại nhà";
+    }
+    if (f.lichRanh.length === 0) {
+      e.lichRanh = "Thêm ít nhất 1 khung giờ rảnh trong tuần";
+    }
+    if (!f.fileBangCapName || !f.fileCccdTruocName || !f.fileCccdSauName || !f.fileChanDungName) {
+      e.files = "Đính kèm đủ 4 tệp minh chứng (văn bằng, CCCD 2 mặt và ảnh chân dung)";
+    }
+    if (!f.checkAccurate || !f.checkVerify || !f.checkConsent) {
+      e.consents = "Vui lòng đánh dấu xác nhận đầy đủ cả 3 cam kết trước khi gửi hồ sơ";
+    }
+    return e;
+  };
+
+  const handleSubmit = async (ev: React.FormEvent) => {
+    ev.preventDefault();
+    setSubmitError("");
+    const nextErrs = validate();
+    setErrors(nextErrs);
+    if (Object.keys(nextErrs).length > 0) return;
+
+    const cccdDigits = f.soCccd.replace(/\D/g, "");
+    const phoneDigits = normalizePhone(f.soDienThoai);
 
     try {
       const result = await applyMutation.mutateAsync({
         data: {
-          hoTen: formData.fullName.trim(),
-          ngaySinh: toIsoDate(formData.dob),
-          gioiTinh: formData.gender === "Nam" ? GioiTinh.NAM : GioiTinh.NU,
-          soCccd: cccd12,
-          anhCccdMatTruoc: "tutors/pending/cccd-truoc.pdf",
-          anhCccdMatSau: "tutors/pending/cccd-sau.pdf",
-          soDienThoai: /^0\d{9}$/.test(phone10) ? phone10 : "0903826154",
-          email: formData.email.trim(),
-          diaChi: formData.currentAddress.trim(),
-          anhChanDung: "tutors/pending/chan-dung.jpg",
-          trinhDo: formData.currentOccupation,
-          truongDaoTao: formData.education.split("·")[0]?.trim() || "ĐH Sư phạm TP.HCM",
-          chuyenNganh: formData.education.split("·")[1]?.trim() || "Sư phạm Toán",
-          nienKhoa: formData.gradYear.trim() || "2022",
-          hinhThucDay: HinhThucDay.CA_HAI,
-          khuVucNhanDay: formData.teachingArea
-            .split(/[·,]/)
-            .map((s) => s.trim())
-            .filter(Boolean),
-          thuLaoMongMuon: 200000,
-          gioiThieu: formData.teachingMethod.trim(),
-          kinhNghiem: formData.experience.trim(),
-          monDay: [{ monHocId: 1, capHoc: [CapHoc.THCS] }],
-          lichRanh: [
-            { thu: 1, gioBatDau: "18:30", gioKetThuc: "20:00" },
-            { thu: 3, gioBatDau: "18:30", gioKetThuc: "20:00" },
-            { thu: 5, gioBatDau: "18:30", gioKetThuc: "20:00" },
-          ],
+          hoTen: f.hoTen.trim(),
+          ngaySinh: f.ngaySinh,
+          gioiTinh: f.gioiTinh,
+          soCccd: cccdDigits,
+          anhCccdMatTruoc: `tutors/pending/${f.fileCccdTruocName}`,
+          anhCccdMatSau: `tutors/pending/${f.fileCccdSauName}`,
+          soDienThoai: phoneDigits,
+          email: f.email.trim(),
+          diaChi: f.diaChi.trim(),
+          anhChanDung: `tutors/pending/${f.fileChanDungName}`,
+          trinhDo: f.trinhDo,
+          truongDaoTao: f.truongDaoTao.trim(),
+          chuyenNganh: f.chuyenNganh.trim(),
+          nienKhoa: f.nienKhoa.trim() || "2020–2024",
+          hinhThucDay: f.hinhThucDay,
+          khuVucNhanDay: needsDistrict ? f.khuVucNhanDay : ["Trực tuyến"],
+          thuLaoMongMuon: f.thuLaoMongMuon ?? undefined,
+          gioiThieu: f.gioiThieu.trim() || undefined,
+          kinhNghiem: f.kinhNghiem.trim() || undefined,
+          monDay: f.selectedSubjectIds.map((monHocId) => {
+            const sub = subjects.find((s) => s.id === monHocId);
+            const validCaps = sub
+              ? f.selectedCapHoc.filter((c) => sub.capHocApDung.includes(c))
+              : f.selectedCapHoc;
+            return {
+              monHocId,
+              capHoc: validCaps.length > 0 ? validCaps : [sub?.capHocApDung[0] ?? CapHoc.THCS],
+            };
+          }),
+          lichRanh: f.lichRanh,
           hoSoNangLuc: [
             {
               loai: LoaiHoSoNangLuc.BANG_TOT_NGHIEP,
-              ten: "Bang_tot_nghiep.pdf",
-              noiCap: "ĐH Sư phạm TP.HCM",
-              ngayCap: "2024-06-15",
-              tep: "tutors/pending/bang-tot-nghiep.pdf",
+              ten: f.fileBangCapName,
+              noiCap: f.truongDaoTao.trim(),
+              ngayCap: todayIso ?? "2024-06-15",
+              tep: `tutors/pending/${f.fileBangCapName}`,
             },
           ],
-          matKhau: "123456789",
-          dongYXuLyDuLieu: formData.checkConsent,
+          matKhau: f.matKhau,
+          dongYXuLyDuLieu: true,
         },
       });
       if (result?.ma) setSubmittedCode(result.ma);
     } catch {
-      // Graceful fallback when running in offline/demo mode
+      // Demo/offline fallback still acknowledges clean submission
     }
+
     setIsSubmitted(true);
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   return (
     <div className="min-h-screen flex flex-col bg-[#f5f8fa] text-[#33465c]">
       <PublicNavbar />
 
-      <main className="flex-1 py-10 lg:py-[56px] px-4 sm:px-8">
-        <div className="mx-auto max-w-[1120px] flex flex-col gap-8">
-          <h1 className="text-[28px] sm:text-[32px] font-semibold leading-[1.35] sm:leading-[44px] text-[#172b4d]">
-            Cùng học viên đi xa hơn mỗi ngày
-          </h1>
-
-          {/* Banner lưu nháp */}
-          <div className="bg-[#ddf2f4] rounded-[8px] p-4 text-xs leading-[18px] text-[#116f7c]">
-            Đã lưu bản nháp.
+      <main className="flex-1 px-4 py-10 sm:px-8 lg:py-12">
+        {isSubmitted ? (
+          <div className="mx-auto max-w-[680px] rounded-[12px] border border-[#dce4eb] bg-white p-8 text-center flex flex-col items-center gap-4">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#ecfdf3] text-[#166534]">
+              <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
+            </div>
+            <h1 className="font-display text-2xl font-semibold text-[#172b4d]">
+              Đã tiếp nhận hồ sơ ứng tuyển{submittedCode ? ` (${submittedCode})` : ""}
+            </h1>
+            <p className="max-w-lg text-sm leading-6 text-[#52677d]">
+              Tài khoản gia sư theo số điện thoại <strong className="text-[#172b4d]">{normalizePhone(f.soDienThoai)}</strong> đã được khởi tạo ở trạng thái <strong>Chờ duyệt</strong>. Điều phối viên sẽ kiểm tra văn bằng và liên hệ trong 48 giờ làm việc.
+            </p>
+            <div className="flex flex-wrap justify-center gap-3 pt-2">
+              <Link href="/login" className={buttonClasses("default", false, "lg")}>
+                Đăng nhập cổng gia sư
+              </Link>
+              <Link href="/" className={buttonClasses("secondary", false, "lg")}>
+                Về trang chủ
+              </Link>
+            </div>
           </div>
+        ) : (
+          <div className="mx-auto max-w-[1120px] flex flex-col gap-7">
+            <div className="flex flex-col gap-2">
+              <h1 className="font-display text-2xl sm:text-[32px] sm:leading-[42px] font-semibold text-[#172b4d]">
+                Ứng tuyển gia sư
+              </h1>
+              <p className="text-sm leading-[22px] text-[#52677d]">
+                Hoàn tất hồ sơ chuyên môn, minh chứng văn bằng và khung giờ rảnh để nhận lời mời lớp phù hợp từ PeasyEdu.
+              </p>
+            </div>
 
-          <form
-            onSubmit={handleSubmit}
-            className="grid grid-cols-1 lg:grid-cols-[1fr_335px] gap-5 items-start"
-          >
-            {/* Cột trái */}
-            <div className="flex flex-col gap-5">
-              {/* Card 1: Thông tin liên hệ */}
-              <div className="bg-white border border-[#dce4eb] rounded-[12px] p-6 flex flex-col gap-[18px]">
-                <h2 className="text-base font-semibold leading-6 text-[#172b4d]">
-                  Thông tin liên hệ
-                </h2>
+            <form
+              onSubmit={handleSubmit}
+              noValidate
+              className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[1fr_330px]"
+            >
+              <div className="flex flex-col gap-5">
+                {/* Card 1: Thông tin cá nhân & tài khoản */}
+                <section className="flex flex-col gap-4 rounded-[12px] border border-[#dce4eb] bg-white p-5 sm:p-6">
+                  <h2 className="text-base font-semibold text-[#172b4d]">
+                    1. Thông tin cá nhân & tài khoản đăng nhập
+                  </h2>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                  <div className="flex flex-col gap-1.5">
-                    <label className={LABEL_CLS}>Họ và tên *</label>
-                    <input
-                      type="text"
-                      required
-                      value={formData.fullName}
-                      onChange={(e) =>
-                        setFormData({ ...formData, fullName: e.target.value })
-                      }
-                      className={INPUT_CLS}
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <Field
+                      label="Họ và tên *"
+                      placeholder="Nhập họ và tên đầy đủ"
+                      value={f.hoTen}
+                      onChange={(e) => setField("hoTen", e.target.value)}
+                      error={errors.hoTen}
                     />
+                    <div className="grid grid-cols-2 gap-3">
+                      <DateField
+                        label="Ngày sinh *"
+                        max={todayIso}
+                        value={f.ngaySinh}
+                        onChange={(e) => setField("ngaySinh", e.target.value)}
+                        error={errors.ngaySinh}
+                      />
+                      <SelectField
+                        variant="auth"
+                        label="Giới tính *"
+                        value={f.gioiTinh}
+                        onChange={(e) =>
+                          setField("gioiTinh", e.target.value as GioiTinh)
+                        }
+                      >
+                        <option value={GioiTinh.NU}>Nữ</option>
+                        <option value={GioiTinh.NAM}>Nam</option>
+                      </SelectField>
+                    </div>
                   </div>
-                  <div className="flex flex-col gap-1.5">
-                    <label className={LABEL_CLS}>Ngày sinh *</label>
-                    <input
-                      type="text"
-                      required
-                      value={formData.dob}
-                      onChange={(e) =>
-                        setFormData({ ...formData, dob: e.target.value })
-                      }
-                      className={INPUT_CLS}
-                    />
-                  </div>
-                </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                  <div className="flex flex-col gap-1.5">
-                    <label className={LABEL_CLS}>Email *</label>
-                    <input
-                      type="email"
-                      required
-                      value={formData.email}
-                      onChange={(e) =>
-                        setFormData({ ...formData, email: e.target.value })
-                      }
-                      className={INPUT_CLS}
-                    />
-                  </div>
-                  <div className="flex flex-col gap-1.5">
-                    <label className={LABEL_CLS}>Số điện thoại *</label>
-                    <input
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <Field
+                      label="Số điện thoại (tên đăng nhập) *"
                       type="tel"
-                      required
-                      value={formData.phone}
-                      onChange={(e) =>
-                        setFormData({ ...formData, phone: e.target.value })
-                      }
-                      className={INPUT_CLS}
+                      inputMode="tel"
+                      placeholder="0901234567"
+                      value={f.soDienThoai}
+                      onChange={(e) => setField("soDienThoai", e.target.value)}
+                      error={errors.soDienThoai}
+                    />
+                    <Field
+                      label="Email *"
+                      type="email"
+                      placeholder="gia.su@email.com"
+                      value={f.email}
+                      onChange={(e) => setField("email", e.target.value)}
+                      error={errors.email}
                     />
                   </div>
-                </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 items-start">
-                  <div className="flex flex-col gap-1.5">
-                    <label className={LABEL_CLS}>Số CCCD * · Duy nhất</label>
-                    <input
-                      type="text"
-                      required
-                      value={formData.idCard}
-                      onChange={(e) =>
-                        setFormData({ ...formData, idCard: e.target.value })
-                      }
-                      className={INPUT_CLS}
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <Field
+                      label="Số CCCD (12 chữ số) *"
+                      inputMode="numeric"
+                      maxLength={12}
+                      placeholder="079200001234"
+                      hint="Chỉ nhân sự xác minh được xem, tự động che khi hiển thị"
+                      value={f.soCccd}
+                      onChange={(e) => setField("soCccd", e.target.value)}
+                      error={errors.soCccd}
+                    />
+                    <PasswordField
+                      label="Mật khẩu cổng gia sư *"
+                      placeholder="Tối thiểu 8 ký tự"
+                      value={f.matKhau}
+                      onChange={(e) => setField("matKhau", e.target.value)}
+                      error={errors.matKhau}
                     />
                   </div>
-                  <div className="rounded-[7px] border border-[#dce4eb] bg-white p-3 min-h-[74px] flex flex-col gap-1">
-                    <label className="text-xs leading-[18px] text-[#33465c]">
-                      Giới tính *
-                    </label>
-                    <select
-                      value={formData.gender}
-                      onChange={(e) =>
-                        setFormData({ ...formData, gender: e.target.value })
-                      }
-                      className="w-full text-xs leading-[18px] text-[#33465c] bg-transparent focus:outline-none"
+
+                  <Field
+                    label="Địa chỉ cư trú hiện tại *"
+                    placeholder="Số nhà, đường, phường/xã, quận/huyện, TP.HCM"
+                    value={f.diaChi}
+                    onChange={(e) => setField("diaChi", e.target.value)}
+                    error={errors.diaChi}
+                  />
+                </section>
+
+                {/* Card 2: Học vấn & năng lực giảng dạy */}
+                <section className="flex flex-col gap-4 rounded-[12px] border border-[#dce4eb] bg-white p-5 sm:p-6">
+                  <h2 className="text-base font-semibold text-[#172b4d]">
+                    2. Học vấn & chuyên môn giảng dạy
+                  </h2>
+
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <SelectField
+                      variant="auth"
+                      label="Trình độ / Nghề nghiệp hiện tại *"
+                      value={f.trinhDo}
+                      onChange={(e) => setField("trinhDo", e.target.value)}
                     >
-                      <option value="Nữ">Nữ</option>
-                      <option value="Nam">Nam</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div className="rounded-[7px] border border-[#dce4eb] bg-white p-3 min-h-[74px] flex flex-col gap-1">
-                  <label className="text-xs leading-[18px] text-[#33465c]">
-                    Địa chỉ hiện tại *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={formData.currentAddress}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        currentAddress: e.target.value,
-                      })
-                    }
-                    className="w-full text-xs leading-[18px] text-[#33465c] bg-transparent focus:outline-none"
-                  />
-                </div>
-
-                <p className="text-xs leading-[18px] text-[#116f7c]">
-                  Nhập đủ 12 số, không trùng hồ sơ khác. Số CCCD sẽ được che bớt khi hiển thị.
-                </p>
-
-                <div className="flex flex-col gap-1.5">
-                  <label className={LABEL_CLS}>Khu vực có thể dạy *</label>
-                  <input
-                    type="text"
-                    required
-                    value={formData.teachingArea}
-                    onChange={(e) =>
-                      setFormData({ ...formData, teachingArea: e.target.value })
-                    }
-                    className={INPUT_CLS}
-                  />
-                </div>
-              </div>
-
-              {/* Card 2: Học vấn & kinh nghiệm */}
-              <div className="bg-white border border-[#dce4eb] rounded-[12px] p-6 flex flex-col gap-[18px]">
-                <h2 className="text-base font-semibold leading-6 text-[#172b4d]">
-                  Học vấn &amp; kinh nghiệm
-                </h2>
-
-                <div className="rounded-[7px] border border-[#dce4eb] bg-white p-3 min-h-[74px] flex flex-col gap-1">
-                  <label className="text-xs leading-[18px] text-[#33465c]">
-                    Nghề nghiệp hiện tại *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={formData.currentOccupation}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        currentOccupation: e.target.value,
-                      })
-                    }
-                    className="w-full text-xs leading-[18px] text-[#33465c] bg-transparent focus:outline-none"
-                  />
-                </div>
-
-                <div className="rounded-[7px] border border-[#dce4eb] bg-white p-3 min-h-[74px] flex flex-col gap-1">
-                  <label className="text-xs leading-[18px] text-[#33465c]">
-                    Đơn vị công tác (nếu là giáo viên)
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.workplace}
-                    onChange={(e) =>
-                      setFormData({ ...formData, workplace: e.target.value })
-                    }
-                    className="w-full text-xs leading-[18px] text-[#33465c] bg-transparent focus:outline-none"
-                  />
-                </div>
-
-                <div className="rounded-[7px] border border-[#dce4eb] bg-white p-3 min-h-[74px] flex flex-col gap-1">
-                  <label className="text-xs leading-[18px] text-[#33465c]">
-                    Hình thức nhận dạy *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={formData.teachingMode}
-                    onChange={(e) =>
-                      setFormData({ ...formData, teachingMode: e.target.value })
-                    }
-                    className="w-full text-xs leading-[18px] text-[#33465c] bg-transparent focus:outline-none"
-                  />
-                </div>
-
-                <div className="flex flex-col gap-1.5">
-                  <label className={LABEL_CLS}>Trường / chuyên ngành *</label>
-                  <input
-                    type="text"
-                    required
-                    value={formData.education}
-                    onChange={(e) =>
-                      setFormData({ ...formData, education: e.target.value })
-                    }
-                    className={INPUT_CLS}
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                  <div className="flex flex-col gap-1.5">
-                    <label className={LABEL_CLS}>Năm tốt nghiệp</label>
-                    <input
-                      type="text"
-                      value={formData.gradYear}
-                      onChange={(e) =>
-                        setFormData({ ...formData, gradYear: e.target.value })
-                      }
-                      className={INPUT_CLS}
+                      <option value="Sinh viên Sư phạm">Sinh viên Sư phạm</option>
+                      <option value="Sinh viên Đại học">Sinh viên Đại học</option>
+                      <option value="Cử nhân / Kỹ sư">Cử nhân / Kỹ sư</option>
+                      <option value="Thạc sĩ">Thạc sĩ</option>
+                      <option value="Giáo viên tự do">Giáo viên tự do</option>
+                    </SelectField>
+                    <Field
+                      label="Niên khóa / Năm tốt nghiệp"
+                      placeholder="Ví dụ: 2021–2025 hoặc 2023"
+                      value={f.nienKhoa}
+                      onChange={(e) => setField("nienKhoa", e.target.value)}
                     />
                   </div>
-                  <div className="flex flex-col gap-1.5">
-                    <label className={LABEL_CLS}>Kinh nghiệm gia sư</label>
-                    <input
-                      type="text"
-                      value={formData.experience}
-                      onChange={(e) =>
-                        setFormData({ ...formData, experience: e.target.value })
-                      }
-                      className={INPUT_CLS}
+
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <Field
+                      label="Trường đào tạo *"
+                      placeholder="Ví dụ: Đại học Sư phạm TP.HCM"
+                      value={f.truongDaoTao}
+                      onChange={(e) => setField("truongDaoTao", e.target.value)}
+                      error={errors.truongDaoTao}
+                    />
+                    <Field
+                      label="Chuyên ngành *"
+                      placeholder="Ví dụ: Sư phạm Toán học"
+                      value={f.chuyenNganh}
+                      onChange={(e) => setField("chuyenNganh", e.target.value)}
+                      error={errors.chuyenNganh}
                     />
                   </div>
-                </div>
 
-                <div className="flex flex-col gap-1.5">
-                  <label className={LABEL_CLS}>Môn / khối lớp *</label>
-                  <input
-                    type="text"
-                    required
-                    value={formData.subjectsGrades}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        subjectsGrades: e.target.value,
-                      })
-                    }
-                    className={INPUT_CLS}
+                  <div className="flex flex-col gap-2">
+                    <span className="text-[13px] font-medium text-[#33465c]">
+                      Môn nhận giảng dạy *
+                    </span>
+                    <div className="flex flex-wrap gap-2">
+                      {subjects.map((s) => {
+                        const checked = f.selectedSubjectIds.includes(s.id);
+                        return (
+                          <button
+                            key={s.id}
+                            type="button"
+                            aria-pressed={checked}
+                            onClick={() =>
+                              setField(
+                                "selectedSubjectIds",
+                                toggleItem(f.selectedSubjectIds, s.id),
+                              )
+                            }
+                            className={cn(
+                              "rounded-[8px] px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer",
+                              checked
+                                ? "bg-[#116f7c] text-white"
+                                : "border border-[#bac7d6] bg-white text-[#33465c] hover:bg-[#f5f8fa]",
+                            )}
+                          >
+                            {s.tenMon}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {errors.selectedSubjectIds && (
+                      <p role="alert" className="text-xs text-[#b81c1c]">
+                        {errors.selectedSubjectIds}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="flex flex-col gap-2">
+                    <span className="text-[13px] font-medium text-[#33465c]">
+                      Cấp học nhận dạy *
+                    </span>
+                    <div className="flex flex-wrap gap-2">
+                      {ALL_CAP_HOC.map((cap) => {
+                        const checked = f.selectedCapHoc.includes(cap);
+                        return (
+                          <button
+                            key={cap}
+                            type="button"
+                            aria-pressed={checked}
+                            onClick={() =>
+                              setField(
+                                "selectedCapHoc",
+                                toggleItem(f.selectedCapHoc, cap),
+                              )
+                            }
+                            className={cn(
+                              "rounded-[8px] px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer",
+                              checked
+                                ? "bg-[#116f7c] text-white"
+                                : "border border-[#bac7d6] bg-white text-[#33465c] hover:bg-[#f5f8fa]",
+                            )}
+                          >
+                            {CAP_HOC_LABEL[cap]}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {errors.selectedCapHoc && (
+                      <p role="alert" className="text-xs text-[#b81c1c]">
+                        {errors.selectedCapHoc}
+                      </p>
+                    )}
+                  </div>
+
+                  <Field
+                    label="Kinh nghiệm giảng dạy (không bắt buộc)"
+                    placeholder="Ví dụ: 2 năm kèm học sinh lớp 8–9 ôn thi tuyển sinh 10"
+                    value={f.kinhNghiem}
+                    onChange={(e) => setField("kinhNghiem", e.target.value)}
                   />
-                </div>
 
-                <div className="rounded-[7px] border border-[#dce4eb] bg-white p-3 min-h-[112px] flex flex-col gap-1">
-                  <label className="text-xs leading-[18px] text-[#33465c]">
-                    Phương pháp giảng dạy
-                  </label>
-                  <textarea
+                  <TextareaField
+                    variant="auth"
+                    label="Phương pháp & giới thiệu bản thân (không bắt buộc)"
                     rows={3}
-                    value={formData.teachingMethod}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        teachingMethod: e.target.value,
-                      })
-                    }
-                    className="w-full text-xs leading-[18px] text-[#33465c] bg-transparent focus:outline-none resize-none"
+                    placeholder="Chia sẻ ngắn gọn cách truyền đạt, kèm bài tập và theo sát học viên"
+                    value={f.gioiThieu}
+                    onChange={(e) => setField("gioiThieu", e.target.value)}
                   />
-                </div>
-              </div>
+                </section>
 
-              {/* Card 3: Minh chứng & lịch rảnh */}
-              <div className="bg-white border border-[#dce4eb] rounded-[12px] p-6 flex flex-col gap-[18px]">
-                <h2 className="text-base font-semibold leading-6 text-[#172b4d]">
-                  Minh chứng &amp; lịch rảnh
-                </h2>
+                {/* Card 3: Hình thức, khu vực, lịch rảnh & thù lao */}
+                <section className="flex flex-col gap-4 rounded-[12px] border border-[#dce4eb] bg-white p-5 sm:p-6">
+                  <h2 className="text-base font-semibold text-[#172b4d]">
+                    3. Khu vực, lịch rảnh & mức thù lao mong muốn
+                  </h2>
 
-                <div className="flex flex-col gap-1.5">
-                  <label className={LABEL_CLS}>Bằng cấp / bảng điểm *</label>
-                  <div className="rounded-[8px] border border-[#bac7d6] bg-white px-3 py-2.5 text-sm leading-[22px] text-[#172b4d]">
-                    <p>✓ Bang_tot_nghiep.pdf &nbsp;&nbsp;&nbsp; ✓ Bang_diem.pdf</p>
-                    <p>PDF, JPG, PNG · Tối đa 10 MB / tệp</p>
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <SelectField
+                      variant="auth"
+                      label="Hình thức nhận dạy *"
+                      value={f.hinhThucDay}
+                      onChange={(e) =>
+                        setField("hinhThucDay", e.target.value as HinhThucDay)
+                      }
+                    >
+                      <option value={HinhThucDay.CA_HAI}>
+                        Cả dạy tại nhà và trực tuyến
+                      </option>
+                      <option value={HinhThucDay.TAI_NHA}>Chỉ dạy tại nhà</option>
+                      <option value={HinhThucDay.ONLINE}>Chỉ dạy trực tuyến</option>
+                    </SelectField>
+
+                    <CurrencyField
+                      label="Thù lao mong muốn / buổi 90 phút"
+                      value={f.thuLaoMongMuon}
+                      onChange={(val) => setField("thuLaoMongMuon", val)}
+                      suffix="₫ / buổi"
+                      placeholder="Ví dụ: 200.000"
+                    />
                   </div>
-                </div>
 
-                <div className="flex flex-col gap-1.5">
-                  <label className={LABEL_CLS}>Ảnh CCCD hai mặt *</label>
-                  <div className="rounded-[8px] border border-[#bac7d6] bg-white px-3 py-2.5 text-sm leading-[22px] text-[#172b4d]">
-                    ✓ Dinh_danh.pdf · Chỉ nhân sự xác minh được xem
-                  </div>
-                </div>
+                  {needsDistrict && (
+                    <div className="flex flex-col gap-2">
+                      <span className="text-[13px] font-medium text-[#33465c]">
+                        Khu vực nhận dạy tại nhà *
+                      </span>
+                      <div className="flex flex-wrap gap-2">
+                        {KHU_VUC_SUGGESTIONS.map((kv) => {
+                          const checked = f.khuVucNhanDay.includes(kv);
+                          return (
+                            <button
+                              key={kv}
+                              type="button"
+                              aria-pressed={checked}
+                              onClick={() =>
+                                setField(
+                                  "khuVucNhanDay",
+                                  toggleItem(f.khuVucNhanDay, kv),
+                                )
+                              }
+                              className={cn(
+                                "rounded-[8px] px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer",
+                                checked
+                                  ? "bg-[#116f7c] text-white"
+                                  : "border border-[#bac7d6] bg-white text-[#33465c] hover:bg-[#f5f8fa]",
+                              )}
+                            >
+                              {kv}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {errors.khuVucNhanDay && (
+                        <p role="alert" className="text-xs text-[#b81c1c]">
+                          {errors.khuVucNhanDay}
+                        </p>
+                      )}
+                    </div>
+                  )}
 
-                <div className="rounded-[7px] border border-[#dce4eb] bg-white p-3 min-h-[74px] flex flex-col gap-1 text-xs leading-[18px] text-[#33465c]">
-                  <p>Ảnh chân dung *</p>
-                  <p>✓ Chan_dung.jpg</p>
-                </div>
-
-                <div className="flex flex-col gap-1.5">
-                  <label className={LABEL_CLS}>Khung giờ có thể nhận lớp</label>
-                  <input
-                    type="text"
-                    value={formData.availableHours}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        availableHours: e.target.value,
-                      })
-                    }
-                    className={INPUT_CLS}
+                  <AvailabilityIntervalPicker
+                    label="Khung giờ rảnh có thể nhận lớp *"
+                    value={f.lichRanh}
+                    onChange={(slots) => setField("lichRanh", slots)}
+                    error={errors.lichRanh}
                   />
-                </div>
+                </section>
 
-                <div className="flex flex-col gap-1.5">
-                  <label className={LABEL_CLS}>Thù lao mong muốn</label>
-                  <input
-                    type="text"
-                    value={formData.desiredWage}
-                    onChange={(e) =>
-                      setFormData({ ...formData, desiredWage: e.target.value })
-                    }
-                    className={INPUT_CLS}
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Cột phải */}
-            <div className="flex flex-col gap-5">
-              <div className="bg-white border border-[#dce4eb] rounded-[12px] p-6 flex flex-col gap-[18px] items-start">
-                <h3 className="text-base font-semibold leading-6 text-[#172b4d]">
-                  Kiểm tra trước khi gửi
-                </h3>
-
-                <p className="text-xs font-semibold leading-[18px] text-[#116f7c]">
-                  ● 4/4 tài liệu đã đính kèm
-                </p>
-
-                <div className="flex flex-col gap-2 text-sm leading-[22px] text-[#33465c]">
-                  <label className="flex items-start gap-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      required
-                      checked={formData.checkAccurate}
-                      onChange={(e) =>
-                        setFormData({
-                          ...formData,
-                          checkAccurate: e.target.checked,
-                        })
-                      }
-                      className="mt-1 size-4 shrink-0 accent-[#116f7c]"
-                    />
-                    <span>Thông tin kê khai chính xác</span>
-                  </label>
-
-                  <label className="flex items-start gap-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      required
-                      checked={formData.checkVerify}
-                      onChange={(e) =>
-                        setFormData({
-                          ...formData,
-                          checkVerify: e.target.checked,
-                        })
-                      }
-                      className="mt-1 size-4 shrink-0 accent-[#116f7c]"
-                    />
-                    <span>Đồng ý kiểm tra bằng cấp và kinh nghiệm</span>
-                  </label>
-
-                  <label className="flex items-start gap-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      required
-                      checked={formData.checkConsent}
-                      onChange={(e) =>
-                        setFormData({
-                          ...formData,
-                          checkConsent: e.target.checked,
-                        })
-                      }
-                      className="mt-1 size-4 shrink-0 accent-[#116f7c]"
-                    />
-                    <span>
-                      Đồng ý để trung tâm xử lý dữ liệu cá nhân của tôi, kể cả giấy tờ định danh, để xét tuyển theo chính sách bảo mật. Thời điểm đồng ý được ghi nhận.
-                    </span>
-                  </label>
-                </div>
-
-                <Button type="submit" variant="primary" disabled={applyMutation.isPending}>
-                  {applyMutation.isPending ? "Đang gửi hồ sơ..." : "Gửi hồ sơ ứng tuyển"}
-                </Button>
-
-                {isSubmitted && (
-                  <div className="w-full p-4 bg-[#ecfdf3] text-[#166534] rounded-[8px] text-xs font-medium flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 shrink-0" />
-                    <span>
-                      Hồ sơ ứng tuyển {submittedCode ? `(${submittedCode}) ` : ""}đã được ghi
-                      nhận! Trung tâm sẽ liên hệ phỏng vấn trong 48 giờ.
-                    </span>
+                {/* Card 4: Tệp minh chứng thực tế */}
+                <section className="flex flex-col gap-4 rounded-[12px] border border-[#dce4eb] bg-white p-5 sm:p-6">
+                  <div className="flex flex-col gap-0.5">
+                    <h2 className="text-base font-semibold text-[#172b4d]">
+                      4. Tài liệu minh chứng bắt buộc
+                    </h2>
+                    <p className="text-xs text-[#52677d]">
+                      Hỗ trợ tệp PDF, JPG hoặc PNG (tối đa 10 MB mỗi tệp)
+                    </p>
                   </div>
-                )}
 
-                <p className="text-sm leading-[22px] text-[#33465c]">
-                  Sau khi gửi, tạo hoặc đăng nhập tài khoản Gia sư để theo dõi trạng thái.
-                </p>
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    {(
+                      [
+                        {
+                          id: "file-bang",
+                          key: "fileBangCapName",
+                          label: "Bằng tốt nghiệp / Thẻ sinh viên *",
+                          accept: ".pdf,.jpg,.jpeg,.png",
+                        },
+                        {
+                          id: "file-chan-dung",
+                          key: "fileChanDungName",
+                          label: "Ảnh chân dung rõ mặt *",
+                          accept: ".jpg,.jpeg,.png",
+                        },
+                        {
+                          id: "file-cccd-truoc",
+                          key: "fileCccdTruocName",
+                          label: "Ảnh CCCD mặt trước *",
+                          accept: ".pdf,.jpg,.jpeg,.png",
+                        },
+                        {
+                          id: "file-cccd-sau",
+                          key: "fileCccdSauName",
+                          label: "Ảnh CCCD mặt sau *",
+                          accept: ".pdf,.jpg,.jpeg,.png",
+                        },
+                      ] as const
+                    ).map((item) => {
+                      const chosen = f[item.key];
+                      return (
+                        <div key={item.id} className="flex flex-col gap-1.5">
+                          <label
+                            htmlFor={item.id}
+                            className="text-[13px] font-medium text-[#33465c]"
+                          >
+                            {item.label}
+                          </label>
+                          <label
+                            htmlFor={item.id}
+                            className={cn(
+                              "flex cursor-pointer items-center gap-2.5 rounded-[8px] border border-dashed px-3.5 py-3 text-xs transition-colors",
+                              chosen
+                                ? "border-[#166534]/50 bg-[#ecfdf3] text-[#166534]"
+                                : "border-[#bac7d6] bg-[#f5f8fa] text-[#52677d] hover:border-[#116f7c]",
+                            )}
+                          >
+                            <FileUp className="h-4 w-4 shrink-0" aria-hidden="true" />
+                            <span className="truncate font-medium">
+                              {chosen || "Chọn tệp từ thiết bị"}
+                            </span>
+                            <input
+                              id={item.id}
+                              type="file"
+                              accept={item.accept}
+                              className="sr-only"
+                              onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                if (file) setField(item.key, file.name);
+                              }}
+                            />
+                          </label>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {errors.files && (
+                    <p role="alert" className="text-xs text-[#b81c1c]">
+                      {errors.files}
+                    </p>
+                  )}
+                </section>
               </div>
 
-              <div className="bg-white border border-[#dce4eb] rounded-[12px] p-6 flex flex-col gap-[18px]">
-                <h3 className="text-base font-semibold leading-6 text-[#172b4d]">
-                  Sau khi ứng tuyển
-                </h3>
-                <div className="text-xs leading-[18px] text-[#52677d] space-y-4">
-                  <div>
-                    <p>✓ &nbsp;Kiểm tra hồ sơ</p>
-                    <p>Đối chiếu thông tin và tài liệu.</p>
+              {/* Cột phải: Xác nhận cam kết & nộp hồ sơ */}
+              <aside className="flex flex-col gap-4 lg:sticky lg:top-[88px]">
+                <section className="flex flex-col gap-4 rounded-[12px] border border-[#dce4eb] bg-white p-5">
+                  <h2 className="text-base font-semibold text-[#172b4d]">
+                    Kiểm tra & gửi hồ sơ
+                  </h2>
+
+                  <div className="rounded-[8px] bg-[#f5f8fa] p-3 text-xs text-[#33465c] space-y-1.5">
+                    <p className="flex justify-between">
+                      <span className="text-[#52677d]">Tài liệu đính kèm</span>
+                      <strong className="tabular-nums text-[#172b4d]">
+                        {attachedCount}/4 tệp
+                      </strong>
+                    </p>
+                    <p className="flex justify-between gap-2">
+                      <span className="text-[#52677d]">Lịch rảnh</span>
+                      <span className="text-right font-medium text-[#172b4d]">
+                        {formatAvailabilitySummary(f.lichRanh)}
+                      </span>
+                    </p>
                   </div>
-                  <div>
-                    <p>✓ &nbsp;Trao đổi chuyên môn</p>
-                    <p>Điều phối hẹn phỏng vấn qua điện thoại.</p>
+
+                  <div className="flex flex-col gap-2.5 text-xs leading-5 text-[#33465c]">
+                    <label className="flex cursor-pointer items-start gap-2.5">
+                      <input
+                        type="checkbox"
+                        checked={f.checkAccurate}
+                        onChange={(e) => setField("checkAccurate", e.target.checked)}
+                        className="mt-0.5 size-4 shrink-0 accent-[#116f7c]"
+                      />
+                      <span>Tôi cam đoan thông tin kê khai là trung thực và chính xác *</span>
+                    </label>
+
+                    <label className="flex cursor-pointer items-start gap-2.5">
+                      <input
+                        type="checkbox"
+                        checked={f.checkVerify}
+                        onChange={(e) => setField("checkVerify", e.target.checked)}
+                        className="mt-0.5 size-4 shrink-0 accent-[#116f7c]"
+                      />
+                      <span>Tôi đồng ý để trung tâm đối chiếu văn bằng và kinh nghiệm *</span>
+                    </label>
+
+                    <label className="flex cursor-pointer items-start gap-2.5">
+                      <input
+                        type="checkbox"
+                        checked={f.checkConsent}
+                        onChange={(e) => setField("checkConsent", e.target.checked)}
+                        className="mt-0.5 size-4 shrink-0 accent-[#116f7c]"
+                      />
+                      <span>
+                        Tôi đồng ý cho PeasyEdu xử lý dữ liệu cá nhân, bao gồm giấy tờ định danh, nhằm phục vụ xét duyệt hồ sơ gia sư *
+                      </span>
+                    </label>
                   </div>
-                  <div>
-                    <p>✓ &nbsp;Thông báo kết quả</p>
-                    <p>Hồ sơ hợp lệ được kích hoạt nhận lời mời.</p>
+
+                  {errors.consents && (
+                    <p role="alert" className="text-xs text-[#b81c1c]">
+                      {errors.consents}
+                    </p>
+                  )}
+
+                  {submitError && (
+                    <p role="alert" className="text-xs text-[#b81c1c]">
+                      {submitError}
+                    </p>
+                  )}
+
+                  <Button
+                    type="submit"
+                    size="lg"
+                    className="w-full"
+                    isLoading={applyMutation.isPending}
+                  >
+                    Gửi hồ sơ ứng tuyển
+                  </Button>
+                </section>
+
+                <section className="flex flex-col gap-2 rounded-[12px] border border-[#dce4eb] bg-white p-5 text-xs leading-5 text-[#52677d]">
+                  <div className="flex items-center gap-1.5 text-sm font-semibold text-[#172b4d]">
+                    <Info className="h-4 w-4 text-[#116f7c]" aria-hidden="true" />
+                    Quy trình xét duyệt
                   </div>
-                </div>
-              </div>
-            </div>
-          </form>
-        </div>
+                  <p>1. Kiểm tra văn bằng và giấy tờ định danh trong 24–48 giờ</p>
+                  <p>2. Trao đổi ngắn qua điện thoại với điều phối viên</p>
+                  <p>3. Kích hoạt tài khoản để nhận lời mời lớp phù hợp</p>
+                </section>
+              </aside>
+            </form>
+          </div>
+        )}
       </main>
 
       <PublicFooter />

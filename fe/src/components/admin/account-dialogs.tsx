@@ -14,7 +14,7 @@ import {
   useUsersUpdate,
 } from "@/api/generated/peasyApi";
 import { Button } from "@/components/ui/button";
-import { Field, SelectField, TextareaField } from "@/components/ui/field";
+import { Field, SelectField } from "@/components/ui/field";
 import { Modal } from "@/components/ui/modal";
 import { Notice } from "@/components/ui/notice";
 import { extractApiError } from "@/lib/api-error";
@@ -369,18 +369,12 @@ export function LockDialog({
   const removeMutation = useUsersRemove();
   const updateMutation = useUsersUpdate();
 
-  const [reason, setReason] = useState("");
   const [error, setError] = useState("");
-
   const busy = removeMutation.isPending || updateMutation.isPending;
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
-    if (!unlock && !reason.trim()) {
-      setError("Vui lòng nhập lý do thao tác.");
-      return;
-    }
-
+    setError("");
     try {
       if (unlock) {
         await updateMutation.mutateAsync({
@@ -394,7 +388,7 @@ export function LockDialog({
         queryKey: getUsersFindAllQueryKey(),
       });
       onDone(
-        `${account.tenDangNhap} · ${account.hoTen}: ${unlock ? "đã mở khóa" : "đã khóa"}.`,
+        `${account.tenDangNhap} — ${account.hoTen}: ${unlock ? "đã mở khóa" : "đã khóa truy cập"}`,
       );
     } catch (err) {
       const parsed = extractApiError(
@@ -407,43 +401,33 @@ export function LockDialog({
 
   return (
     <Modal
-      title={`${unlock ? "Mở khóa" : "Khóa"} tài khoản ${account.hoTen}?`}
+      title={`${unlock ? "Mở khóa" : "Khóa"} tài khoản ${account.hoTen}`}
       onClose={onClose}
     >
-      <form onSubmit={onSubmit} noValidate className="flex flex-col gap-[18px]">
+      <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
         <Notice tone={unlock ? "info" : "warning"}>
-          <span className="block">
-            {account.maDoiTuong ?? account.tenDangNhap} · {account.hoTen} ·{" "}
-            {VAI_TRO_LABEL[account.vaiTro]}
+          <span className="block font-semibold">
+            {account.maDoiTuong ?? account.tenDangNhap} — {account.hoTen} (
+            {VAI_TRO_LABEL[account.vaiTro]})
           </span>
           {unlock
-            ? "Tài khoản sẽ đăng nhập lại được sau khi mở khóa."
-            : "Tài khoản không thể đăng nhập sau khi khóa. Các lớp đang vận hành không tự kết thúc."}
+            ? "Tài khoản sẽ có thể đăng nhập trở lại ngay sau khi mở khóa."
+            : "Tài khoản sẽ bị đăng xuất và không thể đăng nhập sau khi khóa. Các lớp đang vận hành không tự kết thúc."}
         </Notice>
-        <TextareaField
-          label={unlock ? "Lý do thao tác (không bắt buộc)" : "Lý do thao tác"}
-          value={reason}
-          error={error}
-          placeholder="Rà soát quyền truy cập theo yêu cầu quản trị."
-          onChange={(e) => {
-            setReason(e.target.value);
-            setError("");
-          }}
-        />
-        <div className="flex gap-3">
+
+        {error && <Notice tone="error">{error}</Notice>}
+
+        <div className="flex justify-end gap-2.5 pt-1">
+          <Button variant="secondary" onClick={onClose} disabled={busy}>
+            Hủy
+          </Button>
           <Button
             type="submit"
-            disabled={busy}
-            variant={unlock ? "primary" : "danger"}
+            isLoading={busy}
+            variant={unlock ? "default" : "destructive"}
+            data-autofocus
           >
-            {busy
-              ? "Đang xử lý…"
-              : unlock
-                ? "Xác nhận mở khóa"
-                : "Xác nhận khóa"}
-          </Button>
-          <Button variant="secondary" onClick={onClose}>
-            Hủy
+            {unlock ? "Xác nhận mở khóa" : "Xác nhận khóa"}
           </Button>
         </div>
       </form>

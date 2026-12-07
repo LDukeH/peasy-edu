@@ -7,17 +7,12 @@ import { useEffect, useState, type FormEvent } from "react";
 import { getAuthMeQueryKey, useAuthLogin } from "@/api/generated/peasyApi";
 import { BrandPanel, LoginLearningPhoto } from "@/components/auth/brand-panel";
 import { Button } from "@/components/ui/button";
-import { Field } from "@/components/ui/field";
+import { Field, PasswordField } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
 import { useAuthSession } from "@/hooks/use-auth-session";
 import { extractApiError } from "@/lib/api-error";
 import { writeCachedUser } from "@/lib/auth-cache";
-import {
-  homeForRole,
-  mapUserDtoToProfile,
-  normalizePhone,
-} from "@/lib/auth-labels";
-import { useAuthStore } from "@/stores/auth-store";
+import { homeForRole, normalizePhone } from "@/lib/auth-labels";
 
 interface Errors {
   username?: string;
@@ -68,7 +63,6 @@ export default function LoginPage() {
       });
       writeCachedUser(loggedInUser, { persistent: remember });
       queryClient.setQueryData(getAuthMeQueryKey(), loggedInUser);
-      useAuthStore.getState().setUser(mapUserDtoToProfile(loggedInUser));
       router.replace(homeForRole(loggedInUser.vaiTro));
     } catch (err) {
       const parsed = extractApiError(
@@ -84,9 +78,9 @@ export default function LoginPage() {
       <BrandPanel widthClass="lg:w-[650px]" gapClass="gap-9">
         <div className="flex flex-col gap-[18px]">
           <h2 className="text-[32px] font-semibold leading-[44px] lg:text-[40px] lg:leading-[52px]">
-            Một nơi để kết nối.
+            Một nơi để kết nối,
             <br />
-            Một hành trình tiến bộ.
+            một hành trình tiến bộ
           </h2>
           <p className="text-base leading-6 text-[#c5d0da]">
             Theo dõi lịch học, báo cáo và tiến bộ của con ở một nơi.
@@ -94,7 +88,7 @@ export default function LoginPage() {
         </div>
         <LoginLearningPhoto />
         <p className="text-xs leading-[18px] text-[#c5d0da]">
-          PeasyEdu · Đồng hành cùng gia đình và gia sư.
+          PeasyEdu · Đồng hành cùng gia đình và gia sư
         </p>
       </BrandPanel>
 
@@ -115,7 +109,7 @@ export default function LoginPage() {
           {info && <Notice tone="info">{info}</Notice>}
 
           <Field
-            label="Số điện thoại * (tên đăng nhập)"
+            label="Số điện thoại hoặc tên đăng nhập *"
             type="text"
             autoComplete="username"
             placeholder="090 123 4567 hoặc quanly01"
@@ -123,9 +117,8 @@ export default function LoginPage() {
             error={errors.username}
             onChange={(e) => setUsername(e.target.value)}
           />
-          <Field
+          <PasswordField
             label="Mật khẩu *"
-            type="password"
             autoComplete="current-password"
             placeholder="••••••••"
             value={password}
@@ -146,17 +139,23 @@ export default function LoginPage() {
             <button
               type="button"
               onClick={() =>
-                setInfo("Tính năng khôi phục mật khẩu sẽ có ở bước sau.")
+                setInfo(
+                  "Vui lòng liên hệ trung tâm qua 028 3822 0123 để được hỗ trợ đặt lại mật khẩu.",
+                )
               }
-              className="cursor-pointer text-xs leading-[18px] text-[#116f7c] hover:underline"
+              className="cursor-pointer text-xs leading-[18px] text-[#116f7c] hover:underline focus-visible:outline-2 focus-visible:outline-[#116f7c] focus-visible:outline-offset-2 rounded"
             >
               Quên mật khẩu?
             </button>
           </div>
 
           <div>
-            <Button type="submit" disabled={loginMutation.isPending}>
-              {loginMutation.isPending ? "Đang đăng nhập…" : "Đăng nhập →"}
+            <Button
+              type="submit"
+              isLoading={loginMutation.isPending}
+              disabled={loginMutation.isPending}
+            >
+              {loginMutation.isPending ? "Đang đăng nhập…" : "Đăng nhập"}
             </Button>
           </div>
 

@@ -7,7 +7,7 @@ import { useProposalsFindMyInvitations, useTutorsFindMe } from "@/api/generated/
 import { PhanHoiDeXuatGiaSu } from "@/api/generated/model";
 import { useAuthSession } from "@/hooks/use-auth-session";
 import { isMockingEnabled } from "@/mocks/init";
-import { Button } from "@/components/ui/button";
+import { buttonClasses } from "@/components/ui/button";
 import { formatDateTimeVN, formatKhungGioList } from "@/lib/matching-helpers";
 import { MOCK_TUTOR_DETAILS, TRANG_THAI_GIA_SU_LABEL } from "@/lib/tutor-helpers";
 import { gopKhungGio } from "@/lib/yeu-cau/data";
@@ -82,13 +82,6 @@ export default function TutorOverviewPage() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
-      {/* Breadcrumb */}
-      <div className="text-xs font-medium text-[#52677d] flex items-center gap-1.5">
-        <span>Gia sư</span>
-        <span>/</span>
-        <span className="font-semibold text-[#10213a]">Tổng quan</span>
-      </div>
-
       {/* Greeting Row */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1">
@@ -173,10 +166,11 @@ export default function TutorOverviewPage() {
             </div>
 
             <div>
-              <Link href="/gia-su/ho-so#lich-ranh">
-                <Button variant="outline" className="border-[#dce4eb] text-[#33465c] font-semibold">
-                  Xem lịch rảnh hàng tuần
-                </Button>
+              <Link
+                href="/gia-su/ho-so#lich-ranh"
+                className={buttonClasses("secondary")}
+              >
+                Xem lịch rảnh hàng tuần
               </Link>
             </div>
           </div>
@@ -224,10 +218,11 @@ export default function TutorOverviewPage() {
                   </p>
 
                   <div>
-                    <Link href={`/gia-su/loi-moi/chi-tiet?id=${latestMockInv.proposal.id}`}>
-                      <Button className="bg-[#116f7c] hover:bg-[#0e5c66] text-white font-semibold">
-                        Xem lời mời
-                      </Button>
+                    <Link
+                      href={`/gia-su/loi-moi/chi-tiet?id=${latestMockInv.proposal.id}`}
+                      className={buttonClasses("default")}
+                    >
+                      Xem lời mời
                     </Link>
                   </div>
                 </>
@@ -264,10 +259,11 @@ export default function TutorOverviewPage() {
                 <p className="text-xs text-[#52677d] leading-relaxed">{latestApiInv.yeuCau.mucTieu}</p>
 
                 <div>
-                  <Link href={`/gia-su/loi-moi/chi-tiet?id=${latestApiInv.id}`}>
-                    <Button className="bg-[#116f7c] hover:bg-[#0e5c66] text-white font-semibold">
-                      Xem lời mời
-                    </Button>
+                  <Link
+                    href={`/gia-su/loi-moi/chi-tiet?id=${latestApiInv.id}`}
+                    className={buttonClasses("default")}
+                  >
+                    Xem lời mời
                   </Link>
                 </div>
               </>
@@ -309,11 +305,14 @@ export default function TutorOverviewPage() {
               ))}
             </div>
 
-            <Link href="/gia-su/ho-so#lich-ranh" className="block pt-1">
-              <Button className="w-full bg-[#116f7c] hover:bg-[#0e5c66] text-white font-semibold">
+            <div className="pt-1">
+              <Link
+                href="/gia-su/ho-so#lich-ranh"
+                className={cn(buttonClasses("default"), "w-full")}
+              >
                 Cập nhật hồ sơ &amp; lịch rảnh
-              </Button>
-            </Link>
+              </Link>
+            </div>
           </div>
 
           {/* Cập nhật gần đây */}

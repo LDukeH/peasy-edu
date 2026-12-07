@@ -1,7 +1,7 @@
 import React from "react";
 import Link from "next/link";
 import { FolderOpen } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClasses } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 export interface EmptyStateProps {
@@ -26,29 +26,30 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        "flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-card/60 p-10 text-center transition-all",
+        "flex flex-col items-center justify-center rounded-[12px] border border-[#dce4eb] bg-white p-10 text-center",
         className,
       )}
     >
-      <div className="flex h-16 w-16 items-center justify-center rounded-full bg-secondary/80 text-primary mb-4 shadow-inner">
-        {icon || <FolderOpen className="h-8 w-8 text-primary/80" />}
+      <div className="mb-3.5 flex h-12 w-12 items-center justify-center rounded-full bg-[#eaf7fa] text-[#116f7c]">
+        {icon || <FolderOpen className="h-6 w-6 text-[#116f7c]" aria-hidden="true" />}
       </div>
-      <h3 className="text-base font-bold text-foreground mb-1">{title}</h3>
+      <h3 className="mb-1 text-base font-semibold text-[#172b4d]">{title}</h3>
       {description && (
-        <p className="max-w-md text-sm text-muted-foreground mb-6 leading-relaxed">
+        <p className="mb-5 max-w-md text-sm leading-relaxed text-[#52677d]">
           {description}
         </p>
       )}
       {action && (
         <div>
           {action.href ? (
-            <Link href={action.href}>
-              <Button variant="default" size="sm">
-                {action.label}
-              </Button>
+            <Link
+              href={action.href}
+              className={buttonClasses("default", false, "default")}
+            >
+              {action.label}
             </Link>
           ) : (
-            <Button variant="default" size="sm" onClick={action.onClick}>
+            <Button variant="default" onClick={action.onClick}>
               {action.label}
             </Button>
           )}

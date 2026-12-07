@@ -24,11 +24,13 @@ import { isMockingEnabled } from "@/mocks/init";
 import {
   KetQuaDuyetGiaSu,
   TrangThaiGiaSu,
+  VaiTro,
   type TutorDetailDto,
 } from "@/api/generated/model";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { Notice } from "@/components/ui/notice";
+import { useAuthSession } from "@/hooks/use-auth-session";
 import { formatVND } from "@/lib/utils";
 import {
   DAY_COLUMNS,
@@ -52,8 +54,14 @@ const VERIFICATION_CHECKLIST = [
 ];
 
 export default function TutorDetailView() {
+  const { user } = useAuthSession();
+  const isReadOnlyManager = user?.vaiTro === VaiTro.QUAN_LY;
   const searchParams = useSearchParams();
-  const tutorId = Number(searchParams.get("id")) || 36;
+  const parsedIdFromMa = Number(
+    (searchParams.get("ma") ?? "").replace(/\D+/g, ""),
+  );
+  const tutorId =
+    Number(searchParams.get("id")) || parsedIdFromMa || 36;
   const queryClient = useQueryClient();
 
   const { data: apiTutor, isLoading } = useTutorsFindOne(tutorId, {
@@ -195,20 +203,8 @@ export default function TutorDetailView() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
-      {/* Breadcrumb & Back */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="text-xs font-medium text-[#52677d] flex items-center gap-1.5">
-          <Link href="/dieu-phoi" className="hover:text-[#116f7c] transition-colors">
-            Điều phối
-          </Link>
-          <span>/</span>
-          <Link href="/dieu-phoi/gia-su" className="hover:text-[#116f7c] transition-colors">
-            Hồ sơ gia sư
-          </Link>
-          <span>/</span>
-          <span className="font-semibold text-[#10213a]">{tutor.ma}</span>
-        </div>
-
+      {/* Back link */}
+      <div>
         <Link
           href="/dieu-phoi/gia-su"
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#33465c] hover:text-[#116f7c] transition-colors"
@@ -440,7 +436,7 @@ export default function TutorDetailView() {
                     <p className="font-semibold text-[#116f7c]">✓ Đã phê duyệt hồ sơ</p>
                     <p className="text-[#52677d]">
                       {tutor.nguoiDuyet ?? "Phạm Ngọc Linh"} xác nhận đạt chuẩn ·{" "}
-                      {formatDateShortVN(tutor.ngayDuyet ?? new Date().toISOString())}
+                      {formatDateShortVN(tutor.ngayDuyet ?? tutor.ngayUngTuyen)}
                     </p>
                   </div>
                 )}
@@ -485,8 +481,9 @@ export default function TutorDetailView() {
                       <input
                         type="checkbox"
                         checked={checked}
+                        disabled={isReadOnlyManager}
                         onChange={() => toggleChecklist(item.id)}
-                        className="mt-0.5 h-4 w-4 rounded border-[#cbd5e1] accent-[#116f7c] cursor-pointer"
+                        className="mt-0.5 h-4 w-4 rounded border-[#cbd5e1] accent-[#116f7c] cursor-pointer disabled:cursor-not-allowed"
                       />
                       <span className={cn(checked ? "font-medium text-[#10213a]" : "text-[#52677d]")}>
                         {item.label}
@@ -521,8 +518,9 @@ export default function TutorDetailView() {
                 <textarea
                   rows={3}
                   value={internalNote}
+                  readOnly={isReadOnlyManager}
                   onChange={(e) => setInternalNote(e.target.value)}
-                  className="w-full rounded-lg border border-[#dce4eb] p-3 text-xs text-[#10213a] focus:outline-none focus:ring-2 focus:ring-[#116f7c]/20 focus:border-[#116f7c]"
+                  className="w-full rounded-lg border border-[#dce4eb] p-3 text-xs text-[#10213a] focus:outline-none focus:ring-2 focus:ring-[#116f7c]/20 focus:border-[#116f7c] read-only:bg-[#f5f8fa]"
                 />
               </div>
 
@@ -530,8 +528,9 @@ export default function TutorDetailView() {
                 <label className="text-xs font-semibold text-[#52677d]">Kết quả</label>
                 <select
                   value={conclusionOption}
+                  disabled={isReadOnlyManager}
                   onChange={(e) => setConclusionOption(e.target.value)}
-                  className="w-full h-10 rounded-lg border border-[#dce4eb] bg-white px-3 text-xs font-medium text-[#10213a] focus:outline-none focus:ring-2 focus:ring-[#116f7c]/20 focus:border-[#116f7c]"
+                  className="w-full h-10 rounded-lg border border-[#dce4eb] bg-white px-3 text-xs font-medium text-[#10213a] focus:outline-none focus:ring-2 focus:ring-[#116f7c]/20 focus:border-[#116f7c] disabled:bg-[#f5f8fa] disabled:cursor-not-allowed"
                 >
                   <option value="CHO_PHONG_VAN">Chờ hoàn tất phỏng vấn</option>
                   <option value="DU_DIEU_KIEN">Đủ điều kiện phê duyệt</option>
@@ -540,35 +539,41 @@ export default function TutorDetailView() {
                 </select>
               </div>
 
-              <div className="space-y-2.5 pt-1">
-                <Button
-                  type="button"
-                  disabled={reviewMutation.isPending}
-                  onClick={handleApprove}
-                  className="w-full h-10 bg-[#116f7c] hover:bg-[#0e5c66] text-white font-semibold rounded-lg flex items-center justify-center gap-2"
-                >
-                  <Check className="h-4 w-4" />
-                  <span>Phê duyệt hồ sơ</span>
-                </Button>
+              {isReadOnlyManager ? (
+                <p className="rounded-lg bg-[#f5f8fa] border border-[#dce4eb] p-3 text-xs text-[#52677d]">
+                  Chế độ Chủ trung tâm (chỉ xem): Thao tác phê duyệt, yêu cầu bổ sung và từ chối hồ sơ do Điều phối viên thực hiện.
+                </p>
+              ) : (
+                <div className="space-y-2.5 pt-1">
+                  <Button
+                    type="button"
+                    disabled={reviewMutation.isPending}
+                    onClick={handleApprove}
+                    className="w-full"
+                  >
+                    <Check className="h-4 w-4" />
+                    <span>Phê duyệt hồ sơ</span>
+                  </Button>
 
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setSupplementModalOpen(true)}
-                  className="w-full h-10 border-[#dce4eb] text-[#33465c] font-semibold rounded-lg hover:bg-slate-50"
-                >
-                  Yêu cầu bổ sung
-                </Button>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => setSupplementModalOpen(true)}
+                    className="w-full"
+                  >
+                    Yêu cầu bổ sung
+                  </Button>
 
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setRejectModalOpen(true)}
-                  className="w-full h-10 border-[#dce4eb] text-[#9f2424] font-semibold rounded-lg hover:bg-[#fdeeee]"
-                >
-                  Từ chối · nhập lý do
-                </Button>
-              </div>
+                  <Button
+                    type="button"
+                    variant="destructive-outline"
+                    onClick={() => setRejectModalOpen(true)}
+                    className="w-full"
+                  >
+                    Từ chối hồ sơ
+                  </Button>
+                </div>
+              )}
 
               <p className="text-[11px] text-[#52677d] leading-relaxed">
                 Gia sư chỉ xuất hiện trong danh sách ghép lớp sau khi được phê duyệt.

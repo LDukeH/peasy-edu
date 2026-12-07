@@ -6,7 +6,7 @@ import Image from "next/image";
 import { ShieldCheck, ListChecks, TrendingUp } from "lucide-react";
 import { PublicNavbar } from "@/components/layout/public-navbar";
 import { PublicFooter } from "@/components/layout/public-footer";
-import { Button } from "@/components/ui/button";
+import { buttonClasses } from "@/components/ui/button";
 
 const FEATURED_TUTORS = [
   {
@@ -75,29 +75,33 @@ export default function HomePage() {
           <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-[80px] py-12 lg:py-[64px] flex flex-col lg:flex-row gap-10 lg:gap-[64px] items-center">
             {/* Cột trái */}
             <div className="flex-1 flex flex-col gap-[22px] items-start">
-              <p className="text-xs font-semibold leading-[18px] text-[#116f7c]">
-                ● GIA SƯ TẠI NHÀ, ONLINE &amp; NHÓM · TP.HCM
-              </p>
-
               <h1 className="font-display font-bold text-[36px] sm:text-[44px] lg:text-[48px] leading-[1.28] lg:leading-[64px] tracking-[-0.96px] text-[#172b4d]">
                 Tìm gia sư 1:1 tại nhà ở TP.HCM
               </h1>
 
               <p className="text-base leading-6 text-[#1e4b56] max-w-[600px]">
-                Chọn từ tối đa 3 đề xuất phù hợp, học thử rồi mới quyết định. Theo sát mục tiêu, tiến bộ và bài tập sau từng buổi học.
+                Chọn từ tối đa 3 đề xuất phù hợp, học thử rồi mới quyết định.
+                Theo sát mục tiêu, tiến bộ và bài tập sau từng buổi học.
               </p>
 
               <div className="flex flex-wrap items-center gap-3">
-                <Link href="/yeu-cau-tim-gia-su">
-                  <Button variant="primary">Tìm gia sư cho con</Button>
+                <Link
+                  href="/yeu-cau-tim-gia-su"
+                  className={buttonClasses("default")}
+                >
+                  Tìm gia sư cho con
                 </Link>
-                <Link href="/dich-vu-hoc-phi">
-                  <Button variant="secondary">Xem bảng học phí</Button>
+                <Link
+                  href="/dich-vu-hoc-phi"
+                  className={buttonClasses("secondary")}
+                >
+                  Xem bảng học phí
                 </Link>
               </div>
 
               <p className="text-xs leading-[18px] text-[#1e4b56]">
-                Tư vấn miễn phí, chỉ mở lớp khi gia đình đồng ý sau buổi học thử.
+                Tư vấn miễn phí, chỉ mở lớp khi gia đình đồng ý sau buổi học
+                thử.
               </p>
             </div>
 
@@ -180,9 +184,12 @@ export default function HomePage() {
                     Tiểu học · Lớp 1–5
                   </h3>
                   <div className="text-sm leading-[22px] text-[#33465c]">
-                    <p>Năng khiếu và kỹ năng: Piano, Vẽ, Cờ vua, Kỹ năng sống</p>
                     <p>
-                      Theo TT 29/2024/TT-BGDĐT, học viên tiểu học chỉ học môn năng khiếu và kỹ năng.
+                      Năng khiếu và kỹ năng: Piano, Vẽ, Cờ vua, Kỹ năng sống
+                    </p>
+                    <p>
+                      Theo TT 29/2024/TT-BGDĐT, học viên tiểu học chỉ học môn
+                      năng khiếu và kỹ năng.
                     </p>
                   </div>
                 </div>
@@ -262,7 +269,7 @@ export default function HomePage() {
         <section id="doi-ngu-gia-su" className="bg-white">
           <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-[80px] py-[48px] flex flex-col gap-7">
             <h2 className="font-display font-bold text-[26px] sm:text-[32px] leading-[1.35] lg:leading-[44px] tracking-[-0.64px] text-[#172b4d]">
-              Hiểu môn học. Hiểu cách con học.
+              Hiểu môn học, hiểu cách con học
             </h2>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
@@ -304,15 +311,19 @@ export default function HomePage() {
                     {tutor.rating}
                   </p>
 
-                  <Link href="/ho-so-gia-su">
-                    <Button variant="secondary">Xem hồ sơ</Button>
+                  <Link
+                    href="/ho-so-gia-su"
+                    className={buttonClasses("secondary")}
+                  >
+                    Xem hồ sơ
                   </Link>
                 </div>
               ))}
             </div>
 
             <p className="text-xs leading-[18px] text-[#52677d]">
-              Điều phối viên đề xuất gia sư thực tế sau khi xác nhận nhu cầu của gia đình.
+              Điều phối viên đề xuất gia sư thực tế sau khi xác nhận nhu cầu của
+              gia đình.
             </p>
           </div>
         </section>
@@ -322,15 +333,16 @@ export default function HomePage() {
           <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-[80px] py-[48px] flex flex-col lg:flex-row gap-10 items-start">
             <div className="flex-1 flex flex-col gap-4">
               <p className="text-xs font-semibold leading-[18px] text-[#116f7c]">
-                ● NHÌN THẤY SỰ TIẾN BỘ
+                NHÌN THẤY SỰ TIẾN BỘ
               </p>
               <h2 className="font-display font-bold text-[26px] sm:text-[32px] leading-[1.35] lg:leading-[44px] tracking-[-0.64px] text-[#33465c]">
-                Không chỉ học thêm.
+                Không chỉ học thêm,
                 <br />
-                Con học cách tự tin hơn.
+                con học cách tự tin hơn
               </h2>
               <p className="text-sm leading-[22px] text-[#52677d] max-w-[540px]">
-                Thống nhất mục tiêu ngay từ đầu để gia đình luôn biết con đang học gì và cần hỗ trợ ở đâu.
+                Thống nhất mục tiêu ngay từ đầu để gia đình luôn biết con đang
+                học gì và cần hỗ trợ ở đâu.
               </p>
             </div>
 
@@ -346,7 +358,8 @@ export default function HomePage() {
               </div>
 
               <p className="text-xs leading-[18px] text-[#3d5266]">
-                Học viên: Lê Hoàng Nam · Gia sư: Nguyễn Minh Anh · 24/11/2026 (18:30–20:00)
+                Học viên: Lê Hoàng Nam · Gia sư: Nguyễn Minh Anh · 24/11/2026
+                (18:30–20:00)
               </p>
 
               <div className="bg-[#f5f8fa] rounded-[8px] px-3 py-2.5 flex flex-col gap-1">
@@ -363,7 +376,8 @@ export default function HomePage() {
                   Nhận xét tiến bộ
                 </p>
                 <p className="text-[13px] leading-5 text-[#172b4d]">
-                  Tự làm đúng 8/10 bài (tăng từ 6/10 ở buổi trước), chủ động trình bày bước biến đổi dấu.
+                  Tự làm đúng 8/10 bài (tăng từ 6/10 ở buổi trước), chủ động
+                  trình bày bước biến đổi dấu.
                 </p>
               </div>
 
@@ -372,7 +386,8 @@ export default function HomePage() {
                   Bài tập tiếp theo
                 </p>
                 <p className="text-[13px] leading-5 text-[#172b4d]">
-                  Bài 1–6 Phiếu luyện tập số 7 · Hạn nộp trước buổi học ngày 26/11/2026.
+                  Bài 1–6 Phiếu luyện tập số 7 · Hạn nộp trước buổi học ngày
+                  26/11/2026.
                 </p>
               </div>
             </div>
@@ -383,7 +398,7 @@ export default function HomePage() {
         <section className="bg-white">
           <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-[80px] py-[48px] flex flex-col gap-7">
             <h2 className="font-display font-bold text-[26px] sm:text-[32px] leading-[1.35] lg:leading-[44px] tracking-[-0.64px] text-[#172b4d]">
-              Rõ đơn giá. Đúng số buổi đã học.
+              Rõ đơn giá, đúng số buổi đã học
             </h2>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
@@ -396,8 +411,14 @@ export default function HomePage() {
                 </p>
                 <div className="text-sm leading-[22px] text-[#33465c] flex flex-col gap-5">
                   <div>
-                    <p>/ buổi 90 phút · Năng khiếu và kỹ năng: Piano, Vẽ, Cờ vua, Kỹ năng sống</p>
-                    <p>Theo TT 29/2024/TT-BGDĐT, học viên tiểu học chỉ học môn năng khiếu và kỹ năng.</p>
+                    <p>
+                      / buổi 90 phút · Năng khiếu và kỹ năng: Piano, Vẽ, Cờ vua,
+                      Kỹ năng sống
+                    </p>
+                    <p>
+                      Theo TT 29/2024/TT-BGDĐT, học viên tiểu học chỉ học môn
+                      năng khiếu và kỹ năng.
+                    </p>
                   </div>
                   <div>
                     <p>✓ Báo cáo sau buổi học</p>
@@ -415,7 +436,7 @@ export default function HomePage() {
                   220.000–320.000 ₫
                 </p>
                 <div className="text-sm leading-[22px] text-[#33465c] flex flex-col gap-5">
-                  <p>/ buổi 90 phút · Gia sư 1:1 tại nhà</p>
+                  <p>/ buổi 90 phút - Gia sư 1:1 tại nhà</p>
                   <div>
                     <p>✓ Báo cáo sau buổi học</p>
                     <p>✓ Bài tập &amp; tài liệu phù hợp</p>
@@ -432,7 +453,7 @@ export default function HomePage() {
                   280.000–400.000 ₫
                 </p>
                 <div className="text-sm leading-[22px] text-[#33465c] flex flex-col gap-5">
-                  <p>/ buổi 90 phút · Gia sư 1:1 tại nhà</p>
+                  <p>/ buổi 90 phút - Gia sư 1:1 tại nhà</p>
                   <div>
                     <p>✓ Báo cáo sau buổi học</p>
                     <p>✓ Bài tập &amp; tài liệu phù hợp</p>
@@ -443,7 +464,9 @@ export default function HomePage() {
             </div>
 
             <p className="text-xs leading-[18px] text-[#52677d]">
-              Khoảng phí tham khảo theo môn, khối lớp và kinh nghiệm gia sư. Đơn giá học thử được báo trước. Chỉ tính buổi đã xác nhận; vắng có phép 0%, vắng không phép 50%.
+              Khoảng phí tham khảo theo môn, khối lớp và kinh nghiệm gia sư. Đơn
+              giá học thử được báo trước. Chỉ tính buổi đã xác nhận; vắng có
+              phép 0%, vắng không phép 50%.
             </p>
           </div>
         </section>
@@ -459,17 +482,23 @@ export default function HomePage() {
               <div className="bg-white border border-[#dce4eb] rounded-[12px] p-6 flex flex-col gap-[18px] text-[#33465c]">
                 <p className="text-sm leading-[22px]">★★★★★</p>
                 <p className="text-base leading-6">
-                  “Cô giải thích kiên nhẫn. Báo cáo sau mỗi buổi giúp tôi biết Nam cần luyện thêm điều gì.”
+                  “Cô giải thích kiên nhẫn. Báo cáo sau mỗi buổi giúp tôi biết
+                  Nam cần luyện thêm điều gì.”
                 </p>
-                <p className="text-sm leading-[22px]">Trần Thu Hà · Phụ huynh</p>
+                <p className="text-sm leading-[22px]">
+                  Trần Thu Hà · Phụ huynh
+                </p>
               </div>
 
               <div className="bg-white border border-[#dce4eb] rounded-[12px] p-6 flex flex-col gap-[18px] text-[#33465c]">
                 <p className="text-sm leading-[22px]">★★★★★</p>
                 <p className="text-base leading-6">
-                  “Con hào hứng hơn với Toán. Trung tâm hỗ trợ thống nhất lịch rõ ràng ngay từ đầu.”
+                  “Con hào hứng hơn với Toán. Trung tâm hỗ trợ thống nhất lịch
+                  rõ ràng ngay từ đầu.”
                 </p>
-                <p className="text-sm leading-[22px]">Nguyễn Ngọc Mai · Phụ huynh</p>
+                <p className="text-sm leading-[22px]">
+                  Nguyễn Ngọc Mai · Phụ huynh
+                </p>
               </div>
             </div>
 
@@ -492,7 +521,8 @@ export default function HomePage() {
                   Gia sư được lựa chọn như thế nào?
                 </h3>
                 <p className="text-sm leading-[22px] text-[#33465c]">
-                  Trung tâm xác minh hồ sơ, lọc theo chuyên môn, lịch, khu vực và ngân sách, rồi đề xuất tối đa 3 người để gia đình chọn.
+                  Trung tâm xác minh hồ sơ, lọc theo chuyên môn, lịch, khu vực
+                  và ngân sách, rồi đề xuất tối đa 3 người để gia đình chọn.
                 </p>
               </div>
 
@@ -501,7 +531,8 @@ export default function HomePage() {
                   Nếu buổi học thử chưa phù hợp thì sao?
                 </h3>
                 <p className="text-sm leading-[22px] text-[#33465c]">
-                  Gia đình trao đổi với điều phối viên để điều chỉnh nhu cầu và nhận đề xuất khác. Không tự động mở lớp sau học thử.
+                  Gia đình trao đổi với điều phối viên để điều chỉnh nhu cầu và
+                  nhận đề xuất khác. Không tự động mở lớp sau học thử.
                 </p>
               </div>
 
@@ -510,7 +541,9 @@ export default function HomePage() {
                   Học phí được tính và thanh toán thế nào?
                 </h3>
                 <p className="text-sm leading-[22px] text-[#33465c]">
-                  Ngày 01 lập nháp cho tháng trước, ngày 03 phát hành, hạn ngày 10. Thanh toán thủ công qua chuyển khoản hoặc tiền mặt có phiếu thu; kế toán đối chiếu và ghi nhận.
+                  Ngày 01 lập nháp cho tháng trước, ngày 03 phát hành, hạn ngày
+                  10. Thanh toán thủ công qua chuyển khoản hoặc tiền mặt có
+                  phiếu thu; kế toán đối chiếu và ghi nhận.
                 </p>
               </div>
             </div>
@@ -521,13 +554,16 @@ export default function HomePage() {
         <section className="bg-[#77c5cf]">
           <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-[80px] py-[52px] flex flex-col items-center gap-5 text-center">
             <h2 className="font-display font-bold text-[26px] sm:text-[32px] leading-[1.35] lg:leading-[44px] tracking-[-0.64px] text-[#172b4d]">
-              Bắt đầu từ điều con cần hôm nay.
+              Bắt đầu từ điều con cần hôm nay
             </h2>
             <p className="text-sm leading-[22px] text-[#172b4d]">
               Chia sẻ nhu cầu, để PeasyEdu cùng gia đình tìm người đồng hành.
             </p>
-            <Link href="/yeu-cau-tim-gia-su">
-              <Button variant="secondary">Gửi nhu cầu tìm gia sư →</Button>
+            <Link
+              href="/yeu-cau-tim-gia-su"
+              className={buttonClasses("secondary")}
+            >
+              Gửi nhu cầu tìm gia sư
             </Link>
             <p className="text-xs leading-[18px] text-[#172b4d]">
               028 3822 0123 · Tư vấn 08:00–20:00

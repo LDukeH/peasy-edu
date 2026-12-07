@@ -7,7 +7,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { getAuthMeQueryKey, useAuthRegister } from "@/api/generated/peasyApi";
 import { BrandPanel } from "@/components/auth/brand-panel";
 import { Button, buttonClasses } from "@/components/ui/button";
-import { Field } from "@/components/ui/field";
+import { Field, PasswordField } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
 import { useAuthSession } from "@/hooks/use-auth-session";
 import { extractApiError } from "@/lib/api-error";
@@ -16,10 +16,9 @@ import {
   homeForRole,
   isValidEmail,
   isValidPhone,
-  mapUserDtoToProfile,
   normalizePhone,
 } from "@/lib/auth-labels";
-import { useAuthStore } from "@/stores/auth-store";
+import { cn } from "@/lib/utils";
 
 type RegRole = "PHU_HUYNH" | "GIA_SU";
 
@@ -83,7 +82,6 @@ export default function RegisterPage() {
       });
       writeCachedUser(createdUser);
       queryClient.setQueryData(getAuthMeQueryKey(), createdUser);
-      useAuthStore.getState().setUser(mapUserDtoToProfile(createdUser));
       router.replace(homeForRole(createdUser.vaiTro));
     } catch (err) {
       const parsed = extractApiError(err, "Đăng ký thất bại. Vui lòng thử lại.");
@@ -101,7 +99,7 @@ export default function RegisterPage() {
         <h2 className="text-[32px] font-semibold leading-[44px] lg:text-[40px] lg:leading-[52px]">
           Bắt đầu hành trình
           <br />
-          học tập rõ ràng hơn.
+          học tập rõ ràng hơn
         </h2>
         <p className="text-base leading-6 text-inverse-muted">
           Một tài khoản, đúng không gian dành cho bạn.
@@ -129,7 +127,8 @@ export default function RegisterPage() {
             Tạo tài khoản mới
           </h1>
 
-          <div role="radiogroup" aria-label="Loại tài khoản" className="flex gap-5">
+          <fieldset className="flex flex-wrap gap-3">
+            <legend className="sr-only">Loại tài khoản</legend>
             {(
               [
                 ["PHU_HUYNH", "Phụ huynh"],
@@ -138,39 +137,43 @@ export default function RegisterPage() {
             ).map(([value, label]) => {
               const active = role === value;
               return (
-                <button
+                <label
                   key={value}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  onClick={() => {
-                    setRole(value);
-                    setErrors({});
-                  }}
-                  className={`cursor-pointer rounded-[8px] px-4 py-3 text-sm font-semibold leading-5 transition-colors ${
+                  className={cn(
+                    "inline-flex cursor-pointer items-center gap-2 rounded-[8px] px-4 py-2.5 text-sm font-semibold leading-5 transition-colors focus-within:outline-2 focus-within:outline-[#116f7c] focus-within:outline-offset-2",
                     active
                       ? "bg-[#116f7c] text-white"
-                      : "border border-[#dce4eb] bg-white text-[#33465c] hover:bg-[#f5f8fa]"
-                  }`}
+                      : "border border-[#dce4eb] bg-white text-[#33465c] hover:bg-[#f5f8fa]",
+                  )}
                 >
-                  {active ? "●" : "○"} {label}
-                </button>
+                  <input
+                    type="radio"
+                    name="regRole"
+                    value={value}
+                    checked={active}
+                    onChange={() => {
+                      setRole(value);
+                      setErrors({});
+                    }}
+                    className="sr-only"
+                  />
+                  <span>{label}</span>
+                </label>
               );
             })}
-          </div>
+          </fieldset>
 
           {role === "GIA_SU" ? (
             <div className="flex flex-col gap-4 rounded-xl border border-line bg-white p-6">
-              <Notice title="Đăng ký dành cho Gia sư">
-                Gia sư vui lòng gửi hồ sơ ứng tuyển để trung tâm xác minh bằng
-                cấp và cấp tài khoản đăng nhập.
+              <Notice title="Ứng tuyển và tạo tài khoản Gia sư">
+                Gia sư tạo mật khẩu trực tiếp trong biểu mẫu ứng tuyển. Tài khoản sẽ ở trạng thái Chờ duyệt cho đến khi trung tâm đối chiếu văn bằng và kích hoạt nhận lớp.
               </Notice>
               <div>
                 <Link
                   href="/ung-tuyen-gia-su"
-                  className={buttonClasses("primary")}
+                  className={buttonClasses("default")}
                 >
-                  Đi tới trang Ứng tuyển Gia sư →
+                  Mở biểu mẫu ứng tuyển gia sư
                 </Link>
               </div>
             </div>
@@ -208,18 +211,16 @@ export default function RegisterPage() {
                 onChange={(e) => setEmail(e.target.value)}
               />
               <div className="grid gap-5 sm:grid-cols-2">
-                <Field
+                <PasswordField
                   label="Mật khẩu *"
-                  type="password"
                   autoComplete="new-password"
                   value={password}
                   error={errors.password}
                   hint="Từ 8 đến 72 ký tự."
                   onChange={(e) => setPassword(e.target.value)}
                 />
-                <Field
+                <PasswordField
                   label="Nhập lại mật khẩu *"
-                  type="password"
                   autoComplete="new-password"
                   value={confirm}
                   error={errors.confirm}
@@ -248,7 +249,11 @@ export default function RegisterPage() {
               </div>
 
               <div>
-                <Button type="submit" disabled={registerMutation.isPending}>
+                <Button
+                  type="submit"
+                  isLoading={registerMutation.isPending}
+                  disabled={registerMutation.isPending}
+                >
                   {registerMutation.isPending
                     ? "Đang tạo tài khoản…"
                     : "Tạo tài khoản phụ huynh"}

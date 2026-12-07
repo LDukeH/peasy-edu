@@ -1,51 +1,120 @@
 "use client";
 
 import Link from "next/link";
+import { Calendar, ChevronRight, Plus } from "lucide-react";
+import { EmptyState } from "@/components/common/empty-state";
+import { LoadingSkeleton } from "@/components/common/loading-skeleton";
+import { Badge, RequestStatusBadge } from "@/components/ui/badge";
 import { buttonClasses } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
-import { TRANG_THAI_DOT, TRANG_THAI_YEU_CAU_LABEL, formatBudgetRange, gopKhungGio } from "@/lib/yeu-cau/data";
-import { TAI_KHOAN_GIA_DINH, useStoreReady, useYeuCauList } from "@/lib/yeu-cau/store";
+import { PageHeader } from "@/components/ui/page-header";
+import { useAuthSession } from "@/hooks/use-auth-session";
+import {
+  formatBudgetPerSession,
+  formatKhungGioFromSlotsOrStrings,
+} from "@/lib/yeu-cau/data";
+import {
+  TAI_KHOAN_GIA_DINH,
+  useStoreReady,
+  useYeuCauList,
+} from "@/lib/yeu-cau/store";
 
 export default function GiaDinhDanhSachYeuCauPage() {
   const ready = useStoreReady();
-  // → BE: GET /requests?parent=me (useRequestsFindAll)
-  const list = useYeuCauList().filter((r) => r.phuHuynhMa === TAI_KHOAN_GIA_DINH.ma);
+  const { user } = useAuthSession();
+  const parentCode = user?.maDoiTuong ?? TAI_KHOAN_GIA_DINH.ma;
+
+  const list = useYeuCauList().filter((r) => r.phuHuynhMa === parentCode);
+
+  if (!ready) {
+    return <LoadingSkeleton variant="table-row" count={3} />;
+  }
 
   return (
     <div className="mx-auto flex max-w-[1180px] flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[32px] font-semibold leading-[44px] text-[#172b4d]">Yêu cầu tìm gia sư</h1>
-        <Link href="/gia-dinh/yeu-cau/tao" className={buttonClasses("default")}>+ Tạo yêu cầu mới</Link>
-      </div>
+      <PageHeader
+        title="Yêu cầu tìm gia sư"
+        badge={
+          list.length > 0 ? (
+            <Badge variant="neutral" className="tabular-nums">
+              {list.length} yêu cầu
+            </Badge>
+          ) : undefined
+        }
+        description="Theo dõi trạng thái xử lý yêu cầu tìm gia sư đã gửi của gia đình"
+        actions={
+          <Link
+            href="/gia-dinh/yeu-cau/tao"
+            className={buttonClasses("default", false, "default")}
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Tạo yêu cầu mới
+          </Link>
+        }
+      />
 
-      {ready && list.length === 0 && (
-        <div className="rounded-[12px] border border-[#dce4eb] bg-white p-10 text-center text-sm text-[#52677d]">
-          Gia đình chưa gửi yêu cầu nào. Bấm “Tạo yêu cầu mới” để bắt đầu.
-        </div>
+      {list.length === 0 ? (
+        <EmptyState
+          title="Chưa có yêu cầu tìm gia sư nào"
+          description="Tạo yêu cầu mới để điều phối viên tư vấn và giới thiệu tối đa 3 gia sư phù hợp với lịch học của con"
+          action={{ label: "Tạo yêu cầu mới", href: "/gia-dinh/yeu-cau/tao" }}
+        />
+      ) : (
+        <ul className="flex flex-col gap-3.5">
+          {list.map((r) => {
+            const scheduleText = formatKhungGioFromSlotsOrStrings(
+              r.form?.khungGioSlots,
+              r.form?.khungGio,
+            );
+            const isOnline =
+              r.form?.hinhThuc === "ONLINE" || r.hinhThucHoc === "ONLINE";
+
+            return (
+              <li key={r.ma}>
+                <Link
+                  href={`/gia-dinh/yeu-cau/${r.ma}`}
+                  className="group flex flex-col gap-3 rounded-[12px] border border-[#dce4eb] bg-white p-5 transition-colors hover:border-[#116f7c]/50 hover:bg-[#f8fbfc] sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="flex min-w-0 flex-col gap-1.5">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <span className="text-sm font-semibold tabular-nums text-[#116f7c] group-hover:underline">
+                        {r.ma}
+                      </span>
+                      <span className="text-base font-semibold text-[#172b4d]">
+                        {r.mon} — Lớp {r.lop}
+                      </span>
+                      <span className="text-sm text-[#52677d]">
+                        ({r.hocVien})
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#52677d]">
+                      <span className="inline-flex items-center gap-1.5">
+                        <Calendar className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        {scheduleText}
+                      </span>
+                      <span>{isOnline ? "Trực tuyến" : `Tại nhà (${r.khuVuc})`}</span>
+                      <span className="tabular-nums">
+                        {formatBudgetPerSession(r.nganSachMoiBuoi)}
+                      </span>
+                      <span className="tabular-nums">
+                        Gửi ngày {r.ngayTiepNhan}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex shrink-0 items-center justify-between gap-3 sm:justify-end">
+                    <RequestStatusBadge status={r.trangThai} />
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#116f7c]">
+                      Chi tiết
+                      <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                  </div>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
       )}
-
-      <ul className="flex flex-col gap-4">
-        {list.map((r) => (
-          <li key={r.ma} className="flex flex-wrap items-center justify-between gap-4 rounded-[12px] border border-[#dce4eb] bg-white p-5">
-            <div className="flex min-w-0 flex-col gap-1">
-              <p className="text-base font-semibold text-[#172b4d]">
-                {r.ma} · {r.hocVien} · {r.mon} {r.lop}
-              </p>
-              <p className="text-sm text-[#52677d]">
-                {r.form?.khungGio.length ? gopKhungGio(r.form.khungGio) : "Chưa có lịch"} · {formatBudgetRange(r.nganSachMin, r.nganSachMax)} / buổi
-              </p>
-              <p className="text-xs text-[#52677d]">Gửi lúc {r.guiLucText ?? r.ngayTiepNhan}</p>
-            </div>
-            <div className="flex items-center gap-4">
-              <span className="inline-flex items-center gap-2 text-sm text-[#33465c]">
-                <span className={cn("size-2 rounded-full", TRANG_THAI_DOT[r.trangThai])} />
-                {TRANG_THAI_YEU_CAU_LABEL[r.trangThai]}
-              </span>
-              <Link href={`/gia-dinh/yeu-cau/${r.ma}`} className={buttonClasses("outline")}>Xem yêu cầu →</Link>
-            </div>
-          </li>
-        ))}
-      </ul>
     </div>
   );
 }

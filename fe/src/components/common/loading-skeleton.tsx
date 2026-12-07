@@ -2,7 +2,7 @@ import React from "react";
 import { cn } from "@/lib/utils";
 
 export interface LoadingSkeletonProps {
-  variant?: "text" | "card" | "table-row" | "avatar";
+  variant?: "text" | "card" | "table-row" | "avatar" | "detail";
   count?: number;
   className?: string;
 }
@@ -14,22 +14,45 @@ export function LoadingSkeleton({
 }: LoadingSkeletonProps) {
   const items = Array.from({ length: count }, (_, i) => i);
 
+  if (variant === "detail") {
+    return (
+      <div
+        role="status"
+        aria-label="Đang tải dữ liệu"
+        className={cn("mx-auto flex max-w-[1180px] flex-col gap-5", className)}
+      >
+        <div className="h-9 w-64 animate-pulse rounded-[8px] bg-[#eaf0f5]" />
+        <div className="h-14 w-full animate-pulse rounded-[12px] bg-white border border-[#dce4eb]" />
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_320px]">
+          <div className="flex flex-col gap-4">
+            <div className="h-48 animate-pulse rounded-[12px] border border-[#dce4eb] bg-white" />
+            <div className="h-48 animate-pulse rounded-[12px] border border-[#dce4eb] bg-white" />
+          </div>
+          <div className="flex flex-col gap-4">
+            <div className="h-36 animate-pulse rounded-[12px] border border-[#dce4eb] bg-white" />
+            <div className="h-48 animate-pulse rounded-[12px] border border-[#dce4eb] bg-white" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (variant === "card") {
     return (
-      <div className={cn("grid gap-4 sm:grid-cols-2 lg:grid-cols-3", className)}>
+      <div
+        role="status"
+        aria-label="Đang tải dữ liệu"
+        className={cn("grid gap-4 sm:grid-cols-2 lg:grid-cols-3", className)}
+      >
         {items.map((i) => (
           <div
             key={i}
-            className="flex flex-col space-y-3 rounded-xl border border-border bg-card p-5 shadow-sm animate-pulse"
+            className="flex flex-col space-y-3 rounded-[12px] border border-[#dce4eb] bg-white p-5 animate-pulse"
           >
-            <div className="h-32 w-full rounded-lg bg-muted" />
+            <div className="h-24 w-full rounded-[8px] bg-[#eaf0f5]" />
             <div className="space-y-2">
-              <div className="h-4 w-3/4 rounded bg-muted" />
-              <div className="h-3 w-1/2 rounded bg-muted/80" />
-            </div>
-            <div className="flex justify-between items-center pt-2">
-              <div className="h-5 w-20 rounded bg-muted" />
-              <div className="h-8 w-24 rounded bg-muted" />
+              <div className="h-4 w-3/4 rounded bg-[#eaf0f5]" />
+              <div className="h-3 w-1/2 rounded bg-[#eaf0f5]" />
             </div>
           </div>
         ))}
@@ -39,17 +62,20 @@ export function LoadingSkeleton({
 
   if (variant === "table-row") {
     return (
-      <div className={cn("w-full space-y-2", className)}>
+      <div
+        role="status"
+        aria-label="Đang tải danh sách"
+        className={cn("w-full space-y-2", className)}
+      >
         {items.map((i) => (
           <div
             key={i}
-            className="flex items-center space-x-4 p-4 rounded-lg border border-border/60 bg-card/70 animate-pulse"
+            className="flex items-center space-x-4 rounded-[8px] border border-[#e3e8f0] bg-white p-4 animate-pulse"
           >
-            <div className="h-4 w-12 rounded bg-muted" />
-            <div className="h-4 flex-1 rounded bg-muted" />
-            <div className="h-4 w-28 rounded bg-muted" />
-            <div className="h-4 w-20 rounded bg-muted" />
-            <div className="h-6 w-16 rounded-full bg-muted" />
+            <div className="h-4 w-16 rounded bg-[#eaf0f5]" />
+            <div className="h-4 flex-1 rounded bg-[#eaf0f5]" />
+            <div className="h-4 w-28 rounded bg-[#eaf0f5]" />
+            <div className="h-6 w-20 rounded-[6px] bg-[#eaf0f5]" />
           </div>
         ))}
       </div>
@@ -62,20 +88,23 @@ export function LoadingSkeleton({
         {items.map((i) => (
           <div
             key={i}
-            className="h-10 w-10 rounded-full bg-muted animate-pulse shrink-0"
+            className="h-10 w-10 shrink-0 animate-pulse rounded-full bg-[#eaf0f5]"
           />
         ))}
       </div>
     );
   }
 
-  // Default: text lines
   return (
-    <div className={cn("space-y-2.5", className)}>
+    <div
+      role="status"
+      aria-label="Đang tải"
+      className={cn("space-y-2.5", className)}
+    >
       {items.map((i) => (
         <div
           key={i}
-          className="h-4 w-full rounded bg-muted animate-pulse"
+          className="h-4 w-full animate-pulse rounded bg-[#eaf0f5]"
           style={{ width: i === count - 1 && count > 1 ? "60%" : "100%" }}
         />
       ))}
