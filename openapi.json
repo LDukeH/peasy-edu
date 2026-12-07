@@ -4533,6 +4533,1508 @@
           "Class Schedules"
         ]
       }
+    },
+    "/api/billing/calculate": {
+      "post": {
+        "description": "Nút \"Tính học phí & thù lao tháng\" (Mục 6.7). Thứ tự: (1) chuyển các xác nhận buổi DA_DIEN_RA quá 48 giờ phụ huynh chưa phản hồi sang TU_DONG_XAC_NHAN; (2) chỉ lấy buổi có xác nhận DA_XAC_NHAN / TU_DONG_XAC_NHAN, chưa thuộc phiếu/bảng nào, thuộc kyThang theo giờ Asia/Ho_Chi_Minh; (3) lập hoặc tính lại PhieuHocPhi theo người thanh toán (@@unique nguoiThanhToanId + kyThang) và BangThuLao theo gia sư thực dạy (@@unique giaSuId + kyThang), ghi snapshot đơn giá/thù lao và hệ số Bảng 18. Phiếu/bảng đang NHAP được tính lại, ghi đè chi tiết nhưng giữ khoản điều chỉnh, khấu trừ; phiếu đã phát hành trở đi hoặc DA_HUY và bảng DA_CHOT / DA_CHI_TRA bị khóa, bỏ qua. Bấm lại nhiều lần không sinh phiếu trùng. Phiếu mới có hanThanhToan = ngày 10 của tháng sau kỳ.",
+        "operationId": "billing_calculate",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalculateMonthDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonthlyCalculationResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "kyThang sai định dạng YYYY-MM hoặc là tháng trong tương lai",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc access token không hợp lệ/hết hạn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Không phải vai trò QUAN_LY (kế toán)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Tính học phí & thù lao tháng (idempotent)",
+        "tags": [
+          "Billing"
+        ]
+      }
+    },
+    "/api/billing/invoices": {
+      "get": {
+        "description": "Phân trang, lọc theo kỳ, trạng thái, người thanh toán, từ khóa; sắp xếp kỳ mới nhất trước. QUAN_LY và DIEU_PHOI xem tất cả. PHU_HUYNH chỉ xem phiếu của người thanh toán thuộc mình (chính phụ huynh hoặc học viên của mình) và chỉ phiếu đã từng phát hành (không thấy NHAP, không thấy phiếu bị hủy khi còn nháp); tham số nguoiThanhToanId bị bỏ qua. tongHop cộng dồn trên mọi trang.",
+        "operationId": "billing_findAll",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Trang, bắt đầu từ 1",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "example": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "Số bản ghi mỗi trang",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "example": 20,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "kyThang",
+            "required": false,
+            "in": "query",
+            "description": "Kỳ YYYY-MM",
+            "schema": {
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+              "example": "2026-11",
+              "type": "string"
+            }
+          },
+          {
+            "name": "trangThai",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "DA_PHAT_HANH",
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/TrangThaiPhieuHocPhi"
+                }
+              ]
+            }
+          },
+          {
+            "name": "nguoiThanhToanId",
+            "required": false,
+            "in": "query",
+            "description": "ID NguoiThanhToan (chỉ QUAN_LY / DIEU_PHOI)",
+            "schema": {
+              "minimum": 1,
+              "example": 7,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Tìm theo mã phiếu (HP-YYMM-xxxx), mã/tên/SĐT người thanh toán",
+            "schema": {
+              "maxLength": 100,
+              "example": "HP-2611",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceListResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Tham số lọc hoặc phân trang không hợp lệ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc access token không hợp lệ/hết hạn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Vai trò không có quyền xem phiếu học phí (GIA_SU)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Danh sách phiếu học phí",
+        "tags": [
+          "Billing"
+        ]
+      }
+    },
+    "/api/billing/invoices/{id}": {
+      "get": {
+        "description": "Trả thông tin phiếu, chi tiết theo lớp – học viên (số buổi có mặt / vắng không phép / không tính phí, đơn giá, thành tiền, từng buổi kèm snapshot đơn giá và hệ số) và các phiếu thu. PHU_HUYNH chỉ xem phiếu của mình đã từng phát hành; phiếu NHAP hoặc không thuộc mình (kể cả ID không tồn tại) đều nhận 403 để chống dò dữ liệu.",
+        "operationId": "billing_findOne",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "ID phiếu học phí (số nguyên dương)",
+            "schema": {
+              "example": 41,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceDetailDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ID đường dẫn không hợp lệ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc access token không hợp lệ/hết hạn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sai vai trò, hoặc PHU_HUYNH xem phiếu không thuộc mình / phiếu NHAP (kể cả ID không tồn tại)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy phiếu học phí (QUAN_LY / DIEU_PHOI)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Chi tiết một phiếu học phí",
+        "tags": [
+          "Billing"
+        ]
+      }
+    },
+    "/api/billing/invoices/{id}/adjustment": {
+      "patch": {
+        "description": "Chỉ khi phiếu NHAP. Ghi đè dieuChinh + lyDoDieuChinh rồi tính lại tongTien = Σ thành tiền lớp + dieuChinh và conNo; dieuChinh = 0 thì xóa điều chỉnh (lưu null). Lần \"Tính học phí\" sau vẫn giữ khoản điều chỉnh này. Ghi nhật ký thay đổi. MVP: QUAN_LY gộp chủ trung tâm nên không có bước duyệt giảm trừ vượt ngưỡng.",
+        "operationId": "billing_adjust",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "ID phiếu học phí (số nguyên dương)",
+            "schema": {
+              "example": 41,
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdjustInvoiceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceDetailDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ID hoặc dữ liệu không hợp lệ; thiếu lyDoDieuChinh khi dieuChinh khác 0; tongTien sau điều chỉnh bị âm",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc access token không hợp lệ/hết hạn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Không phải vai trò QUAN_LY (kế toán)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy phiếu học phí",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Phiếu không ở trạng thái NHAP",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Điều chỉnh phiếu học phí nháp (giảm trừ / truy thu kèm lý do)",
+        "tags": [
+          "Billing"
+        ]
+      }
+    },
+    "/api/billing/invoices/{id}/issue": {
+      "post": {
+        "description": "Kế toán rà soát rồi phát hành (Mục 6.7, ngày 3). Ghi thoiDiemPhatHanh, tùy chọn đổi hanThanhToan; từ đây phiếu và các buổi trong phiếu bị khóa (không tính lại, không sửa điều chỉnh), phụ huynh bắt đầu thấy phiếu. Body có thể rỗng. Ghi nhật ký thay đổi.",
+        "operationId": "billing_issue",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "ID phiếu học phí (số nguyên dương)",
+            "schema": {
+              "example": 41,
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IssueInvoiceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceDetailDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ID hoặc hanThanhToan không hợp lệ (sai định dạng, trước hôm nay)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc access token không hợp lệ/hết hạn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Không phải vai trò QUAN_LY (kế toán)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy phiếu học phí",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Phiếu không ở trạng thái NHAP, hoặc tongTien bằng 0",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Phát hành phiếu học phí (NHAP → DA_PHAT_HANH)",
+        "tags": [
+          "Billing"
+        ]
+      }
+    },
+    "/api/billing/invoices/{id}/cancel": {
+      "post": {
+        "description": "Theo sơ đồ B4: hủy được phiếu NHAP, hoặc phiếu DA_PHAT_HANH chưa có phiếu thu HOP_LE. Ghi thoiDiemHuy, lyDoHuy và nhật ký thay đổi. Phiếu đã hủy vẫn giữ chỗ kỳ đó của người thanh toán (@@unique) và giữ các buổi đã gắn: lần \"Tính học phí\" sau bỏ qua; khoản cần thu lại đưa vào điều chỉnh phiếu kỳ sau (Mục A4: sai lệch sau chốt).",
+        "operationId": "billing_cancel",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "ID phiếu học phí (số nguyên dương)",
+            "schema": {
+              "example": 41,
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelInvoiceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceDetailDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ID không hợp lệ hoặc thiếu lyDoHuy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc access token không hợp lệ/hết hạn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Không phải vai trò QUAN_LY (kế toán)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy phiếu học phí",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Phiếu đã DA_HUY, đã có phiếu thu HOP_LE, hoặc ở trạng thái không hủy được (THANH_TOAN_MOT_PHAN / DA_THANH_TOAN / QUA_HAN)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Hủy phiếu học phí (→ DA_HUY)",
+        "tags": [
+          "Billing"
+        ]
+      }
+    },
+    "/api/payments": {
+      "post": {
+        "description": "Phiếu học phí phải ở DA_PHAT_HANH, THANH_TOAN_MOT_PHAN hoặc QUA_HAN. soTien > 0 và không vượt conNo hiện tại (MVP chưa ghi số dư trả trước nên không nhận trả thừa). Sinh mã PTxxxxx, người ghi nhận = nhân viên đang đăng nhập, rồi tính lại daThanhToan = Σ phiếu thu HOP_LE, conNo = tongTien − daThanhToan và trạng thái phiếu: thu đủ → DA_THANH_TOAN; thu một phần → THANH_TOAN_MOT_PHAN (vẫn QUA_HAN nếu đã qua hạn). Khóa dòng phiếu học phí khi ghi để hai lần thu đồng thời không vượt conNo. Ghi nhật ký thay đổi.",
+        "operationId": "payments_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePaymentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu không hợp lệ; thiếu maGiaoDich khi CHUYEN_KHOAN; ngayThanhToan ở tương lai hoặc trước ngày phát hành phiếu",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc access token không hợp lệ/hết hạn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Không phải vai trò QUAN_LY (kế toán)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy phiếu học phí",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Phiếu học phí không ở trạng thái thu được (NHAP / DA_THANH_TOAN / DA_HUY) hoặc soTien vượt conNo hiện tại",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Lập phiếu thu (ghi nhận thanh toán)",
+        "tags": [
+          "Payments"
+        ]
+      },
+      "get": {
+        "description": "Phân trang, lọc theo phiếu học phí, người thanh toán, phương thức, trạng thái, khoảng ngày thanh toán, từ khóa; mới nhất trước. QUAN_LY và DIEU_PHOI xem tất cả; PHU_HUYNH chỉ xem phiếu thu của người thanh toán thuộc mình (tham số nguoiThanhToanId bị bỏ qua).",
+        "operationId": "payments_findAll",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Trang, bắt đầu từ 1",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "example": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "Số bản ghi mỗi trang",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "example": 20,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "phieuHocPhiId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "example": 41,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "nguoiThanhToanId",
+            "required": false,
+            "in": "query",
+            "description": "ID NguoiThanhToan (chỉ QUAN_LY / DIEU_PHOI)",
+            "schema": {
+              "minimum": 1,
+              "example": 7,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "phuongThuc",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "TIEN_MAT",
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/PhuongThucThanhToan"
+                }
+              ]
+            }
+          },
+          {
+            "name": "trangThai",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "HOP_LE",
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/TrangThaiPhieuThu"
+                }
+              ]
+            }
+          },
+          {
+            "name": "tuNgay",
+            "required": false,
+            "in": "query",
+            "description": "Lọc ngayThanhToan từ ngày (YYYY-MM-DD, tính cả ngày này)",
+            "schema": {
+              "format": "date",
+              "example": "2026-12-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "denNgay",
+            "required": false,
+            "in": "query",
+            "description": "Lọc ngayThanhToan đến ngày (YYYY-MM-DD, tính cả ngày này); không nhỏ hơn tuNgay",
+            "schema": {
+              "format": "date",
+              "example": "2026-12-31",
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Tìm theo mã phiếu thu, mã phiếu học phí, mã giao dịch hoặc tên người thanh toán",
+            "schema": {
+              "maxLength": 100,
+              "example": "PT00057",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentListResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Tham số lọc hoặc phân trang không hợp lệ (kể cả denNgay < tuNgay)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc access token không hợp lệ/hết hạn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Vai trò không có quyền xem phiếu thu (GIA_SU)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Danh sách phiếu thu (lịch sử thanh toán)",
+        "tags": [
+          "Payments"
+        ]
+      }
+    },
+    "/api/payments/{id}/cancel": {
+      "post": {
+        "description": "Không xóa phiếu thu, chỉ hủy kèm lý do (Mục 4.2.18). Tính lại daThanhToan, conNo và trạng thái phiếu học phí (về DA_PHAT_HANH / THANH_TOAN_MOT_PHAN, hoặc QUA_HAN nếu đã qua hạn). Ghi nhật ký thay đổi.",
+        "operationId": "payments_cancel",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "ID phiếu thu (số nguyên dương)",
+            "schema": {
+              "example": 57,
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelPaymentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ID không hợp lệ hoặc thiếu lyDoHuy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc access token không hợp lệ/hết hạn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Không phải vai trò QUAN_LY (kế toán)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy phiếu thu",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Phiếu thu đã ở trạng thái DA_HUY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Hủy phiếu thu ghi sai (HOP_LE → DA_HUY)",
+        "tags": [
+          "Payments"
+        ]
+      }
+    },
+    "/api/payrolls": {
+      "get": {
+        "description": "Phân trang, lọc theo kỳ, trạng thái, gia sư, từ khóa; kỳ mới nhất trước. QUAN_LY và DIEU_PHOI xem tất cả. GIA_SU chỉ xem bảng của chính mình, kể cả bảng NHAP để đối chiếu và phản hồi sai lệch trước khi chốt (Mục 6.7); tham số giaSuId bị bỏ qua.",
+        "operationId": "payrolls_findAll",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Trang, bắt đầu từ 1",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "example": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "Số bản ghi mỗi trang",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "example": 20,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "kyThang",
+            "required": false,
+            "in": "query",
+            "description": "Kỳ YYYY-MM",
+            "schema": {
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+              "example": "2026-11",
+              "type": "string"
+            }
+          },
+          {
+            "name": "trangThai",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "NHAP",
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/TrangThaiBangThuLao"
+                }
+              ]
+            }
+          },
+          {
+            "name": "giaSuId",
+            "required": false,
+            "in": "query",
+            "description": "Chỉ QUAN_LY / DIEU_PHOI",
+            "schema": {
+              "minimum": 1,
+              "example": 16,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Tìm theo mã bảng (TL-YYMM-xxxx), mã hoặc tên gia sư",
+            "schema": {
+              "maxLength": 100,
+              "example": "TL-2611",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayrollListResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Tham số lọc hoặc phân trang không hợp lệ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc access token không hợp lệ/hết hạn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Vai trò không có quyền xem bảng thù lao (PHU_HUYNH)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Danh sách bảng thù lao",
+        "tags": [
+          "Payrolls"
+        ]
+      }
+    },
+    "/api/payrolls/{id}": {
+      "get": {
+        "description": "Trả số buổi đã dạy, buổi học viên nghỉ không phép, buổi học thử không đạt, từng buổi kèm thuLaoSnapshot, hệ số và thành tiền; điều chỉnh, khấu trừ, thực nhận và thông tin chi trả. GIA_SU chỉ xem bảng của mình (nhận 403 cả khi ID không tồn tại để chống dò dữ liệu).",
+        "operationId": "payrolls_findOne",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "ID bảng thù lao (số nguyên dương)",
+            "schema": {
+              "example": 9,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayrollDetailDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ID đường dẫn không hợp lệ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc access token không hợp lệ/hết hạn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sai vai trò hoặc bảng không thuộc GIA_SU đang đăng nhập (kể cả ID không tồn tại)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy bảng thù lao (QUAN_LY / DIEU_PHOI)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Chi tiết một bảng thù lao (bảng kê từng buổi)",
+        "tags": [
+          "Payrolls"
+        ]
+      }
+    },
+    "/api/payrolls/{id}/adjustment": {
+      "patch": {
+        "description": "Chỉ khi bảng NHAP. Ghi đè dieuChinh + lyDoDieuChinh (0 = bỏ), cập nhật khauTru nếu có gửi, rồi tính lại thucNhan = tongThuLao + dieuChinh − khauTru. Lần \"Tính học phí & thù lao\" sau vẫn giữ các khoản này. Ghi nhật ký thay đổi. MVP: QUAN_LY gộp chủ trung tâm nên điều chỉnh không cần bước duyệt riêng.",
+        "operationId": "payrolls_adjust",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "ID bảng thù lao (số nguyên dương)",
+            "schema": {
+              "example": 9,
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdjustPayrollDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayrollDetailDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ID hoặc dữ liệu không hợp lệ; thiếu lyDoDieuChinh khi dieuChinh khác 0; thucNhan sau điều chỉnh bị âm",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc access token không hợp lệ/hết hạn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Không phải vai trò QUAN_LY (kế toán)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy bảng thù lao",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Bảng không ở trạng thái NHAP",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Điều chỉnh / khấu trừ bảng thù lao nháp",
+        "tags": [
+          "Payrolls"
+        ]
+      }
+    },
+    "/api/payrolls/{id}/finalize": {
+      "post": {
+        "description": "Kế toán chốt sau khi gia sư đối chiếu (Mục 6.7, ngày 3). Từ đây bảng và các buổi trong bảng bị khóa: không tính lại, không điều chỉnh. Không cần body. Ghi nhật ký thay đổi.",
+        "operationId": "payrolls_finalize",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "ID bảng thù lao (số nguyên dương)",
+            "schema": {
+              "example": 9,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayrollDetailDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ID đường dẫn không hợp lệ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc access token không hợp lệ/hết hạn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Không phải vai trò QUAN_LY (kế toán)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy bảng thù lao",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Bảng không ở trạng thái NHAP",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Chốt bảng thù lao (NHAP → DA_CHOT)",
+        "tags": [
+          "Payrolls"
+        ]
+      }
+    },
+    "/api/payrolls/{id}/pay": {
+      "post": {
+        "description": "Chi trả bằng chuyển khoản (Mục 6.7, ngày 15). Ghi ngayChi, maGiaoDich, nguoiChi = nhân viên đang đăng nhập. Thù lao vẫn chi đủ dù phụ huynh còn nợ (rủi ro nợ do trung tâm chịu). Ghi nhật ký thay đổi.",
+        "operationId": "payrolls_pay",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "ID bảng thù lao (số nguyên dương)",
+            "schema": {
+              "example": 9,
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayPayrollDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayrollDetailDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ID hoặc dữ liệu không hợp lệ; ngayChi ở tương lai",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc access token không hợp lệ/hết hạn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Không phải vai trò QUAN_LY (kế toán)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy bảng thù lao",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Bảng không ở trạng thái DA_CHOT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Ghi nhận đã chi trả thù lao (DA_CHOT → DA_CHI_TRA)",
+        "tags": [
+          "Payrolls"
+        ]
+      }
+    },
+    "/api/reports/dashboard": {
+      "get": {
+        "description": "nghiepVu: số học viên đang học, gia sư đang hoạt động, lớp đang học / học thử, yêu cầu đang xử lý và các buổi cần xử lý (chờ gia sư cập nhật, chờ phụ huynh xác nhận, đang phản đối) tại thời điểm xem. taiChinh (chỉ QUAN_LY, null với DIEU_PHOI): doanh thu phát sinh vs thực thu của kyThang, công nợ, phiếu quá hạn, thù lao phát sinh / đã chi và biểu đồ doanh thu soThang tháng cho Recharts. Mọi ranh giới tháng theo giờ Asia/Ho_Chi_Minh.",
+        "operationId": "reports_getDashboard",
+        "parameters": [
+          {
+            "name": "kyThang",
+            "required": false,
+            "in": "query",
+            "description": "Kỳ YYYY-MM để tính số liệu tài chính; mặc định tháng hiện tại theo giờ Việt Nam. Không được là tháng trong tương lai.",
+            "schema": {
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+              "example": "2026-11",
+              "type": "string"
+            }
+          },
+          {
+            "name": "soThang",
+            "required": false,
+            "in": "query",
+            "description": "Số tháng của biểu đồ doanh thu, kết thúc ở kyThang",
+            "schema": {
+              "minimum": 1,
+              "maximum": 12,
+              "default": 6,
+              "example": 6,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "kyThang sai định dạng hoặc ở tương lai; soThang ngoài khoảng 1–12",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc access token không hợp lệ/hết hạn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Không phải vai trò QUAN_LY hoặc DIEU_PHOI",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Số liệu tổng quan cho dashboard",
+        "tags": [
+          "Reports"
+        ]
+      }
     }
   },
   "info": {
@@ -10007,6 +11509,1561 @@
           "soBuoiDaTonTai",
           "buoiMoi",
           "canhBao"
+        ]
+      },
+      "CalculateMonthDto": {
+        "type": "object",
+        "properties": {
+          "kyThang": {
+            "type": "string",
+            "description": "Kỳ cần tính, dạng YYYY-MM theo giờ Việt Nam. Không được là tháng trong tương lai.",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+            "example": "2026-11"
+          }
+        },
+        "required": [
+          "kyThang"
+        ]
+      },
+      "TuitionCalculationSummaryDto": {
+        "type": "object",
+        "properties": {
+          "soPhieuTaoMoi": {
+            "type": "integer",
+            "description": "Số phiếu học phí NHAP được tạo mới trong lần tính này",
+            "example": 18
+          },
+          "soPhieuTinhLai": {
+            "type": "integer",
+            "description": "Số phiếu đang NHAP được tính lại (ghi đè chi tiết, giữ nguyên khoản điều chỉnh)",
+            "example": 2
+          },
+          "soPhieuDaKhoa": {
+            "type": "integer",
+            "description": "Số phiếu của kỳ đã khóa nên bỏ qua (đã phát hành trở đi hoặc DA_HUY)",
+            "example": 0
+          },
+          "tongTienNhap": {
+            "type": "integer",
+            "description": "Tổng tongTien (VNĐ) của các phiếu NHAP vừa tạo hoặc tính lại",
+            "example": 23400000
+          }
+        },
+        "required": [
+          "soPhieuTaoMoi",
+          "soPhieuTinhLai",
+          "soPhieuDaKhoa",
+          "tongTienNhap"
+        ]
+      },
+      "PayrollCalculationSummaryDto": {
+        "type": "object",
+        "properties": {
+          "soBangTaoMoi": {
+            "type": "integer",
+            "description": "Số bảng thù lao NHAP được tạo mới trong lần tính này",
+            "example": 9
+          },
+          "soBangTinhLai": {
+            "type": "integer",
+            "description": "Số bảng đang NHAP được tính lại (ghi đè chi tiết, giữ nguyên điều chỉnh và khấu trừ)",
+            "example": 1
+          },
+          "soBangDaKhoa": {
+            "type": "integer",
+            "description": "Số bảng của kỳ đã khóa nên bỏ qua (DA_CHOT hoặc DA_CHI_TRA)",
+            "example": 0
+          },
+          "tongThucNhanNhap": {
+            "type": "integer",
+            "description": "Tổng thucNhan (VNĐ) của các bảng NHAP vừa tạo hoặc tính lại",
+            "example": 17800000
+          }
+        },
+        "required": [
+          "soBangTaoMoi",
+          "soBangTinhLai",
+          "soBangDaKhoa",
+          "tongThucNhanNhap"
+        ]
+      },
+      "MonthlyCalculationResultDto": {
+        "type": "object",
+        "properties": {
+          "kyThang": {
+            "type": "string",
+            "example": "2026-11"
+          },
+          "soBuoiTuDongXacNhan": {
+            "type": "integer",
+            "description": "Số xác nhận buổi quá 48 giờ phụ huynh chưa phản hồi được chuyển sang TU_DONG_XAC_NHAN trước khi tính (Mục 6.6)",
+            "example": 4
+          },
+          "soBuoiChuaDuDieuKien": {
+            "type": "integer",
+            "description": "Số buổi trong kỳ chưa đủ điều kiện tính tiền (chưa xác nhận, đang PHAN_DOI, hoặc CHO_XAC_NHAN do gia sư chưa cập nhật) – sẽ được xét ở lần tính sau",
+            "example": 3
+          },
+          "hocPhi": {
+            "$ref": "#/components/schemas/TuitionCalculationSummaryDto"
+          },
+          "thuLao": {
+            "$ref": "#/components/schemas/PayrollCalculationSummaryDto"
+          },
+          "thoiDiemTinh": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-01T01:00:00.000Z"
+          }
+        },
+        "required": [
+          "kyThang",
+          "soBuoiTuDongXacNhan",
+          "soBuoiChuaDuDieuKien",
+          "hocPhi",
+          "thuLao",
+          "thoiDiemTinh"
+        ]
+      },
+      "TrangThaiPhieuHocPhi": {
+        "type": "string",
+        "enum": [
+          "NHAP",
+          "DA_PHAT_HANH",
+          "THANH_TOAN_MOT_PHAN",
+          "DA_THANH_TOAN",
+          "QUA_HAN",
+          "DA_HUY"
+        ]
+      },
+      "LoaiNguoiThanhToan": {
+        "type": "string",
+        "enum": [
+          "PHU_HUYNH",
+          "HOC_VIEN"
+        ]
+      },
+      "FinancePayerRefDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "ID NguoiThanhToan (không phải ID phụ huynh/học viên)",
+            "example": 7
+          },
+          "loai": {
+            "example": "PHU_HUYNH",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LoaiNguoiThanhToan"
+              }
+            ]
+          },
+          "ma": {
+            "type": "string",
+            "description": "Mã phụ huynh (PHxxxxx) hoặc mã học viên (HVxxxxx)",
+            "example": "PH00015"
+          },
+          "hoTen": {
+            "type": "string",
+            "example": "Nguyễn Thị Lan"
+          },
+          "soDienThoai": {
+            "type": "string",
+            "nullable": true,
+            "description": "SĐT liên hệ thanh toán; null nếu học viên tự đứng tên chưa có SĐT",
+            "example": "0912000001"
+          }
+        },
+        "required": [
+          "id",
+          "loai",
+          "ma",
+          "hoTen",
+          "soDienThoai"
+        ]
+      },
+      "InvoiceSummaryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 41
+          },
+          "ma": {
+            "type": "string",
+            "description": "Mã HP-YYMM-xxxx",
+            "example": "HP-2611-0041"
+          },
+          "kyThang": {
+            "type": "string",
+            "example": "2026-11"
+          },
+          "nguoiThanhToan": {
+            "$ref": "#/components/schemas/FinancePayerRefDto"
+          },
+          "tongTien": {
+            "type": "integer",
+            "description": "Tổng tiền phải thu (VNĐ) = Σ thành tiền lớp ± điều chỉnh",
+            "example": 1300000
+          },
+          "daThanhToan": {
+            "type": "integer",
+            "example": 500000
+          },
+          "conNo": {
+            "type": "integer",
+            "example": 800000
+          },
+          "trangThai": {
+            "description": "QUA_HAN: đã phát hành, chưa thu đủ và đã qua hanThanhToan (giờ Việt Nam)",
+            "example": "THANH_TOAN_MOT_PHAN",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TrangThaiPhieuHocPhi"
+              }
+            ]
+          },
+          "ngayLap": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-01T01:00:00.000Z"
+          },
+          "hanThanhToan": {
+            "type": "string",
+            "format": "date",
+            "description": "Mặc định ngày 10 của tháng sau kỳ (Bảng 32)",
+            "example": "2026-12-10"
+          },
+          "thoiDiemPhatHanh": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "example": "2026-12-03T02:00:00.000Z"
+          }
+        },
+        "required": [
+          "id",
+          "ma",
+          "kyThang",
+          "nguoiThanhToan",
+          "tongTien",
+          "daThanhToan",
+          "conNo",
+          "trangThai",
+          "ngayLap",
+          "hanThanhToan",
+          "thoiDiemPhatHanh"
+        ]
+      },
+      "InvoiceTotalsDto": {
+        "type": "object",
+        "properties": {
+          "tongTien": {
+            "type": "integer",
+            "example": 23400000
+          },
+          "daThanhToan": {
+            "type": "integer",
+            "example": 15000000
+          },
+          "conNo": {
+            "type": "integer",
+            "example": 8400000
+          }
+        },
+        "required": [
+          "tongTien",
+          "daThanhToan",
+          "conNo"
+        ]
+      },
+      "InvoiceListResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InvoiceSummaryDto"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "example": 1
+          },
+          "page": {
+            "type": "integer",
+            "example": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "example": 20
+          },
+          "tongHop": {
+            "description": "Cộng dồn trên toàn bộ phiếu khớp bộ lọc (mọi trang), không tính phiếu DA_HUY",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceTotalsDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "pageSize",
+          "tongHop"
+        ]
+      },
+      "FinanceStaffRefDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 3
+          },
+          "ma": {
+            "type": "string",
+            "example": "NV003"
+          },
+          "hoTen": {
+            "type": "string",
+            "example": "Lê Thu Trang"
+          }
+        },
+        "required": [
+          "id",
+          "ma",
+          "hoTen"
+        ]
+      },
+      "FinanceClassRefDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 12
+          },
+          "ma": {
+            "type": "string",
+            "example": "LP00012"
+          },
+          "tenMonHoc": {
+            "type": "string",
+            "example": "Toán"
+          }
+        },
+        "required": [
+          "id",
+          "ma",
+          "tenMonHoc"
+        ]
+      },
+      "FinanceStudentRefDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 5
+          },
+          "ma": {
+            "type": "string",
+            "example": "HV00005"
+          },
+          "hoTen": {
+            "type": "string",
+            "example": "Nguyễn Gia Bảo"
+          }
+        },
+        "required": [
+          "id",
+          "ma",
+          "hoTen"
+        ]
+      },
+      "FinanceSessionRefDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 201
+          },
+          "ma": {
+            "type": "string",
+            "example": "BH000201"
+          },
+          "thoiGianBatDau": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-11-03T11:00:00.000Z"
+          },
+          "thoiGianKetThuc": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-11-03T12:30:00.000Z"
+          },
+          "loai": {
+            "example": "THUONG",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LoaiBuoiHoc"
+              }
+            ]
+          },
+          "trangThai": {
+            "example": "DA_DIEN_RA",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TrangThaiBuoiHoc"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "ma",
+          "thoiGianBatDau",
+          "thoiGianKetThuc",
+          "loai",
+          "trangThai"
+        ]
+      },
+      "TrangThaiDiemDanh": {
+        "type": "string",
+        "enum": [
+          "CO_MAT",
+          "VANG_CO_PHEP",
+          "VANG_KHONG_PHEP"
+        ]
+      },
+      "InvoiceSessionLineDto": {
+        "type": "object",
+        "properties": {
+          "chiTietId": {
+            "type": "integer",
+            "example": 301
+          },
+          "diemDanhId": {
+            "type": "integer",
+            "example": 455
+          },
+          "buoiHoc": {
+            "$ref": "#/components/schemas/FinanceSessionRefDto"
+          },
+          "trangThaiDiemDanh": {
+            "example": "CO_MAT",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TrangThaiDiemDanh"
+              }
+            ]
+          },
+          "donGiaSnapshot": {
+            "type": "integer",
+            "description": "Đơn giá học phí/buổi chụp lại lúc lập phiếu (VNĐ)",
+            "example": 200000
+          },
+          "heSoTinhPhi": {
+            "type": "integer",
+            "description": "Hệ số % theo Bảng 18, một trong 100 / 50 / 0: 100 có mặt hoặc học thử ĐẠT, 50 vắng không phép, 0 vắng có phép hoặc học thử KHÔNG ĐẠT",
+            "example": 100
+          },
+          "thanhTien": {
+            "type": "integer",
+            "description": "Math.floor(donGiaSnapshot × heSoTinhPhi / 100)",
+            "example": 200000
+          }
+        },
+        "required": [
+          "chiTietId",
+          "diemDanhId",
+          "buoiHoc",
+          "trangThaiDiemDanh",
+          "donGiaSnapshot",
+          "heSoTinhPhi",
+          "thanhTien"
+        ]
+      },
+      "InvoiceClassLineDto": {
+        "type": "object",
+        "properties": {
+          "lopHoc": {
+            "$ref": "#/components/schemas/FinanceClassRefDto"
+          },
+          "hocVien": {
+            "$ref": "#/components/schemas/FinanceStudentRefDto"
+          },
+          "soBuoiCoMat": {
+            "type": "integer",
+            "description": "Số buổi tính 100% (có mặt, kể cả học thử ĐẠT)",
+            "example": 6
+          },
+          "soBuoiVangKhongPhep": {
+            "type": "integer",
+            "description": "Số buổi vắng không phép (50%)",
+            "example": 1
+          },
+          "soBuoiKhongTinhPhi": {
+            "type": "integer",
+            "description": "Số buổi 0% vẫn liệt kê để phụ huynh đối chiếu (vắng có phép, học thử không đạt)",
+            "example": 1
+          },
+          "donGia": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Đơn giá/buổi nếu mọi buổi trong kỳ cùng giá; null nếu trong kỳ đổi giá (xem từng buổi)",
+            "example": 200000
+          },
+          "thanhTien": {
+            "type": "integer",
+            "description": "Σ thanhTien các buổi – ví dụ (6 + 0,5) × 200.000 = 1.300.000",
+            "example": 1300000
+          },
+          "buoi": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InvoiceSessionLineDto"
+            }
+          }
+        },
+        "required": [
+          "lopHoc",
+          "hocVien",
+          "soBuoiCoMat",
+          "soBuoiVangKhongPhep",
+          "soBuoiKhongTinhPhi",
+          "donGia",
+          "thanhTien",
+          "buoi"
+        ]
+      },
+      "PhuongThucThanhToan": {
+        "type": "string",
+        "enum": [
+          "TIEN_MAT",
+          "CHUYEN_KHOAN"
+        ]
+      },
+      "TrangThaiPhieuThu": {
+        "type": "string",
+        "enum": [
+          "HOP_LE",
+          "DA_HUY"
+        ]
+      },
+      "PaymentSummaryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 57
+          },
+          "ma": {
+            "type": "string",
+            "example": "PT00057"
+          },
+          "soTien": {
+            "type": "integer",
+            "example": 1300000
+          },
+          "ngayThanhToan": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-12-05"
+          },
+          "phuongThuc": {
+            "example": "CHUYEN_KHOAN",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PhuongThucThanhToan"
+              }
+            ]
+          },
+          "maGiaoDich": {
+            "type": "string",
+            "nullable": true,
+            "example": "FT26339123456"
+          },
+          "trangThai": {
+            "example": "HOP_LE",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TrangThaiPhieuThu"
+              }
+            ]
+          },
+          "lyDoHuy": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "nguoiGhiNhan": {
+            "$ref": "#/components/schemas/FinanceStaffRefDto"
+          }
+        },
+        "required": [
+          "id",
+          "ma",
+          "soTien",
+          "ngayThanhToan",
+          "phuongThuc",
+          "maGiaoDich",
+          "trangThai",
+          "lyDoHuy",
+          "nguoiGhiNhan"
+        ]
+      },
+      "InvoiceDetailDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 41
+          },
+          "ma": {
+            "type": "string",
+            "description": "Mã HP-YYMM-xxxx",
+            "example": "HP-2611-0041"
+          },
+          "kyThang": {
+            "type": "string",
+            "example": "2026-11"
+          },
+          "nguoiThanhToan": {
+            "$ref": "#/components/schemas/FinancePayerRefDto"
+          },
+          "tongTien": {
+            "type": "integer",
+            "description": "Tổng tiền phải thu (VNĐ) = Σ thành tiền lớp ± điều chỉnh",
+            "example": 1300000
+          },
+          "daThanhToan": {
+            "type": "integer",
+            "example": 500000
+          },
+          "conNo": {
+            "type": "integer",
+            "example": 800000
+          },
+          "trangThai": {
+            "description": "QUA_HAN: đã phát hành, chưa thu đủ và đã qua hanThanhToan (giờ Việt Nam)",
+            "example": "THANH_TOAN_MOT_PHAN",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TrangThaiPhieuHocPhi"
+              }
+            ]
+          },
+          "ngayLap": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-01T01:00:00.000Z"
+          },
+          "hanThanhToan": {
+            "type": "string",
+            "format": "date",
+            "description": "Mặc định ngày 10 của tháng sau kỳ (Bảng 32)",
+            "example": "2026-12-10"
+          },
+          "thoiDiemPhatHanh": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "example": "2026-12-03T02:00:00.000Z"
+          },
+          "nguoiLap": {
+            "$ref": "#/components/schemas/FinanceStaffRefDto"
+          },
+          "tongThanhTienLop": {
+            "type": "integer",
+            "description": "Σ thanhTien các lớp, trước điều chỉnh",
+            "example": 1300000
+          },
+          "dieuChinh": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Khoản điều chỉnh (VNĐ): âm = giảm trừ, dương = truy thu",
+            "example": null
+          },
+          "lyDoDieuChinh": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "thoiDiemHuy": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "example": null
+          },
+          "lyDoHuy": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "chiTiet": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InvoiceClassLineDto"
+            }
+          },
+          "phieuThu": {
+            "description": "Các phiếu thu của phiếu này (cả HOP_LE và DA_HUY), mới nhất trước",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PaymentSummaryDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "ma",
+          "kyThang",
+          "nguoiThanhToan",
+          "tongTien",
+          "daThanhToan",
+          "conNo",
+          "trangThai",
+          "ngayLap",
+          "hanThanhToan",
+          "thoiDiemPhatHanh",
+          "nguoiLap",
+          "tongThanhTienLop",
+          "dieuChinh",
+          "lyDoDieuChinh",
+          "thoiDiemHuy",
+          "lyDoHuy",
+          "chiTiet",
+          "phieuThu"
+        ]
+      },
+      "AdjustInvoiceDto": {
+        "type": "object",
+        "properties": {
+          "dieuChinh": {
+            "type": "integer",
+            "minimum": -1000000000,
+            "maximum": 1000000000,
+            "description": "Khoản điều chỉnh (VNĐ): âm = giảm trừ, dương = truy thu, 0 = bỏ điều chỉnh. Ghi đè khoản cũ; tongTien sau điều chỉnh không được âm.",
+            "example": -100000
+          },
+          "lyDoDieuChinh": {
+            "type": "string",
+            "description": "Bắt buộc khi dieuChinh khác 0; không gửi khi dieuChinh = 0",
+            "maxLength": 500,
+            "example": "Giảm trừ phần trả thừa kỳ 2026-10"
+          }
+        },
+        "required": [
+          "dieuChinh"
+        ]
+      },
+      "IssueInvoiceDto": {
+        "type": "object",
+        "properties": {
+          "hanThanhToan": {
+            "type": "string",
+            "format": "date",
+            "description": "Đổi hạn thanh toán khi phát hành (YYYY-MM-DD, không trước hôm nay theo giờ Việt Nam). Bỏ trống = giữ hạn đã lập (ngày 10 tháng sau kỳ).",
+            "example": "2026-12-10"
+          }
+        }
+      },
+      "CancelInvoiceDto": {
+        "type": "object",
+        "properties": {
+          "lyDoHuy": {
+            "type": "string",
+            "description": "Lý do hủy phiếu (1–500 ký tự)",
+            "example": "Phụ huynh được miễn học phí tháng này theo quyết định của chủ trung tâm"
+          }
+        },
+        "required": [
+          "lyDoHuy"
+        ]
+      },
+      "CreatePaymentDto": {
+        "type": "object",
+        "properties": {
+          "phieuHocPhiId": {
+            "type": "integer",
+            "minimum": 1,
+            "example": 41
+          },
+          "soTien": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000000,
+            "description": "Số tiền thu (VNĐ), > 0 và không vượt conNo hiện tại của phiếu",
+            "example": 1300000
+          },
+          "ngayThanhToan": {
+            "type": "string",
+            "format": "date",
+            "description": "Ngày phụ huynh trả tiền (YYYY-MM-DD, giờ Việt Nam); không ở tương lai",
+            "example": "2026-12-05"
+          },
+          "phuongThuc": {
+            "example": "CHUYEN_KHOAN",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PhuongThucThanhToan"
+              }
+            ]
+          },
+          "maGiaoDich": {
+            "type": "string",
+            "maxLength": 100,
+            "pattern": "\\S",
+            "description": "Mã giao dịch ngân hàng – bắt buộc khi CHUYEN_KHOAN",
+            "example": "FT26339123456"
+          }
+        },
+        "required": [
+          "phieuHocPhiId",
+          "soTien",
+          "ngayThanhToan",
+          "phuongThuc"
+        ]
+      },
+      "PaymentInvoiceRefDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 41
+          },
+          "ma": {
+            "type": "string",
+            "example": "HP-2611-0041"
+          },
+          "kyThang": {
+            "type": "string",
+            "example": "2026-11"
+          }
+        },
+        "required": [
+          "id",
+          "ma",
+          "kyThang"
+        ]
+      },
+      "PaymentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 57
+          },
+          "ma": {
+            "type": "string",
+            "example": "PT00057"
+          },
+          "soTien": {
+            "type": "integer",
+            "example": 1300000
+          },
+          "ngayThanhToan": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-12-05"
+          },
+          "phuongThuc": {
+            "example": "CHUYEN_KHOAN",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PhuongThucThanhToan"
+              }
+            ]
+          },
+          "maGiaoDich": {
+            "type": "string",
+            "nullable": true,
+            "example": "FT26339123456"
+          },
+          "trangThai": {
+            "example": "HOP_LE",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TrangThaiPhieuThu"
+              }
+            ]
+          },
+          "lyDoHuy": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "nguoiGhiNhan": {
+            "$ref": "#/components/schemas/FinanceStaffRefDto"
+          },
+          "phieuHocPhi": {
+            "$ref": "#/components/schemas/PaymentInvoiceRefDto"
+          },
+          "nguoiThanhToan": {
+            "$ref": "#/components/schemas/FinancePayerRefDto"
+          }
+        },
+        "required": [
+          "id",
+          "ma",
+          "soTien",
+          "ngayThanhToan",
+          "phuongThuc",
+          "maGiaoDich",
+          "trangThai",
+          "lyDoHuy",
+          "nguoiGhiNhan",
+          "phieuHocPhi",
+          "nguoiThanhToan"
+        ]
+      },
+      "InvoicePaymentStatusDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 41
+          },
+          "ma": {
+            "type": "string",
+            "example": "HP-2611-0041"
+          },
+          "tongTien": {
+            "type": "integer",
+            "example": 1300000
+          },
+          "daThanhToan": {
+            "type": "integer",
+            "description": "Tổng soTien các phiếu thu HOP_LE",
+            "example": 1300000
+          },
+          "conNo": {
+            "type": "integer",
+            "example": 0
+          },
+          "trangThai": {
+            "example": "DA_THANH_TOAN",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TrangThaiPhieuHocPhi"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "ma",
+          "tongTien",
+          "daThanhToan",
+          "conNo",
+          "trangThai"
+        ]
+      },
+      "PaymentResultDto": {
+        "type": "object",
+        "properties": {
+          "phieuThu": {
+            "$ref": "#/components/schemas/PaymentDto"
+          },
+          "phieuHocPhi": {
+            "$ref": "#/components/schemas/InvoicePaymentStatusDto"
+          }
+        },
+        "required": [
+          "phieuThu",
+          "phieuHocPhi"
+        ]
+      },
+      "PaymentListResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PaymentDto"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "example": 1
+          },
+          "page": {
+            "type": "integer",
+            "example": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "example": 20
+          },
+          "tongSoTienHopLe": {
+            "type": "integer",
+            "description": "Tổng soTien các phiếu thu HOP_LE khớp bộ lọc (mọi trang)",
+            "example": 1300000
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "pageSize",
+          "tongSoTienHopLe"
+        ]
+      },
+      "CancelPaymentDto": {
+        "type": "object",
+        "properties": {
+          "lyDoHuy": {
+            "type": "string",
+            "description": "Lý do hủy phiếu thu (1–500 ký tự)",
+            "example": "Ghi nhầm số tiền, sẽ lập lại phiếu thu đúng"
+          }
+        },
+        "required": [
+          "lyDoHuy"
+        ]
+      },
+      "TrangThaiBangThuLao": {
+        "type": "string",
+        "enum": [
+          "NHAP",
+          "DA_CHOT",
+          "DA_CHI_TRA"
+        ]
+      },
+      "FinanceTutorRefDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 16
+          },
+          "ma": {
+            "type": "string",
+            "example": "GS00016"
+          },
+          "hoTen": {
+            "type": "string",
+            "example": "Vũ Ngọc Hân"
+          }
+        },
+        "required": [
+          "id",
+          "ma",
+          "hoTen"
+        ]
+      },
+      "PayrollSummaryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 9
+          },
+          "ma": {
+            "type": "string",
+            "description": "Mã TL-YYMM-xxxx",
+            "example": "TL-2611-0009"
+          },
+          "kyThang": {
+            "type": "string",
+            "example": "2026-11"
+          },
+          "giaSu": {
+            "$ref": "#/components/schemas/FinanceTutorRefDto"
+          },
+          "soBuoiDaDay": {
+            "type": "integer",
+            "description": "Số buổi gia sư thực dạy được tính 100% (kể cả dạy thay, học thử ĐẠT)",
+            "example": 8
+          },
+          "soBuoiHvNghiKhongPhep": {
+            "type": "integer",
+            "description": "Số buổi học viên nghỉ không phép được tính 50% thù lao",
+            "example": 1
+          },
+          "tongThuLao": {
+            "type": "integer",
+            "description": "Σ thành tiền các buổi, trước điều chỉnh và khấu trừ (VNĐ)",
+            "example": 1360000
+          },
+          "dieuChinh": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Điều chỉnh (VNĐ): âm = giảm, dương = cộng thêm",
+            "example": null
+          },
+          "khauTru": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Khấu trừ (VNĐ, ví dụ thuế TNCN) – để sẵn theo Mục 6.7",
+            "example": null
+          },
+          "thucNhan": {
+            "type": "integer",
+            "description": "tongThuLao + dieuChinh − khauTru (không âm)",
+            "example": 1360000
+          },
+          "trangThai": {
+            "example": "NHAP",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TrangThaiBangThuLao"
+              }
+            ]
+          },
+          "ngayChi": {
+            "type": "string",
+            "nullable": true,
+            "format": "date",
+            "example": null
+          }
+        },
+        "required": [
+          "id",
+          "ma",
+          "kyThang",
+          "giaSu",
+          "soBuoiDaDay",
+          "soBuoiHvNghiKhongPhep",
+          "tongThuLao",
+          "dieuChinh",
+          "khauTru",
+          "thucNhan",
+          "trangThai",
+          "ngayChi"
+        ]
+      },
+      "PayrollTotalsDto": {
+        "type": "object",
+        "properties": {
+          "tongThuLao": {
+            "type": "integer",
+            "example": 17800000
+          },
+          "thucNhan": {
+            "type": "integer",
+            "example": 17800000
+          }
+        },
+        "required": [
+          "tongThuLao",
+          "thucNhan"
+        ]
+      },
+      "PayrollListResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PayrollSummaryDto"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "example": 1
+          },
+          "page": {
+            "type": "integer",
+            "example": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "example": 20
+          },
+          "tongHop": {
+            "description": "Cộng dồn trên toàn bộ bảng khớp bộ lọc (mọi trang)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PayrollTotalsDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "pageSize",
+          "tongHop"
+        ]
+      },
+      "PayrollSessionLineDto": {
+        "type": "object",
+        "properties": {
+          "chiTietId": {
+            "type": "integer",
+            "example": 120
+          },
+          "buoiHoc": {
+            "$ref": "#/components/schemas/FinanceSessionRefDto"
+          },
+          "lopHoc": {
+            "$ref": "#/components/schemas/FinanceClassRefDto"
+          },
+          "ketQuaHocThu": {
+            "nullable": true,
+            "description": "Chỉ có với buổi HOC_THU",
+            "example": null,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/KetQuaHocThu"
+              }
+            ]
+          },
+          "thuLaoSnapshot": {
+            "type": "integer",
+            "description": "Thù lao/buổi chụp lại lúc lập bảng (VNĐ)",
+            "example": 160000
+          },
+          "heSoThuLao": {
+            "type": "integer",
+            "description": "Hệ số % theo Bảng 18, một trong 100 / 50: 100 buổi đã dạy hoặc học thử ĐẠT, 50 học viên nghỉ không phép hoặc học thử KHÔNG ĐẠT",
+            "example": 100
+          },
+          "thanhTien": {
+            "type": "integer",
+            "description": "Math.floor(thuLaoSnapshot × heSoThuLao / 100)",
+            "example": 160000
+          }
+        },
+        "required": [
+          "chiTietId",
+          "buoiHoc",
+          "lopHoc",
+          "ketQuaHocThu",
+          "thuLaoSnapshot",
+          "heSoThuLao",
+          "thanhTien"
+        ]
+      },
+      "PayrollDetailDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 9
+          },
+          "ma": {
+            "type": "string",
+            "description": "Mã TL-YYMM-xxxx",
+            "example": "TL-2611-0009"
+          },
+          "kyThang": {
+            "type": "string",
+            "example": "2026-11"
+          },
+          "giaSu": {
+            "$ref": "#/components/schemas/FinanceTutorRefDto"
+          },
+          "soBuoiDaDay": {
+            "type": "integer",
+            "description": "Số buổi gia sư thực dạy được tính 100% (kể cả dạy thay, học thử ĐẠT)",
+            "example": 8
+          },
+          "soBuoiHvNghiKhongPhep": {
+            "type": "integer",
+            "description": "Số buổi học viên nghỉ không phép được tính 50% thù lao",
+            "example": 1
+          },
+          "tongThuLao": {
+            "type": "integer",
+            "description": "Σ thành tiền các buổi, trước điều chỉnh và khấu trừ (VNĐ)",
+            "example": 1360000
+          },
+          "dieuChinh": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Điều chỉnh (VNĐ): âm = giảm, dương = cộng thêm",
+            "example": null
+          },
+          "khauTru": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Khấu trừ (VNĐ, ví dụ thuế TNCN) – để sẵn theo Mục 6.7",
+            "example": null
+          },
+          "thucNhan": {
+            "type": "integer",
+            "description": "tongThuLao + dieuChinh − khauTru (không âm)",
+            "example": 1360000
+          },
+          "trangThai": {
+            "example": "NHAP",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TrangThaiBangThuLao"
+              }
+            ]
+          },
+          "ngayChi": {
+            "type": "string",
+            "nullable": true,
+            "format": "date",
+            "example": null
+          },
+          "soBuoiHocThuKhongDat": {
+            "type": "integer",
+            "description": "Số buổi học thử KHÔNG ĐẠT được tính 50% thù lao",
+            "example": 0
+          },
+          "lyDoDieuChinh": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "nguoiChi": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FinanceStaffRefDto"
+              }
+            ]
+          },
+          "maGiaoDich": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "chiTiet": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PayrollSessionLineDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "ma",
+          "kyThang",
+          "giaSu",
+          "soBuoiDaDay",
+          "soBuoiHvNghiKhongPhep",
+          "tongThuLao",
+          "dieuChinh",
+          "khauTru",
+          "thucNhan",
+          "trangThai",
+          "ngayChi",
+          "soBuoiHocThuKhongDat",
+          "lyDoDieuChinh",
+          "nguoiChi",
+          "maGiaoDich",
+          "chiTiet"
+        ]
+      },
+      "AdjustPayrollDto": {
+        "type": "object",
+        "properties": {
+          "dieuChinh": {
+            "type": "integer",
+            "minimum": -1000000000,
+            "maximum": 1000000000,
+            "description": "Điều chỉnh (VNĐ): âm = giảm, dương = cộng thêm, 0 = bỏ điều chỉnh. Ghi đè khoản cũ.",
+            "example": 50000
+          },
+          "lyDoDieuChinh": {
+            "type": "string",
+            "description": "Bắt buộc khi dieuChinh khác 0; không gửi khi dieuChinh = 0",
+            "maxLength": 500,
+            "example": "Bổ sung phụ cấp đi lại buổi học bù xa"
+          },
+          "khauTru": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000,
+            "description": "Khấu trừ (VNĐ). Bỏ trống = giữ nguyên; 0 = bỏ khấu trừ.",
+            "example": 0
+          }
+        },
+        "required": [
+          "dieuChinh"
+        ]
+      },
+      "PayPayrollDto": {
+        "type": "object",
+        "properties": {
+          "ngayChi": {
+            "type": "string",
+            "format": "date",
+            "description": "Ngày chi (YYYY-MM-DD, giờ Việt Nam); không ở tương lai",
+            "example": "2026-12-15"
+          },
+          "maGiaoDich": {
+            "type": "string",
+            "maxLength": 100,
+            "pattern": "\\S",
+            "description": "Mã giao dịch chuyển khoản",
+            "example": "FT26349876543"
+          }
+        },
+        "required": [
+          "ngayChi",
+          "maGiaoDich"
+        ]
+      },
+      "DashboardOperationsDto": {
+        "type": "object",
+        "properties": {
+          "soHocVienDangHoc": {
+            "type": "integer",
+            "description": "Số học viên khác nhau có ghi danh DANG_HOC trong lớp HOC_THU hoặc DANG_HOC",
+            "example": 28
+          },
+          "soGiaSuDangHoatDong": {
+            "type": "integer",
+            "description": "Số gia sư ở trạng thái DANG_HOAT_DONG",
+            "example": 25
+          },
+          "soLopDangHoc": {
+            "type": "integer",
+            "description": "Số lớp DANG_HOC",
+            "example": 18
+          },
+          "soLopHocThu": {
+            "type": "integer",
+            "description": "Số lớp HOC_THU",
+            "example": 2
+          },
+          "soYeuCauDangXuLy": {
+            "type": "integer",
+            "description": "Số yêu cầu đang xử lý (MOI, DA_TU_VAN, DANG_TIM_GS, DA_DE_XUAT, DANG_HOC_THU)",
+            "example": 6
+          },
+          "soBuoiChoGiaSuCapNhat": {
+            "type": "integer",
+            "description": "Số buổi CHO_XAC_NHAN: đã quá giờ kết thúc mà gia sư chưa cập nhật",
+            "example": 1
+          },
+          "soBuoiChoPhuHuynhXacNhan": {
+            "type": "integer",
+            "description": "Số buổi DA_DIEN_RA còn ít nhất một xác nhận CHUA_XAC_NHAN của phụ huynh",
+            "example": 5
+          },
+          "soBuoiPhanDoi": {
+            "type": "integer",
+            "description": "Số buổi có xác nhận PHAN_DOI chưa được nhân viên xử lý",
+            "example": 1
+          }
+        },
+        "required": [
+          "soHocVienDangHoc",
+          "soGiaSuDangHoatDong",
+          "soLopDangHoc",
+          "soLopHocThu",
+          "soYeuCauDangXuLy",
+          "soBuoiChoGiaSuCapNhat",
+          "soBuoiChoPhuHuynhXacNhan",
+          "soBuoiPhanDoi"
+        ]
+      },
+      "DashboardRevenuePointDto": {
+        "type": "object",
+        "properties": {
+          "kyThang": {
+            "type": "string",
+            "example": "2026-11"
+          },
+          "doanhThuPhatSinh": {
+            "type": "integer",
+            "example": 23400000
+          },
+          "thucThu": {
+            "type": "integer",
+            "example": 15000000
+          }
+        },
+        "required": [
+          "kyThang",
+          "doanhThuPhatSinh",
+          "thucThu"
+        ]
+      },
+      "DashboardFinanceDto": {
+        "type": "object",
+        "properties": {
+          "doanhThuPhatSinh": {
+            "type": "integer",
+            "description": "Σ tongTien phiếu học phí của kyThang đã phát hành trở đi (không tính NHAP, DA_HUY)",
+            "example": 23400000
+          },
+          "thucThu": {
+            "type": "integer",
+            "description": "Σ soTien phiếu thu HOP_LE có ngayThanhToan thuộc tháng kyThang (giờ Việt Nam), bất kể phiếu của kỳ nào",
+            "example": 15000000
+          },
+          "congNo": {
+            "type": "integer",
+            "description": "Công nợ hiện tại: Σ conNo phiếu DA_PHAT_HANH, THANH_TOAN_MOT_PHAN, QUA_HAN (mọi kỳ)",
+            "example": 8400000
+          },
+          "soPhieuQuaHan": {
+            "type": "integer",
+            "description": "Số phiếu QUA_HAN hiện tại (mọi kỳ)",
+            "example": 2
+          },
+          "thuLaoPhatSinh": {
+            "type": "integer",
+            "description": "Σ thucNhan bảng thù lao của kyThang ở DA_CHOT hoặc DA_CHI_TRA",
+            "example": 17800000
+          },
+          "thuLaoDaChi": {
+            "type": "integer",
+            "description": "Σ thucNhan bảng thù lao của kyThang ở DA_CHI_TRA",
+            "example": 0
+          },
+          "bieuDoDoanhThu": {
+            "description": "soThang điểm liên tiếp, cũ → mới, điểm cuối là kyThang",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DashboardRevenuePointDto"
+            }
+          }
+        },
+        "required": [
+          "doanhThuPhatSinh",
+          "thucThu",
+          "congNo",
+          "soPhieuQuaHan",
+          "thuLaoPhatSinh",
+          "thuLaoDaChi",
+          "bieuDoDoanhThu"
+        ]
+      },
+      "DashboardDto": {
+        "type": "object",
+        "properties": {
+          "kyThang": {
+            "type": "string",
+            "example": "2026-11"
+          },
+          "thoiDiemTinh": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-07T08:30:00.000Z"
+          },
+          "nghiepVu": {
+            "$ref": "#/components/schemas/DashboardOperationsDto"
+          },
+          "taiChinh": {
+            "nullable": true,
+            "description": "null với DIEU_PHOI (Bảng 9: nhân viên chỉ xem báo cáo nghiệp vụ)",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DashboardFinanceDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "kyThang",
+          "thoiDiemTinh",
+          "nghiepVu",
+          "taiChinh"
         ]
       }
     }

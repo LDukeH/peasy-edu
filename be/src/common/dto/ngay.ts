@@ -7,3 +7,6 @@ export const NGAY_YYYY_MM_DD = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Giờ dạng HH:mm (24 giờ), giờ Việt Nam. */
 export const GIO_PHUT_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** Kỳ thanh toán dạng YYYY-MM (tháng dương lịch, giờ Việt Nam – Bảng 32). */
+export const KY_THANG_YYYY_MM = /^\d{4}-(0[1-9]|1[0-2])$/;
