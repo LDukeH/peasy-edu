@@ -126,8 +126,14 @@ export class OwnershipService {
         break;
       case 'PHIEU_HOC_PHI':
         if (laPhuHuynh) {
+          // PH chỉ thấy phiếu đã từng phát hành: phiếu NHAP (và phiếu hủy khi còn nháp)
+          // chưa có thoiDiemPhatHanh → 403 như phiếu không thuộc mình (contract W4-C2).
           soBanGhi = await this.prisma.phieuHocPhi.count({
-            where: { id, nguoiThanhToan: nguoiThanhToanCuaMinh(taiKhoanId) },
+            where: {
+              id,
+              nguoiThanhToan: nguoiThanhToanCuaMinh(taiKhoanId),
+              thoiDiemPhatHanh: { not: null },
+            },
           });
         }
         break;

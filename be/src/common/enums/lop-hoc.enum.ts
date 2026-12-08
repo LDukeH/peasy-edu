@@ -63,3 +63,10 @@ export enum DoiTuongTrungLich {
 export enum LoaiCanhBaoLich {
   DEM_DI_CHUYEN_NGAN = 'DEM_DI_CHUYEN_NGAN',
 }
+
+/** Điểm danh từng học viên trong buổi (Mục 4.2.16, Bảng 18) – khớp enum Prisma TrangThaiDiemDanh. */
+export enum TrangThaiDiemDanh {
+  CO_MAT = 'CO_MAT',
+  VANG_CO_PHEP = 'VANG_CO_PHEP',
+  VANG_KHONG_PHEP = 'VANG_KHONG_PHEP',
+}

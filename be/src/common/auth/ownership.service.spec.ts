@@ -61,6 +61,19 @@ describe('OwnershipService', () => {
     expect(cuaPhuHuynh).toHaveProperty('yeuCau.nguoiThanhToan');
   });
 
+  it('PHIEU_HOC_PHI: PH chỉ sở hữu phiếu đã từng phát hành (chặn phiếu NHAP)', async () => {
+    await service.laCuaMinh(phuHuynh, 'PHIEU_HOC_PHI', 9);
+
+    const { where } = prisma.phieuHocPhi.count.mock.calls[0][0] as {
+      where: object;
+    };
+    expect(where).toEqual({
+      id: 9,
+      nguoiThanhToan: expect.any(Object),
+      thoiDiemPhatHanh: { not: null },
+    });
+  });
+
   it('không tìm thấy bản ghi khớp → false', async () => {
     prisma.lopHoc.count.mockResolvedValueOnce(0);
 
