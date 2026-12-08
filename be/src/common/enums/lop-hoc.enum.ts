@@ -70,3 +70,40 @@ export enum TrangThaiDiemDanh {
   VANG_CO_PHEP = 'VANG_CO_PHEP',
   VANG_KHONG_PHEP = 'VANG_KHONG_PHEP',
 }
+
+/** Bên báo nghỉ buổi học – khớp enum Prisma BenNghi. */
+export enum BenNghi {
+  HOC_VIEN = 'HOC_VIEN',
+  GIA_SU = 'GIA_SU',
+}
+
+/** Trạng thái xác nhận buổi học của người thanh toán – khớp enum Prisma TrangThaiXacNhanBuoiHoc. */
+export enum TrangThaiXacNhanBuoiHoc {
+  CHUA_XAC_NHAN = 'CHUA_XAC_NHAN',
+  DA_XAC_NHAN = 'DA_XAC_NHAN',
+  PHAN_DOI = 'PHAN_DOI',
+  TU_DONG_XAC_NHAN = 'TU_DONG_XAC_NHAN',
+}
+
+/** Enum tầng DTO/API: phản hồi phụ huynh trên POST /sessions/:id/confirm. */
+export enum PhanHoiXacNhanPhuHuynh {
+  DA_XAC_NHAN = 'DA_XAC_NHAN',
+  PHAN_DOI = 'PHAN_DOI',
+}
+
+/** Enum tầng DTO/API: hướng xử lý phản đối cấp người thanh toán trên POST /sessions/:id/disputes/:nguoiThanhToanId/resolve. */
+export enum HuongXuLyPhanDoi {
+  GIU_NGUYEN = 'GIU_NGUYEN',
+  DIEU_CHINH_DIEM_DANH = 'DIEU_CHINH_DIEM_DANH',
+}
+
+/**
+ * Enum tầng DTO/API: các trạng thái đích được phép trên PATCH /sessions/:id/status.
+ * Loại trừ DA_DIEN_RA (phải đi qua POST /sessions/:id/attendance) và CHO_XAC_NHAN (trạng thái hệ thống).
+ */
+export enum TrangThaiBuoiHocDieuChinh {
+  CHUA_DIEN_RA = 'CHUA_DIEN_RA',
+  NGHI_CO_PHEP = 'NGHI_CO_PHEP',
+  NGHI_KHONG_PHEP = 'NGHI_KHONG_PHEP',
+  HUY = 'HUY',
+}

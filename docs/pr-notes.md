@@ -164,6 +164,19 @@ Tài liệu tập trung các **lưu ý giao cắt giữa các thành viên** đ�
 
 ---
 
+## 📅 Tuần 4
+
+### ⚙️ BE
+
+#### `W4-BE1` — Logic Buổi học, Điểm danh, Xác nhận & Báo nghỉ *(từ `contract/w4-sessions` — `W4-C1`)*
+- [x] **Contract `W4-C1`** *(nhánh `contract/w4-sessions`)*: 8 operation trên `/api/sessions*` (`findAll`, `findOne`, `recordAttendance`, `confirm`, `reportLeave`, `createMakeup`, `updateStatus`, `resolveDispute`); controller hiện chỉ ném `501 Not Implemented`, tái sử dụng `ScheduleConflictErrorDto`, `TravelBufferWarningDto` và `lop-hoc.enum.ts`.
+- [ ] **Lọc ghi danh còn hiệu lực trên `OwnershipService` (`DA_ROI` BOLA)**: `OwnershipService.laCuaMinh(..., 'BUOI_HOC', id)` hiện chỉ kiểm `lopHoc.ghiDanh.some(...)` chưa lọc `trangThai = DANG_HOC` / khoảng ngày hiệu lực — `W4-BE1` cần bổ sung để phụ huynh của học viên đã rời lớp không truy cập được buổi tương lai.
+- [ ] **Ràng buộc `onDelete: Restrict` & phiếu/bảng `NHAP` khi rời `DA_DIEN_RA`**: Khi `PATCH /sessions/:id/status` chuyển buổi từ `DA_DIEN_RA` sang trạng thái khác lúc chưa khóa tài chính, cần xử lý dọn `ChiTietPhieuHocPhi` / `ChiTietBangThuLao` của phiếu/bảng đang `NHAP` (nếu có) trước khi cập nhật/xóa `DiemDanh` và `XacNhanBuoiHoc` trong cùng transaction.
+- [ ] **Khóa tài chính & ẩn giá chéo**: `daKhoaHocPhi` (cấp từng `nguoiThanhToanId` trên `SessionConfirmationItemDto`) = `true` khi gắn `PhieuHocPhi` khác `NHAP` (`DA_PHAT_HANH | THANH_TOAN_MOT_PHAN | DA_THANH_TOAN | QUA_HAN | DA_HUY`); `daKhoaTaiChinh` (cấp buổi trên `SessionDetailDto`) = `true` khi gắn `BangThuLao` (`DA_CHOT | DA_CHI_TRA`) hoặc có bất kỳ `daKhoaHocPhi = true`. Ẩn chéo: `GIA_SU` nhận `donGiaSnapshot = null`, `heSoTinhPhi = null`; `PHU_HUYNH` nhận `thuLaoSnapshot = null`, `kyThuLao = null` và chỉ thấy `diemDanh`/`xacNhan`/số đếm của tài khoản mình.
+- [ ] **Học bù (`POST /sessions/:id/makeup`)**: Chỉ cho buổi `THUONG` ở `NGHI_CO_PHEP` hoặc `NGHI_KHONG_PHEP` do `GIA_SU` nghỉ (không bù `HOC_THU`); chốt mốc 14 ngày `day_bu_han_ngay` theo `Asia/Ho_Chi_Minh`, chặn khung giờ vượt `24:00` khi tự cộng `thoiLuongPhut`, và lấy `giaSuThucDayId` + `phanCongThucDayId` từ `PhanCong(CHINH)` hiệu lực tại `ngay`.
+
+---
+
 ## 🌐 Quy ước chung & Backlog *(Cả nhóm)*
 
 - [ ] **Phân quyền hồ sơ gia sư (Bảng 9)** *(từ PR #10)*: `QUAN_LY` chỉ xem; sửa và duyệt/từ chối chỉ `DIEU_PHOI` (và `GIA_SU` tự sửa hồ sơ của mình).
