@@ -1,4 +1,3 @@
-import { NotImplementedException } from '@nestjs/common';
 import type { AuthUser } from '../../common/auth/auth-user.js';
 import { VaiTro } from '../../common/enums/tai-khoan.enum.js';
 import { ConfirmSessionDto } from './dto/confirm-session.dto.js';
@@ -12,32 +11,80 @@ import { SessionsController } from './sessions.controller.js';
 
 const USER_MAU: AuthUser = {
   id: 2,
-  tenDangNhap: 'dieuphoi01',
   vaiTro: VaiTro.DIEU_PHOI,
 };
 
-const THONG_DIEP_501 = 'Chưa cài đặt – logic thuộc task W4-BE1';
+describe('SessionsController', () => {
+  const sessionsService = {
+    findAll: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 20 }),
+    findOne: vi.fn().mockResolvedValue({ id: 201 }),
+    recordAttendance: vi.fn().mockResolvedValue({ id: 201 }),
+    confirm: vi.fn().mockResolvedValue({ id: 201 }),
+    reportLeave: vi.fn().mockResolvedValue({ id: 201 }),
+    createMakeup: vi.fn().mockResolvedValue({ buoiHoc: { id: 301 }, canhBao: [] }),
+    updateStatus: vi.fn().mockResolvedValue({ id: 201 }),
+    resolveDispute: vi.fn().mockResolvedValue({ id: 201 }),
+  };
 
-describe('SessionsController (stub 501 — W4-C1)', () => {
-  const controller = new SessionsController();
+  const controller = new SessionsController(sessionsService as never);
 
-  it('mọi handler đều ném NotImplementedException đúng thông điệp W4-BE1', () => {
-    const calls: Array<() => unknown> = [
-      () => controller.findAll(new ListSessionsQueryDto(), USER_MAU),
-      () => controller.findOne(201, USER_MAU),
-      () =>
-        controller.recordAttendance(201, new RecordAttendanceDto(), USER_MAU),
-      () => controller.confirm(201, new ConfirmSessionDto(), USER_MAU),
-      () => controller.reportLeave(201, new ReportLeaveDto(), USER_MAU),
-      () => controller.createMakeup(201, new CreateMakeupSessionDto(), USER_MAU),
-      () => controller.updateStatus(201, new UpdateSessionStatusDto(), USER_MAU),
-      () =>
-        controller.resolveDispute(201, 7, new ResolveDisputeDto(), USER_MAU),
-    ];
+  beforeEach(() => vi.clearAllMocks());
 
-    for (const call of calls) {
-      expect(call).toThrow(NotImplementedException);
-      expect(call).toThrow(THONG_DIEP_501);
-    }
+  it('chuyển tiếp đủ 8 handler sang SessionsService với đúng tham số', async () => {
+    const query = new ListSessionsQueryDto();
+    await controller.findAll(query, USER_MAU);
+    expect(sessionsService.findAll).toHaveBeenCalledWith(query, USER_MAU);
+
+    await controller.findOne(201, USER_MAU);
+    expect(sessionsService.findOne).toHaveBeenCalledWith(201, USER_MAU);
+
+    const attendanceDto = new RecordAttendanceDto();
+    await controller.recordAttendance(201, attendanceDto, USER_MAU);
+    expect(sessionsService.recordAttendance).toHaveBeenCalledWith(
+      201,
+      attendanceDto,
+      USER_MAU,
+    );
+
+    const confirmDto = new ConfirmSessionDto();
+    await controller.confirm(201, confirmDto, USER_MAU);
+    expect(sessionsService.confirm).toHaveBeenCalledWith(
+      201,
+      confirmDto,
+      USER_MAU,
+    );
+
+    const leaveDto = new ReportLeaveDto();
+    await controller.reportLeave(201, leaveDto, USER_MAU);
+    expect(sessionsService.reportLeave).toHaveBeenCalledWith(
+      201,
+      leaveDto,
+      USER_MAU,
+    );
+
+    const makeupDto = new CreateMakeupSessionDto();
+    await controller.createMakeup(201, makeupDto, USER_MAU);
+    expect(sessionsService.createMakeup).toHaveBeenCalledWith(
+      201,
+      makeupDto,
+      USER_MAU,
+    );
+
+    const statusDto = new UpdateSessionStatusDto();
+    await controller.updateStatus(201, statusDto, USER_MAU);
+    expect(sessionsService.updateStatus).toHaveBeenCalledWith(
+      201,
+      statusDto,
+      USER_MAU,
+    );
+
+    const resolveDto = new ResolveDisputeDto();
+    await controller.resolveDispute(201, 7, resolveDto, USER_MAU);
+    expect(sessionsService.resolveDispute).toHaveBeenCalledWith(
+      201,
+      7,
+      resolveDto,
+      USER_MAU,
+    );
   });
 });
