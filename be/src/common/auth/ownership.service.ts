@@ -3,6 +3,12 @@ import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { PhanHoiDeXuatPhuHuynh } from '../enums/de-xuat.enum.js';
 import { VaiTro } from '../enums/tai-khoan.enum.js';
+import {
+  dateSangNgay,
+  dauNgayVietNam,
+  homNayTaiVietNam,
+  ngaySangDate,
+} from '../ngay-gio.js';
 import type { AuthUser } from './auth-user.js';
 
 /** Các tài nguyên có quyền "Của mình" theo Bảng 9. */
@@ -30,6 +36,69 @@ export const nguoiThanhToanCuaMinh = (
     { hocVien: hocVienCuaMinh(taiKhoanId) },
   ],
 });
+
+/**
+ * Điều kiện Prisma WhereInput cho danh sách buổi học thuộc quyền sở hữu của tài khoản PHU_HUYNH:
+ * - Bảo toàn lịch sử (đã có diemDanh qua ghiDanh.hocVien hoặc xacNhan của tài khoản).
+ * - Bảo toàn buổi HOC_THU thuộc lớp có ghi danh của tài khoản.
+ * - Với buổi thường/học bù: pre-fetch các GhiDanh của tài khoản (thường 1–5 dòng) và lọc theo
+ *   khoảng hiệu lực [hieuLucTuNgay, hieuLucDenNgay) giờ Việt Nam để giữ phân trang DB chính xác.
+ */
+export async function dieuKienBuoiHocCuaPhuHuynh(
+  db: Pick<PrismaService, 'ghiDanh'>,
+  taiKhoanId: number,
+  hocVienId?: number,
+): Promise<Prisma.BuoiHocWhereInput> {
+  const hocVienFilter: Prisma.HocVienWhereInput = hocVienId
+    ? { id: hocVienId, ...hocVienCuaMinh(taiKhoanId) }
+    : hocVienCuaMinh(taiKhoanId);
+
+  const ghiDanhRows = await db.ghiDanh.findMany({
+    where: { hocVien: hocVienFilter },
+    select: {
+      lopHocId: true,
+      trangThai: true,
+      hieuLucTuNgay: true,
+      hieuLucDenNgay: true,
+    },
+  });
+
+  const orConditions: Prisma.BuoiHocWhereInput[] = [
+    { diemDanh: { some: { ghiDanh: { hocVien: hocVienFilter } } } },
+  ];
+
+  if (!hocVienId) {
+    orConditions.push({
+      xacNhan: { some: { nguoiThanhToan: nguoiThanhToanCuaMinh(taiKhoanId) } },
+    });
+  }
+
+  const lopIds = [...new Set(ghiDanhRows.map((gd) => gd.lopHocId))];
+  if (lopIds.length > 0) {
+    orConditions.push({
+      loai: 'HOC_THU',
+      lopHocId: { in: lopIds },
+    });
+  }
+
+  for (const gd of ghiDanhRows) {
+    if (gd.trangThai !== 'DANG_HOC' && gd.hieuLucDenNgay === null) {
+      continue;
+    }
+    const tuNgayDate = dauNgayVietNam(dateSangNgay(gd.hieuLucTuNgay));
+    orConditions.push({
+      lopHocId: gd.lopHocId,
+      thoiGianBatDau: {
+        gte: tuNgayDate,
+        ...(gd.hieuLucDenNgay
+          ? { lt: dauNgayVietNam(dateSangNgay(gd.hieuLucDenNgay)) }
+          : {}),
+      },
+    });
+  }
+
+  return { OR: orConditions };
+}
 
 @Injectable()
 export class OwnershipService {
@@ -114,12 +183,53 @@ export class OwnershipService {
             where: { id, giaSuThucDay: { taiKhoanId } },
           });
         } else if (laPhuHuynh) {
+          const buoi = await this.prisma.buoiHoc.findUnique({
+            where: { id },
+            select: { id: true, loai: true, thoiGianBatDau: true },
+          });
+          if (!buoi) {
+            return false;
+          }
+          const ngayBuoiDate = ngaySangDate(
+            homNayTaiVietNam(buoi.thoiGianBatDau),
+          );
           soBanGhi = await this.prisma.buoiHoc.count({
             where: {
               id,
-              lopHoc: {
-                ghiDanh: { some: { hocVien: hocVienCuaMinh(taiKhoanId) } },
-              },
+              OR: [
+                {
+                  diemDanh: {
+                    some: { ghiDanh: { hocVien: hocVienCuaMinh(taiKhoanId) } },
+                  },
+                },
+                {
+                  xacNhan: {
+                    some: {
+                      nguoiThanhToan: nguoiThanhToanCuaMinh(taiKhoanId),
+                    },
+                  },
+                },
+                {
+                  loai: 'HOC_THU',
+                  lopHoc: {
+                    ghiDanh: { some: { hocVien: hocVienCuaMinh(taiKhoanId) } },
+                  },
+                },
+                {
+                  lopHoc: {
+                    ghiDanh: {
+                      some: {
+                        hocVien: hocVienCuaMinh(taiKhoanId),
+                        hieuLucTuNgay: { lte: ngayBuoiDate },
+                        OR: [
+                          { trangThai: 'DANG_HOC', hieuLucDenNgay: null },
+                          { hieuLucDenNgay: { gt: ngayBuoiDate } },
+                        ],
+                      },
+                    },
+                  },
+                },
+              ],
             },
           });
         }
