@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsEnum, IsOptional, ValidateBy } from 'class-validator';
+import { IsEnum, ValidateBy, ValidateIf } from 'class-validator';
 import { BenNghi } from '../../../common/enums/lop-hoc.enum.js';
 
 export const LY_DO_NGHI_TOI_THIEU = 3;
@@ -43,7 +43,7 @@ export class ReportLeaveDto {
       'Bắt buộc khi DIEU_PHOI gọi báo hộ; trả 400 Bad Request nếu GIA_SU hoặc PHU_HUYNH gửi trường này',
     example: BenNghi.HOC_VIEN,
   })
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
   @IsEnum(BenNghi)
   benNghi?: BenNghi;
 }

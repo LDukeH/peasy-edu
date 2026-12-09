@@ -1,9 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsISO8601,
-  IsOptional,
   Matches,
   ValidateBy,
+  ValidateIf,
 } from 'class-validator';
 import { GIO_PHUT_REGEX, NGAY_YYYY_MM_DD } from '../../../common/dto/ngay.js';
 import { TravelBufferWarningDto } from '../../classes/dto/schedule-conflict.dto.js';
@@ -57,7 +57,7 @@ export class CreateMakeupSessionDto {
     pattern: GIO_PHUT_REGEX.source,
     example: '19:30',
   })
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
   @Matches(GIO_PHUT_REGEX, { message: 'gioKetThuc phải có dạng HH:mm' })
   @GioKetThucSauGioBatDau()
   gioKetThuc?: string;

@@ -250,7 +250,7 @@ describe('ReportLeaveDto', () => {
     ).toEqual([]);
   });
 
-  it('chặn lyDoNghi quá ngắn/rỗng hoặc benNghi sai enum', async () => {
+  it('chặn lyDoNghi quá ngắn/rỗng hoặc benNghi sai enum / null', async () => {
     expect(await loi(ReportLeaveDto, { lyDoNghi: '  ab  ' })).toEqual([
       'lyDoNghi',
     ]);
@@ -258,6 +258,12 @@ describe('ReportLeaveDto', () => {
       await loi(ReportLeaveDto, {
         lyDoNghi: 'Học viên bận thi',
         benNghi: 'NHAN_VIEN',
+      }),
+    ).toEqual(['benNghi']);
+    expect(
+      await loi(ReportLeaveDto, {
+        lyDoNghi: 'Bị ốm cần nghỉ',
+        benNghi: null,
       }),
     ).toEqual(['benNghi']);
   });
@@ -280,13 +286,20 @@ describe('CreateMakeupSessionDto', () => {
     ).toEqual([]);
   });
 
-  it('chặn ngày không tồn tại và gioKetThuc <= gioBatDau', async () => {
+  it('chặn ngày không tồn tại, gioKetThuc null hoặc gioKetThuc <= gioBatDau', async () => {
     expect(
       await loi(CreateMakeupSessionDto, {
         ngay: '2026-02-30',
         gioBatDau: '18:00',
       }),
     ).toEqual(['ngay']);
+    expect(
+      await loi(CreateMakeupSessionDto, {
+        ngay: '2026-12-12',
+        gioBatDau: '18:00',
+        gioKetThuc: null,
+      }),
+    ).toEqual(['gioKetThuc']);
     expect(
       await loi(CreateMakeupSessionDto, {
         ngay: '2026-12-12',
