@@ -4,7 +4,6 @@ import {
   Get,
   HttpCode,
   HttpStatus,
-  NotImplementedException,
   Param,
   ParseIntPipe,
   Post,
@@ -34,8 +33,7 @@ import {
   PaymentListResponseDto,
   PaymentResultDto,
 } from './dto/payment.dto.js';
-
-const CHUA_CAI_DAT = 'Chưa cài đặt – logic thuộc task W4-BE2';
+import { PaymentsService } from './payments.service.js';
 
 const CHUA_DANG_NHAP = {
   type: ErrorResponseDto,
@@ -53,6 +51,8 @@ const CHI_QUAN_LY = {
 @ApiTags('Payments')
 @Controller('payments')
 export class PaymentsController {
+  constructor(private readonly paymentsService: PaymentsService) {}
+
   @Post()
   @Roles(VaiTro.QUAN_LY)
   @ApiCookieAuth()
@@ -79,10 +79,10 @@ export class PaymentsController {
       'Phiếu học phí không ở trạng thái thu được (NHAP / DA_THANH_TOAN / DA_HUY) hoặc soTien vượt conNo hiện tại',
   })
   create(
-    @Body() _dto: CreatePaymentDto,
-    @CurrentUser() _user: AuthUser,
-  ): PaymentResultDto {
-    throw new NotImplementedException(CHUA_CAI_DAT);
+    @Body() dto: CreatePaymentDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<PaymentResultDto> {
+    return this.paymentsService.create(dto, user);
   }
 
   @Get()
@@ -96,7 +96,8 @@ export class PaymentsController {
   @ApiOkResponse({ type: PaymentListResponseDto })
   @ApiBadRequestResponse({
     type: ErrorResponseDto,
-    description: 'Tham số lọc hoặc phân trang không hợp lệ (kể cả denNgay < tuNgay)',
+    description:
+      'Tham số lọc hoặc phân trang không hợp lệ (kể cả denNgay < tuNgay)',
   })
   @ApiUnauthorizedResponse(CHUA_DANG_NHAP)
   @ApiForbiddenResponse({
@@ -104,10 +105,10 @@ export class PaymentsController {
     description: 'Vai trò không có quyền xem phiếu thu (GIA_SU)',
   })
   findAll(
-    @Query() _query: ListPaymentsQueryDto,
-    @CurrentUser() _user: AuthUser,
-  ): PaymentListResponseDto {
-    throw new NotImplementedException(CHUA_CAI_DAT);
+    @Query() query: ListPaymentsQueryDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<PaymentListResponseDto> {
+    return this.paymentsService.findAll(query, user);
   }
 
   @Post(':id/cancel')
@@ -141,10 +142,10 @@ export class PaymentsController {
     description: 'Phiếu thu đã ở trạng thái DA_HUY',
   })
   cancel(
-    @Param('id', ParseIntPipe) _id: number,
-    @Body() _dto: CancelPaymentDto,
-    @CurrentUser() _user: AuthUser,
-  ): PaymentResultDto {
-    throw new NotImplementedException(CHUA_CAI_DAT);
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: CancelPaymentDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<PaymentResultDto> {
+    return this.paymentsService.cancel(id, dto, user);
   }
 }
