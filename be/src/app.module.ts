@@ -16,6 +16,7 @@ import { RequestsModule } from './modules/requests/requests.module.js';
 import { StorageModule } from './modules/storage/storage.module.js';
 import { MatchingModule } from './modules/matching/matching.module.js';
 import { ClassesModule } from './modules/classes/classes.module.js';
+import { SessionsModule } from './modules/sessions/sessions.module.js';
 import { BillingModule } from './modules/billing/billing.module.js';
 import { ReportsModule } from './modules/reports/reports.module.js';
 import { UsersModule } from './modules/users/users.module.js';
@@ -35,6 +36,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
     StorageModule,
     MatchingModule,
     ClassesModule,
+    SessionsModule,
     BillingModule,
     ReportsModule,
   ],

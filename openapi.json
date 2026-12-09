@@ -4534,6 +4534,871 @@
         ]
       }
     },
+    "/api/sessions": {
+      "get": {
+        "description": "Phân trang và lọc theo lớp học, gia sư, học viên, khoảng ngày (thoiGianBatDau theo múi giờ Asia/Ho_Chi_Minh), loại buổi, trạng thái buổi, trạng thái xác nhận, từ khóa. QUAN_LY và DIEU_PHOI xem tất cả; GIA_SU chỉ xem buổi mình thực dạy (bỏ qua giaSuId); PHU_HUYNH chỉ xem buổi của lớp có học viên thuộc mình (bỏ qua giaSuId; gửi hocVienId không thuộc mình trả 403; soHocVienCoMat, soHocVienVang, trangThaiXacNhanTongHop chỉ tính trên học viên/người thanh toán của tài khoản đó).",
+        "operationId": "sessions_findAll",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Trang, bắt đầu từ 1",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "example": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "Số bản ghi mỗi trang",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "example": 20,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "lopHocId",
+            "required": false,
+            "in": "query",
+            "description": "Lọc theo ID lớp học",
+            "schema": {
+              "minimum": 1,
+              "example": 12,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "giaSuId",
+            "required": false,
+            "in": "query",
+            "description": "Lọc theo ID gia sư thực dạy (chỉ áp dụng cho QUAN_LY / DIEU_PHOI; bị bỏ qua với GIA_SU và PHU_HUYNH)",
+            "schema": {
+              "minimum": 1,
+              "example": 16,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "hocVienId",
+            "required": false,
+            "in": "query",
+            "description": "Lọc theo ID học viên; với PHU_HUYNH nếu học viên không thuộc tài khoản đang đăng nhập trả 403",
+            "schema": {
+              "minimum": 1,
+              "example": 5,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "tuNgay",
+            "required": false,
+            "in": "query",
+            "description": "Ngày bắt đầu lọc theo thoiGianBatDau (YYYY-MM-DD, múi giờ Asia/Ho_Chi_Minh)",
+            "schema": {
+              "format": "date",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "example": "2026-12-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "denNgay",
+            "required": false,
+            "in": "query",
+            "description": "Ngày kết thúc lọc theo thoiGianBatDau (YYYY-MM-DD, múi giờ Asia/Ho_Chi_Minh; không được nhỏ hơn tuNgay)",
+            "schema": {
+              "format": "date",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "example": "2026-12-31",
+              "type": "string"
+            }
+          },
+          {
+            "name": "loai",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "THUONG",
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/LoaiBuoiHoc"
+                }
+              ]
+            }
+          },
+          {
+            "name": "trangThai",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "DA_DIEN_RA",
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/TrangThaiBuoiHoc"
+                }
+              ]
+            }
+          },
+          {
+            "name": "trangThaiXacNhan",
+            "required": false,
+            "in": "query",
+            "description": "Lọc các buổi có ít nhất 1 XacNhanBuoiHoc khớp trạng thái (với PHU_HUYNH chỉ xét bản ghi thuộc người thanh toán gắn với tài khoản đang đăng nhập)",
+            "schema": {
+              "example": "CHUA_XAC_NHAN",
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/TrangThaiXacNhanBuoiHoc"
+                }
+              ]
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Tìm theo mã buổi (BHxxxxxx), mã lớp (LPxxxxx), tên môn học, tên gia sư hoặc tên học viên",
+            "schema": {
+              "maxLength": 100,
+              "example": "BH000201",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionListResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Tham số lọc hoặc phân trang không hợp lệ (kể cả denNgay < tuNgay)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc access token không hợp lệ/hết hạn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sai vai trò hoặc PHU_HUYNH lọc theo hocVienId không thuộc quyền sở hữu",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Danh sách / lịch buổi học",
+        "tags": [
+          "Sessions"
+        ]
+      }
+    },
+    "/api/sessions/{id}": {
+      "get": {
+        "description": "Trả thông tin buổi, nội dung dạy, điểm danh từng học viên, xác nhận theo từng người thanh toán, buổi gốc/buổi bù liên kết và cờ daKhoaTaiChinh. GIA_SU và PHU_HUYNH chỉ xem buổi của mình (nhận 403 cả khi ID không tồn tại để chống dò dữ liệu). Ẩn chéo đơn giá: GIA_SU nhận donGiaSnapshot = null và heSoTinhPhi = null; PHU_HUYNH nhận thuLaoSnapshot = null, kyThuLao = null và chỉ thấy diemDanh/xacNhan của người thanh toán gắn với tài khoản đang đăng nhập.",
+        "operationId": "sessions_findOne",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "ID buổi học (số nguyên dương)",
+            "schema": {
+              "example": 201,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionDetailDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ID đường dẫn không hợp lệ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc access token không hợp lệ/hết hạn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sai vai trò hoặc buổi học không thuộc GIA_SU/PHU_HUYNH đang đăng nhập (kể cả ID không tồn tại)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy buổi học (QUAN_LY / DIEU_PHOI)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Chi tiết một buổi học",
+        "tags": [
+          "Sessions"
+        ]
+      }
+    },
+    "/api/sessions/{id}/attendance": {
+      "post": {
+        "description": "Gộp điểm danh từng học viên và ghi nội dung đã dạy (noiDungDaDay, baiTap, nhanXet). Áp dụng cho buổi CHUA_DIEN_RA / CHO_XAC_NHAN (kể cả HOC_THU) → chuyển sang DA_DIEN_RA và tạo XacNhanBuoiHoc(CHUA_XAC_NHAN) cho từng người thanh toán có học viên ghi danh. Danh sách diemDanh phải khớp 1-1 học viên đang ghi danh hiệu lực tại ngày buổi học (thiếu/thừa trả 400). Khi buổi đã ở DA_DIEN_RA và chưa khóa tài chính: GIA_SU chỉ được cập nhật lại nếu mọi XacNhanBuoiHoc vẫn còn CHUA_XAC_NHAN; DIEU_PHOI được cập nhật miễn buổi chưa khóa tài chính và buổi HOC_THU chưa có ketQuaHocThu.",
+        "operationId": "sessions_recordAttendance",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "ID buổi học (số nguyên dương)",
+            "schema": {
+              "example": 201,
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordAttendanceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionDetailDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ID hoặc dữ liệu không hợp lệ; danh sách diemDanh trùng hocVienId hoặc không khớp tập học viên đang ghi danh hiệu lực",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc access token không hợp lệ/hết hạn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Không phải GIA_SU / DIEU_PHOI, hoặc GIA_SU thao tác buổi không do mình thực dạy (kể cả ID không tồn tại)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy buổi học (QUAN_LY / DIEU_PHOI)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Buổi ở trạng thái không điểm danh được (NGHI_* / HUY), đã khóa tài chính, buổi HOC_THU đã có kết quả, hoặc GIA_SU sửa lại khi đã có XacNhanBuoiHoc rời CHUA_XAC_NHAN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Điểm danh học viên & ghi nội dung buổi học",
+        "tags": [
+          "Sessions"
+        ]
+      }
+    },
+    "/api/sessions/{id}/confirm": {
+      "post": {
+        "description": "PHU_HUYNH gửi DA_XAC_NHAN (không kèm noiDungPhanDoi) hoặc PHAN_DOI (bắt buộc noiDungPhanDoi 5–1000 ký tự). Server tự xác định tập bản ghi XacNhanBuoiHoc(CHUA_XAC_NHAN) thuộc tài khoản phụ huynh đang đăng nhập trên buổi :id và cập nhật nguyên tử. Không có mã lỗi 404 vì OwnershipGuard trả 403 cả khi ID không tồn tại.",
+        "operationId": "sessions_confirm",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "ID buổi học (số nguyên dương)",
+            "schema": {
+              "example": 201,
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmSessionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionDetailDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ID hoặc dữ liệu không hợp lệ; PHAN_DOI thiếu noiDungPhanDoi hoặc DA_XAC_NHAN gửi kèm noiDungPhanDoi",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc access token không hợp lệ/hết hạn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Không phải PHU_HUYNH hoặc buổi học không thuộc quyền sở hữu (kể cả ID không tồn tại)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Buổi không ở trạng thái DA_DIEN_RA, không còn bản ghi XacNhanBuoiHoc ở CHUA_XAC_NHAN, hoặc học phí của người thanh toán đã bị khóa",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Phụ huynh xác nhận hoặc phản đối buổi học",
+        "tags": [
+          "Sessions"
+        ]
+      }
+    },
+    "/api/sessions/{id}/leave": {
+      "post": {
+        "description": "Áp dụng cho buổi đang CHUA_DIEN_RA và chưa tới giờ bắt đầu. GIA_SU và PHU_HUYNH chỉ gửi lyDoNghi (gửi kèm benNghi trả 400); DIEU_PHOI báo hộ bắt buộc gửi benNghi. Server tự ghi thoiDiemBaoNghi = hiện tại và xếp NGHI_CO_PHEP hoặc NGHI_KHONG_PHEP theo ngưỡng trong ThamSoNghiepVu (12 giờ với học viên, 24 giờ với gia sư). Với lớp nhóm nhiều người thanh toán, PHU_HUYNH nhận 409 (học viên vắng cá nhân sẽ được gia sư điểm danh VANG_CO_PHEP); DIEU_PHOI được phép báo nghỉ cả buổi.",
+        "operationId": "sessions_reportLeave",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "ID buổi học (số nguyên dương)",
+            "schema": {
+              "example": 201,
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportLeaveDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionDetailDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ID hoặc dữ liệu không hợp lệ; DIEU_PHOI thiếu benNghi hoặc GIA_SU/PHU_HUYNH gửi kèm benNghi",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc access token không hợp lệ/hết hạn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sai vai trò hoặc buổi học không thuộc GIA_SU/PHU_HUYNH đang đăng nhập (kể cả ID không tồn tại)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy buổi học (QUAN_LY / DIEU_PHOI)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Buổi không ở CHUA_DIEN_RA, đã quá giờ bắt đầu, hoặc PHU_HUYNH báo nghỉ trên lớp nhóm có nhiều người thanh toán",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Báo nghỉ buổi học",
+        "tags": [
+          "Sessions"
+        ]
+      }
+    },
+    "/api/sessions/{id}/makeup": {
+      "post": {
+        "description": "Tạo BuoiHoc (loai = HOC_BU, buoiGocId = :id) cho lớp đang DANG_HOC. Chỉ áp dụng khi buổi gốc có loai = THUONG đang ở NGHI_CO_PHEP (học viên hoặc gia sư), hoặc NGHI_KHONG_PHEP do GIA_SU nghỉ; không tạo học bù cho buổi HOC_THU hoặc học viên nghỉ không phép. Kiểm tra hạn day_bu_han_ngay (14 ngày), chưa có buổi bù đang mở, không trùng lịch cứng S05 (gia sư/học viên) và không trùng slot lớp (409 ScheduleConflictErrorDto). Trả kèm cảnh báo mềm đệm di chuyển < 30 phút trong canhBao[].",
+        "operationId": "sessions_createMakeup",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "ID buổi học (số nguyên dương)",
+            "schema": {
+              "example": 201,
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateMakeupSessionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateMakeupSessionResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ID, ngày hoặc khung giờ không hợp lệ (kể cả gioKetThuc <= gioBatDau, thời điểm ở quá khứ hoặc trước buổi gốc)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc access token không hợp lệ/hết hạn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Không phải vai trò DIEU_PHOI",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy buổi học (QUAN_LY / DIEU_PHOI)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Buổi gốc không đủ điều kiện tạo học bù / quá hạn 14 ngày / lớp không ở DANG_HOC (TRANG_THAI_KHONG_HOP_LE); hoặc buổi bù trùng lịch gia sư/học viên/slot lớp (LICH_TRUNG / LICH_TRUNG_DB)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduleConflictErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Tạo buổi học bù từ buổi thường đã nghỉ",
+        "tags": [
+          "Sessions"
+        ]
+      }
+    },
+    "/api/sessions/{id}/status": {
+      "patch": {
+        "description": "Cho phép chuyển sang CHUA_DIEN_RA, NGHI_CO_PHEP, NGHI_KHONG_PHEP hoặc HUY kèm lyDo (ghi NhatKyThayDoi). Không chấp nhận DA_DIEN_RA (phải dùng POST /sessions/:id/attendance) hoặc CHO_XAC_NHAN; bắt buộc benNghi khi chuyển sang NGHI_CO_PHEP/NGHI_KHONG_PHEP và cấm gửi benNghi với trạng thái khác. Trả 409 nếu buổi đã khóa tài chính, buổi HOC_THU đã có kết quả, hoặc trùng trạng thái hiện tại.",
+        "operationId": "sessions_updateStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "ID buổi học (số nguyên dương)",
+            "schema": {
+              "example": 201,
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSessionStatusDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionDetailDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ID hoặc dữ liệu không hợp lệ; thiếu lyDo; thiếu/thừa benNghi theo trạng thái đích",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc access token không hợp lệ/hết hạn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Không phải vai trò DIEU_PHOI",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy buổi học (QUAN_LY / DIEU_PHOI)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Buổi đã khóa tài chính, buổi HOC_THU đã có kết quả, hoặc trùng trạng thái hiện tại",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Nhân viên điều phối sửa trạng thái buổi học có lý do",
+        "tags": [
+          "Sessions"
+        ]
+      }
+    },
+    "/api/sessions/{id}/disputes/{nguoiThanhToanId}/resolve": {
+      "post": {
+        "description": "Xử lý bản ghi XacNhanBuoiHoc(buoiHocId = :id, nguoiThanhToanId = :nguoiThanhToanId) đang ở trạng thái PHAN_DOI. Hỗ trợ 2 hướng: GIU_NGUYEN (giữ nguyên điểm danh) hoặc DIEU_CHINH_DIEM_DANH (cập nhật diemDanh chỉ cho học viên thuộc :nguoiThanhToanId). Sau xử lý ghi nhanVienXuLyId, thoiDiemXuLy, lyDoXuLy, chuyển XacNhanBuoiHoc → DA_XAC_NHAN và ghi NhatKyThayDoi. Trả 409 nếu không ở PHAN_DOI, học phí của :nguoiThanhToanId đã khóa, hoặc bảng thù lao buổi đã chốt. Muốn hủy/chuyển nghỉ cả buổi thì dùng PATCH /sessions/:id/status.",
+        "operationId": "sessions_resolveDispute",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "ID buổi học (số nguyên dương)",
+            "schema": {
+              "example": 201,
+              "type": "number"
+            }
+          },
+          {
+            "name": "nguoiThanhToanId",
+            "required": true,
+            "in": "path",
+            "description": "ID NguoiThanhToan của bản ghi XacNhanBuoiHoc đang phản đối",
+            "schema": {
+              "example": 7,
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolveDisputeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionDetailDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ID hoặc dữ liệu không hợp lệ; thiếu/thừa diemDanh theo huongXuLy; diemDanh chứa học viên không thuộc :nguoiThanhToanId",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc access token không hợp lệ/hết hạn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Không phải vai trò DIEU_PHOI",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy buổi học hoặc bản ghi XacNhanBuoiHoc tương ứng",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "XacNhanBuoiHoc không ở trạng thái PHAN_DOI, học phí của :nguoiThanhToanId đã bị khóa, hoặc bảng thù lao của buổi đã chốt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Nhân viên điều phối xử lý phản đối của một người thanh toán",
+        "tags": [
+          "Sessions"
+        ]
+      }
+    },
     "/api/billing/calculate": {
       "post": {
         "description": "Nút \"Tính học phí & thù lao tháng\" (Mục 6.7). Thứ tự: (1) chuyển các xác nhận buổi DA_DIEN_RA quá 48 giờ phụ huynh chưa phản hồi sang TU_DONG_XAC_NHAN; (2) chỉ lấy buổi có xác nhận DA_XAC_NHAN / TU_DONG_XAC_NHAN, chưa thuộc phiếu/bảng nào, thuộc kyThang theo giờ Asia/Ho_Chi_Minh; (3) lập hoặc tính lại PhieuHocPhi theo người thanh toán (@@unique nguoiThanhToanId + kyThang) và BangThuLao theo gia sư thực dạy (@@unique giaSuId + kyThang), ghi snapshot đơn giá/thù lao và hệ số Bảng 18. Phiếu/bảng đang NHAP được tính lại, ghi đè chi tiết nhưng giữ khoản điều chỉnh, khấu trừ; phiếu đã phát hành trở đi hoặc DA_HUY và bảng DA_CHOT / DA_CHI_TRA bị khóa, bỏ qua. Bấm lại nhiều lần không sinh phiếu trùng. Phiếu mới có hanThanhToan = ngày 10 của tháng sau kỳ.",
@@ -11521,6 +12386,940 @@
           "canhBao"
         ]
       },
+      "TrangThaiXacNhanBuoiHoc": {
+        "type": "string",
+        "enum": [
+          "CHUA_XAC_NHAN",
+          "DA_XAC_NHAN",
+          "PHAN_DOI",
+          "TU_DONG_XAC_NHAN"
+        ]
+      },
+      "SessionClassRefDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 12
+          },
+          "ma": {
+            "type": "string",
+            "example": "LP00012"
+          },
+          "tenMonHoc": {
+            "type": "string",
+            "example": "Toán"
+          },
+          "hinhThuc": {
+            "example": "TAI_NHA",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HinhThucHoc"
+              }
+            ]
+          },
+          "diaDiem": {
+            "type": "string",
+            "nullable": true,
+            "example": "123 Nguyễn Văn Cừ, Q.5, TP.HCM"
+          },
+          "urlHocOnline": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          }
+        },
+        "required": [
+          "id",
+          "ma",
+          "tenMonHoc",
+          "hinhThuc",
+          "diaDiem",
+          "urlHocOnline"
+        ]
+      },
+      "SessionTutorRefDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 16
+          },
+          "ma": {
+            "type": "string",
+            "example": "GS00016"
+          },
+          "hoTen": {
+            "type": "string",
+            "example": "Vũ Ngọc Hân"
+          }
+        },
+        "required": [
+          "id",
+          "ma",
+          "hoTen"
+        ]
+      },
+      "BenNghi": {
+        "type": "string",
+        "enum": [
+          "HOC_VIEN",
+          "GIA_SU"
+        ]
+      },
+      "SessionSummaryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 201
+          },
+          "ma": {
+            "type": "string",
+            "example": "BH000201"
+          },
+          "lopHoc": {
+            "$ref": "#/components/schemas/SessionClassRefDto"
+          },
+          "giaSuThucDay": {
+            "$ref": "#/components/schemas/SessionTutorRefDto"
+          },
+          "thoiGianBatDau": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-07T11:00:00.000Z"
+          },
+          "thoiGianKetThuc": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-07T12:30:00.000Z"
+          },
+          "loai": {
+            "example": "THUONG",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LoaiBuoiHoc"
+              }
+            ]
+          },
+          "trangThai": {
+            "example": "DA_DIEN_RA",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TrangThaiBuoiHoc"
+              }
+            ]
+          },
+          "ketQuaHocThu": {
+            "nullable": true,
+            "example": null,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/KetQuaHocThu"
+              }
+            ]
+          },
+          "buoiGocId": {
+            "type": "integer",
+            "nullable": true,
+            "description": "ID buổi gốc nếu đây là buổi HOC_BU",
+            "example": null
+          },
+          "benNghi": {
+            "nullable": true,
+            "example": null,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BenNghi"
+              }
+            ]
+          },
+          "lyDoNghi": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "thoiDiemBaoNghi": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "example": null
+          },
+          "soHocVienCoMat": {
+            "type": "integer",
+            "description": "Số học viên CO_MAT (mặc định 0 khi chưa điểm danh; với PHU_HUYNH chỉ đếm học viên thuộc tài khoản của mình)",
+            "example": 1
+          },
+          "soHocVienVang": {
+            "type": "integer",
+            "description": "Tổng số học viên VANG_CO_PHEP + VANG_KHONG_PHEP (mặc định 0 khi chưa điểm danh; với PHU_HUYNH chỉ đếm học viên thuộc tài khoản của mình)",
+            "example": 0
+          },
+          "trangThaiXacNhanTongHop": {
+            "nullable": true,
+            "description": "null khi chưa có XacNhanBuoiHoc; ưu tiên PHAN_DOI → CHUA_XAC_NHAN → DA_XAC_NHAN → TU_DONG_XAC_NHAN (với PHU_HUYNH chỉ xét bản ghi thuộc tài khoản của mình)",
+            "example": "CHUA_XAC_NHAN",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TrangThaiXacNhanBuoiHoc"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "ma",
+          "lopHoc",
+          "giaSuThucDay",
+          "thoiGianBatDau",
+          "thoiGianKetThuc",
+          "loai",
+          "trangThai",
+          "ketQuaHocThu",
+          "buoiGocId",
+          "benNghi",
+          "lyDoNghi",
+          "thoiDiemBaoNghi",
+          "soHocVienCoMat",
+          "soHocVienVang",
+          "trangThaiXacNhanTongHop"
+        ]
+      },
+      "SessionListResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SessionSummaryDto"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "example": 1
+          },
+          "page": {
+            "type": "integer",
+            "example": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "example": 20
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "pageSize"
+        ]
+      },
+      "SessionBriefRefDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 205
+          },
+          "ma": {
+            "type": "string",
+            "example": "BH000205"
+          },
+          "thoiGianBatDau": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-10T11:00:00.000Z"
+          },
+          "thoiGianKetThuc": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-10T12:30:00.000Z"
+          },
+          "loai": {
+            "example": "HOC_BU",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LoaiBuoiHoc"
+              }
+            ]
+          },
+          "trangThai": {
+            "example": "CHUA_DIEN_RA",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TrangThaiBuoiHoc"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "ma",
+          "thoiGianBatDau",
+          "thoiGianKetThuc",
+          "loai",
+          "trangThai"
+        ]
+      },
+      "SessionStudentRefDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 5
+          },
+          "ma": {
+            "type": "string",
+            "example": "HV00005"
+          },
+          "hoTen": {
+            "type": "string",
+            "example": "Nguyễn Gia Bảo"
+          }
+        },
+        "required": [
+          "id",
+          "ma",
+          "hoTen"
+        ]
+      },
+      "TrangThaiDiemDanh": {
+        "type": "string",
+        "enum": [
+          "CO_MAT",
+          "VANG_CO_PHEP",
+          "VANG_KHONG_PHEP"
+        ]
+      },
+      "SessionAttendanceItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 455
+          },
+          "ghiDanhId": {
+            "type": "integer",
+            "example": 21
+          },
+          "hocVien": {
+            "$ref": "#/components/schemas/SessionStudentRefDto"
+          },
+          "nguoiThanhToanId": {
+            "type": "integer",
+            "example": 7
+          },
+          "trangThai": {
+            "example": "CO_MAT",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TrangThaiDiemDanh"
+              }
+            ]
+          },
+          "ghiChu": {
+            "type": "string",
+            "nullable": true,
+            "example": "Học tập trung"
+          },
+          "donGiaSnapshot": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Đơn giá học phí/buổi (VNĐ) chụp lại; trả về null với vai trò GIA_SU",
+            "example": 200000
+          },
+          "heSoTinhPhi": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Hệ số tính phí theo thang phần trăm (0 | 50 | 100); trả về null với vai trò GIA_SU",
+            "example": 100
+          }
+        },
+        "required": [
+          "id",
+          "ghiDanhId",
+          "hocVien",
+          "nguoiThanhToanId",
+          "trangThai",
+          "ghiChu",
+          "donGiaSnapshot",
+          "heSoTinhPhi"
+        ]
+      },
+      "LoaiNguoiThanhToan": {
+        "type": "string",
+        "enum": [
+          "PHU_HUYNH",
+          "HOC_VIEN"
+        ]
+      },
+      "SessionPayerRefDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "ID NguoiThanhToan",
+            "example": 7
+          },
+          "loai": {
+            "example": "PHU_HUYNH",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LoaiNguoiThanhToan"
+              }
+            ]
+          },
+          "ma": {
+            "type": "string",
+            "description": "Mã phụ huynh (PHxxxxx) hoặc mã học viên (HVxxxxx)",
+            "example": "PH00007"
+          },
+          "hoTen": {
+            "type": "string",
+            "example": "Nguyễn Thị Lan"
+          }
+        },
+        "required": [
+          "id",
+          "loai",
+          "ma",
+          "hoTen"
+        ]
+      },
+      "SessionStaffRefDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 2
+          },
+          "ma": {
+            "type": "string",
+            "example": "NV002"
+          },
+          "hoTen": {
+            "type": "string",
+            "example": "Trần Minh Anh"
+          }
+        },
+        "required": [
+          "id",
+          "ma",
+          "hoTen"
+        ]
+      },
+      "SessionConfirmationItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 88
+          },
+          "nguoiThanhToan": {
+            "$ref": "#/components/schemas/SessionPayerRefDto"
+          },
+          "trangThai": {
+            "example": "CHUA_XAC_NHAN",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TrangThaiXacNhanBuoiHoc"
+              }
+            ]
+          },
+          "thoiDiemPhanHoi": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "example": null
+          },
+          "noiDungPhanDoi": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "nhanVienXuLy": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SessionStaffRefDto"
+              }
+            ]
+          },
+          "thoiDiemXuLy": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "example": null
+          },
+          "lyDoXuLy": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "daKhoaHocPhi": {
+            "type": "boolean",
+            "description": "true khi bất kỳ DiemDanh nào của người thanh toán này trong buổi đã gắn PhieuHocPhi ở trạng thái DA_PHAT_HANH | THANH_TOAN_MOT_PHAN | DA_THANH_TOAN | QUA_HAN | DA_HUY",
+            "example": false
+          }
+        },
+        "required": [
+          "id",
+          "nguoiThanhToan",
+          "trangThai",
+          "thoiDiemPhanHoi",
+          "noiDungPhanDoi",
+          "nhanVienXuLy",
+          "thoiDiemXuLy",
+          "lyDoXuLy",
+          "daKhoaHocPhi"
+        ]
+      },
+      "SessionDetailDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 201
+          },
+          "ma": {
+            "type": "string",
+            "example": "BH000201"
+          },
+          "lopHoc": {
+            "$ref": "#/components/schemas/SessionClassRefDto"
+          },
+          "giaSuThucDay": {
+            "$ref": "#/components/schemas/SessionTutorRefDto"
+          },
+          "thoiGianBatDau": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-07T11:00:00.000Z"
+          },
+          "thoiGianKetThuc": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-07T12:30:00.000Z"
+          },
+          "loai": {
+            "example": "THUONG",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LoaiBuoiHoc"
+              }
+            ]
+          },
+          "trangThai": {
+            "example": "DA_DIEN_RA",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TrangThaiBuoiHoc"
+              }
+            ]
+          },
+          "ketQuaHocThu": {
+            "nullable": true,
+            "example": null,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/KetQuaHocThu"
+              }
+            ]
+          },
+          "buoiGocId": {
+            "type": "integer",
+            "nullable": true,
+            "description": "ID buổi gốc nếu đây là buổi HOC_BU",
+            "example": null
+          },
+          "benNghi": {
+            "nullable": true,
+            "example": null,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BenNghi"
+              }
+            ]
+          },
+          "lyDoNghi": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "thoiDiemBaoNghi": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "example": null
+          },
+          "soHocVienCoMat": {
+            "type": "integer",
+            "description": "Số học viên CO_MAT (mặc định 0 khi chưa điểm danh; với PHU_HUYNH chỉ đếm học viên thuộc tài khoản của mình)",
+            "example": 1
+          },
+          "soHocVienVang": {
+            "type": "integer",
+            "description": "Tổng số học viên VANG_CO_PHEP + VANG_KHONG_PHEP (mặc định 0 khi chưa điểm danh; với PHU_HUYNH chỉ đếm học viên thuộc tài khoản của mình)",
+            "example": 0
+          },
+          "trangThaiXacNhanTongHop": {
+            "nullable": true,
+            "description": "null khi chưa có XacNhanBuoiHoc; ưu tiên PHAN_DOI → CHUA_XAC_NHAN → DA_XAC_NHAN → TU_DONG_XAC_NHAN (với PHU_HUYNH chỉ xét bản ghi thuộc tài khoản của mình)",
+            "example": "CHUA_XAC_NHAN",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TrangThaiXacNhanBuoiHoc"
+              }
+            ]
+          },
+          "noiDungDaDay": {
+            "type": "string",
+            "nullable": true,
+            "example": "Ôn tập phương trình bậc hai và bài tập vận dụng"
+          },
+          "baiTap": {
+            "type": "string",
+            "nullable": true,
+            "example": "Làm bài 1–5 trang 42 SGK"
+          },
+          "nhanXet": {
+            "type": "string",
+            "nullable": true,
+            "example": "Học viên nắm bài tốt, cần luyện thêm tính nhẩm"
+          },
+          "thuLaoSnapshot": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Thù lao gia sư chụp lại (VNĐ); trả về null với vai trò PHU_HUYNH",
+            "example": 180000
+          },
+          "kyThuLao": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+            "description": "Kỳ thù lao YYYY-MM; trả về null với vai trò PHU_HUYNH",
+            "example": "2026-12"
+          },
+          "daKhoaTaiChinh": {
+            "type": "boolean",
+            "description": "true khi buổi gắn BangThuLao (DA_CHOT | DA_CHI_TRA) hoặc có ít nhất 1 người thanh toán đã khóa học phí (daKhoaHocPhi = true)",
+            "example": false
+          },
+          "buoiGoc": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SessionBriefRefDto"
+              }
+            ]
+          },
+          "cacBuoiHocBu": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SessionBriefRefDto"
+            }
+          },
+          "diemDanh": {
+            "description": "Danh sách điểm danh từng học viên (với PHU_HUYNH chỉ gồm học viên thuộc người thanh toán gắn với tài khoản đang đăng nhập)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SessionAttendanceItemDto"
+            }
+          },
+          "xacNhan": {
+            "description": "Danh sách xác nhận theo từng người thanh toán (với PHU_HUYNH chỉ gồm bản ghi thuộc người thanh toán gắn với tài khoản đang đăng nhập)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SessionConfirmationItemDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "ma",
+          "lopHoc",
+          "giaSuThucDay",
+          "thoiGianBatDau",
+          "thoiGianKetThuc",
+          "loai",
+          "trangThai",
+          "ketQuaHocThu",
+          "buoiGocId",
+          "benNghi",
+          "lyDoNghi",
+          "thoiDiemBaoNghi",
+          "soHocVienCoMat",
+          "soHocVienVang",
+          "trangThaiXacNhanTongHop",
+          "noiDungDaDay",
+          "baiTap",
+          "nhanXet",
+          "thuLaoSnapshot",
+          "kyThuLao",
+          "daKhoaTaiChinh",
+          "buoiGoc",
+          "cacBuoiHocBu",
+          "diemDanh",
+          "xacNhan"
+        ]
+      },
+      "AttendanceEntryInputDto": {
+        "type": "object",
+        "properties": {
+          "hocVienId": {
+            "type": "integer",
+            "minimum": 1,
+            "example": 5
+          },
+          "trangThai": {
+            "example": "CO_MAT",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TrangThaiDiemDanh"
+              }
+            ]
+          },
+          "ghiChu": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500,
+            "description": "Ghi chú điểm danh cho học viên (tối đa 500 ký tự Unicode; chuỗi rỗng sau trim được chuẩn hóa thành null)",
+            "example": "Học tập trung, làm bài đầy đủ"
+          }
+        },
+        "required": [
+          "hocVienId",
+          "trangThai"
+        ]
+      },
+      "RecordAttendanceDto": {
+        "type": "object",
+        "properties": {
+          "noiDungDaDay": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000,
+            "description": "Nội dung đã dạy trong buổi (bắt buộc 1–2000 ký tự Unicode)",
+            "example": "Ôn tập phương trình bậc hai và chữa bài tập về nhà"
+          },
+          "baiTap": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 2000,
+            "description": "Bài tập về nhà (tối đa 2000 ký tự Unicode; chuỗi rỗng sau trim chuẩn hóa thành null)",
+            "example": "Làm bài 1–5 trang 42 SGK"
+          },
+          "nhanXet": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 2000,
+            "description": "Nhận xét chung của gia sư về buổi học (tối đa 2000 ký tự Unicode; chuỗi rỗng sau trim chuẩn hóa thành null)",
+            "example": "Học viên nắm bài tốt, cần rèn thêm tốc độ tính toán"
+          },
+          "diemDanh": {
+            "minItems": 1,
+            "maxItems": 20,
+            "description": "Điểm danh đủ 1-1 tập học viên đang ghi danh hiệu lực tại ngày buổi học, không trùng hocVienId (giới hạn phòng thủ 20 phần tử)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttendanceEntryInputDto"
+            }
+          }
+        },
+        "required": [
+          "noiDungDaDay",
+          "diemDanh"
+        ]
+      },
+      "PhanHoiXacNhanPhuHuynh": {
+        "type": "string",
+        "enum": [
+          "DA_XAC_NHAN",
+          "PHAN_DOI"
+        ]
+      },
+      "ConfirmSessionDto": {
+        "type": "object",
+        "properties": {
+          "hanhDong": {
+            "example": "DA_XAC_NHAN",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PhanHoiXacNhanPhuHuynh"
+              }
+            ]
+          },
+          "noiDungPhanDoi": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 1000,
+            "description": "Bắt buộc 5–1000 ký tự Unicode khi hanhDong = PHAN_DOI; không được gửi (kể cả null hoặc chuỗi rỗng) khi hanhDong = DA_XAC_NHAN",
+            "example": "Gia sư kết thúc buổi sớm 30 phút so với lịch"
+          }
+        },
+        "required": [
+          "hanhDong"
+        ]
+      },
+      "ReportLeaveDto": {
+        "type": "object",
+        "properties": {
+          "lyDoNghi": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 500,
+            "description": "Lý do báo nghỉ (bắt buộc 3–500 ký tự Unicode)",
+            "example": "Học viên bị sốt, gia đình xin nghỉ có phép"
+          },
+          "benNghi": {
+            "description": "Bắt buộc khi DIEU_PHOI gọi báo hộ; trả 400 Bad Request nếu GIA_SU hoặc PHU_HUYNH gửi trường này",
+            "example": "HOC_VIEN",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BenNghi"
+              }
+            ]
+          }
+        },
+        "required": [
+          "lyDoNghi"
+        ]
+      },
+      "CreateMakeupSessionDto": {
+        "type": "object",
+        "properties": {
+          "ngay": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "Ngày học bù (YYYY-MM-DD, giờ Việt Nam)",
+            "example": "2026-12-12"
+          },
+          "gioBatDau": {
+            "type": "string",
+            "description": "Giờ bắt đầu buổi học bù HH:mm (giờ Việt Nam)",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "example": "18:00"
+          },
+          "gioKetThuc": {
+            "type": "string",
+            "description": "Giờ kết thúc HH:mm (giờ Việt Nam; phải lớn hơn gioBatDau). Nếu bỏ trống, server tự cộng LopHoc.thoiLuongPhut.",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "example": "19:30"
+          }
+        },
+        "required": [
+          "ngay",
+          "gioBatDau"
+        ]
+      },
+      "CreateMakeupSessionResponseDto": {
+        "type": "object",
+        "properties": {
+          "buoiHoc": {
+            "$ref": "#/components/schemas/SessionDetailDto"
+          },
+          "canhBao": {
+            "description": "Cảnh báo mềm khi hai buổi TAI_NHA khác địa điểm của cùng gia sư cách nhau < 30 phút (không chặn lưu)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TravelBufferWarningDto"
+            }
+          }
+        },
+        "required": [
+          "buoiHoc",
+          "canhBao"
+        ]
+      },
+      "TrangThaiBuoiHocDieuChinh": {
+        "type": "string",
+        "enum": [
+          "CHUA_DIEN_RA",
+          "NGHI_CO_PHEP",
+          "NGHI_KHONG_PHEP",
+          "HUY"
+        ],
+        "description": "Trạng thái đích (loại trừ DA_DIEN_RA – phải dùng POST /sessions/:id/attendance – và CHO_XAC_NHAN)"
+      },
+      "UpdateSessionStatusDto": {
+        "type": "object",
+        "properties": {
+          "trangThai": {
+            "description": "Trạng thái đích (loại trừ DA_DIEN_RA – phải dùng POST /sessions/:id/attendance – và CHO_XAC_NHAN)",
+            "example": "HUY",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TrangThaiBuoiHocDieuChinh"
+              }
+            ]
+          },
+          "lyDo": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 500,
+            "description": "Lý do sửa trạng thái (bắt buộc 5–500 ký tự Unicode, lưu NhatKyThayDoi)",
+            "example": "Hủy buổi theo đề nghị của phụ huynh do lịch thi trùng đột xuất"
+          },
+          "benNghi": {
+            "description": "Bắt buộc khi trangThai là NGHI_CO_PHEP hoặc NGHI_KHONG_PHEP; không được gửi (kể cả null) khi CHUA_DIEN_RA hoặc HUY",
+            "example": "HOC_VIEN",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BenNghi"
+              }
+            ]
+          }
+        },
+        "required": [
+          "trangThai",
+          "lyDo"
+        ]
+      },
+      "HuongXuLyPhanDoi": {
+        "type": "string",
+        "enum": [
+          "GIU_NGUYEN",
+          "DIEU_CHINH_DIEM_DANH"
+        ],
+        "description": "GIU_NGUYEN: giữ nguyên điểm danh hiện tại và đóng phản đối sang DA_XAC_NHAN; DIEU_CHINH_DIEM_DANH: cập nhật điểm danh cho học viên thuộc :nguoiThanhToanId rồi chuyển sang DA_XAC_NHAN"
+      },
+      "ResolveDisputeDto": {
+        "type": "object",
+        "properties": {
+          "huongXuLy": {
+            "description": "GIU_NGUYEN: giữ nguyên điểm danh hiện tại và đóng phản đối sang DA_XAC_NHAN; DIEU_CHINH_DIEM_DANH: cập nhật điểm danh cho học viên thuộc :nguoiThanhToanId rồi chuyển sang DA_XAC_NHAN",
+            "example": "GIU_NGUYEN",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HuongXuLyPhanDoi"
+              }
+            ]
+          },
+          "lyDoXuLy": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 1000,
+            "description": "Lý do/kết quả xác minh phản đối (bắt buộc 5–1000 ký tự Unicode, lưu XacNhanBuoiHoc.lyDoXuLy và NhatKyThayDoi)",
+            "example": "Đã đối chiếu với gia sư và phụ huynh, xác nhận học viên có mặt đủ giờ"
+          },
+          "diemDanh": {
+            "minItems": 1,
+            "maxItems": 20,
+            "description": "Bắt buộc khi huongXuLy = DIEU_CHINH_DIEM_DANH (chỉ chứa học viên thuộc :nguoiThanhToanId của buổi học); không được gửi khi GIU_NGUYEN",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttendanceEntryInputDto"
+            }
+          }
+        },
+        "required": [
+          "huongXuLy",
+          "lyDoXuLy"
+        ]
+      },
       "CalculateMonthDto": {
         "type": "object",
         "properties": {
@@ -11644,13 +13443,6 @@
           "DA_THANH_TOAN",
           "QUA_HAN",
           "DA_HUY"
-        ]
-      },
-      "LoaiNguoiThanhToan": {
-        "type": "string",
-        "enum": [
-          "PHU_HUYNH",
-          "HOC_VIEN"
         ]
       },
       "FinancePayerRefDto": {
@@ -11937,14 +13729,6 @@
           "thoiGianKetThuc",
           "loai",
           "trangThai"
-        ]
-      },
-      "TrangThaiDiemDanh": {
-        "type": "string",
-        "enum": [
-          "CO_MAT",
-          "VANG_CO_PHEP",
-          "VANG_KHONG_PHEP"
         ]
       },
       "InvoiceSessionLineDto": {
