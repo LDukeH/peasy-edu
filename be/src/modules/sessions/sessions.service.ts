@@ -88,6 +88,7 @@ type DbLike = Pick<
 interface KhoaTaiChinhOptions {
   khoaLopHoc?: boolean;
   khoaBangThuLao?: boolean;
+  khoaLichKhiHoiSinh?: boolean;
   nguoiThanhToanIds?: readonly number[];
 }
 
@@ -189,10 +190,30 @@ export class SessionsService {
       select: {
         id: true,
         lopHocId: true,
+        loai: true,
+        trangThai: true,
+        giaSuThucDayId: true,
+        thoiGianBatDau: true,
+        lopHoc: {
+          select: {
+            ghiDanh: {
+              select: {
+                hocVienId: true,
+                trangThai: true,
+                hieuLucTuNgay: true,
+                hieuLucDenNgay: true,
+              },
+            },
+          },
+        },
         chiTietBangThuLao: { select: { bangThuLaoId: true } },
         diemDanh: {
           ...(options?.nguoiThanhToanIds
-            ? { where: { nguoiThanhToanId: { in: [...options.nguoiThanhToanIds] } } }
+            ? {
+                where: {
+                  nguoiThanhToanId: { in: [...options.nguoiThanhToanIds] },
+                },
+              }
             : {}),
           select: {
             chiTietPhieuHocPhi: { select: { phieuHocPhiId: true } },
@@ -226,6 +247,29 @@ export class SessionsService {
 
     if (options?.khoaLopHoc !== false) {
       await tx.$queryRaw`SELECT id FROM "LopHoc" WHERE id = ${info.lopHocId} FOR UPDATE`;
+    }
+
+    if (
+      options?.khoaLichKhiHoiSinh &&
+      (info.trangThai === 'HUY' ||
+        info.trangThai === 'NGHI_CO_PHEP' ||
+        info.trangThai === 'NGHI_KHONG_PHEP') &&
+      info.giaSuThucDayId != null &&
+      info.thoiGianBatDau != null &&
+      info.loai != null
+    ) {
+      await tx.$queryRaw`SELECT id FROM "GiaSu" WHERE id = ${info.giaSuThucDayId} FOR UPDATE`;
+      const ghiDanhHieuLuc = ghiDanhHieuLucChoBuoi(
+        info.lopHoc?.ghiDanh ?? [],
+        info.loai as LoaiBuoiHoc,
+        homNayTaiVietNam(info.thoiGianBatDau),
+      );
+      const hocVienIds = [
+        ...new Set(ghiDanhHieuLuc.map((gd) => gd.hocVienId)),
+      ].sort((a, b) => a - b);
+      if (hocVienIds.length > 0) {
+        await tx.$queryRaw`SELECT id FROM "HocVien" WHERE id IN (${Prisma.join(hocVienIds)}) ORDER BY id FOR UPDATE`;
+      }
     }
 
     await tx.$queryRaw`SELECT id FROM "BuoiHoc" WHERE id = ${buoiHocId} FOR UPDATE`;
@@ -792,6 +836,12 @@ export class SessionsService {
         });
       }
 
+      if (laCapNhatLai) {
+        await tx.xacNhanBuoiHoc.deleteMany({
+          where: { buoiHocId: id, nguoiThanhToanId: { notIn: nttIds } },
+        });
+      }
+
       await tx.nhatKyThayDoi.create({
         data: taoBanGhiNhatKy({
           taiKhoanId: user.id,
@@ -1314,7 +1364,10 @@ export class SessionsService {
     const bayGio = new Date();
     try {
       return await this.prisma.$transaction(async (tx) => {
-        const daKhoa = await this.khoaTaiChinhVaBuoi(tx, id);
+        const daKhoa = await this.khoaTaiChinhVaBuoi(tx, id, {
+          khoaLichKhiHoiSinh:
+            dto.trangThai === TrangThaiBuoiHocDieuChinh.CHUA_DIEN_RA,
+        });
 
         const buoi = await tx.buoiHoc.findUnique({
           where: { id },
@@ -1329,6 +1382,14 @@ export class SessionsService {
             thoiGianKetThuc: true,
             ketQuaHocThu: true,
             giaSuThucDay: { select: { id: true, hoTen: true } },
+            buoiGoc: {
+              select: {
+                id: true,
+                trangThai: true,
+                benNghi: true,
+                cacBuoiHocBu: { select: { id: true, trangThai: true } },
+              },
+            },
             cacBuoiHocBu: { select: { id: true, trangThai: true } },
             lopHoc: {
               select: {
@@ -1422,6 +1483,23 @@ export class SessionsService {
             throw new ConflictException(
               `Không thể khôi phục buổi học khi lớp ở trạng thái ${buoi.lopHoc.trangThai}`,
             );
+          }
+
+          if (buoi.loai === 'HOC_BU') {
+            const buoiGocHopLe =
+              buoi.buoiGoc !== null &&
+              (buoi.buoiGoc.trangThai === 'NGHI_CO_PHEP' ||
+                (buoi.buoiGoc.trangThai === 'NGHI_KHONG_PHEP' &&
+                  buoi.buoiGoc.benNghi === 'GIA_SU'));
+            const coBuoiBuKhacDangMo =
+              buoi.buoiGoc?.cacBuoiHocBu.some(
+                (b) => b.id !== id && b.trangThai !== 'HUY',
+              ) ?? false;
+            if (!buoiGocHopLe || coBuoiBuKhacDangMo) {
+              throw new ConflictException(
+                'Không thể khôi phục buổi học bù vì buổi gốc không còn đủ điều kiện hoặc đã có buổi học bù khác đang mở',
+              );
+            }
           }
 
           const ngayBuoi = homNayTaiVietNam(buoi.thoiGianBatDau);

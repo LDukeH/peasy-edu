@@ -637,6 +637,45 @@ describe('SessionsService', () => {
         service.recordAttendance(201, dto, dieuPhoi),
       ).rejects.toThrow(ConflictException);
     });
+
+    it('DIEU_PHOI sửa buổi DA_DIEN_RA sau khi 1 học viên rời lớp: xóa DiemDanh thừa và XacNhanBuoiHoc mồ côi', async () => {
+      tx.buoiHoc.findUnique
+        .mockResolvedValueOnce({
+          id: 201,
+          lopHocId: 10,
+          chiTietBangThuLao: null,
+          diemDanh: [],
+        })
+        .mockResolvedValueOnce(
+          taoBuoiLockRow({
+            trangThai: TrangThaiBuoiHoc.DA_DIEN_RA,
+            diemDanh: [
+              {
+                id: 455,
+                hocVienId: 5,
+                nguoiThanhToanId: 7,
+                chiTietPhieuHocPhi: null,
+              },
+              {
+                id: 456,
+                hocVienId: 6,
+                nguoiThanhToanId: 9,
+                chiTietPhieuHocPhi: null,
+              },
+            ],
+          }),
+        )
+        .mockResolvedValueOnce(taoBuoiDetailRow());
+
+      await service.recordAttendance(201, dto, dieuPhoi);
+
+      expect(tx.diemDanh.deleteMany).toHaveBeenCalledWith({
+        where: { id: { in: [456] } },
+      });
+      expect(tx.xacNhanBuoiHoc.deleteMany).toHaveBeenCalledWith({
+        where: { buoiHocId: 201, nguoiThanhToanId: { notIn: [7] } },
+      });
+    });
   });
 
   describe('confirm', () => {
@@ -1012,20 +1051,36 @@ describe('SessionsService', () => {
       ).rejects.toThrow(ConflictException);
     });
 
-    it('hồi sinh HUY → CHUA_DIEN_RA kiểm tra trùng lịch và lưu CHO_XAC_NHAN nếu đã qua giờ kết thúc', async () => {
+    it('hồi sinh HUY → CHUA_DIEN_RA khóa GiaSu & HocVien trước BuoiHoc, kiểm tra trùng lịch và lưu CHO_XAC_NHAN nếu đã qua giờ kết thúc', async () => {
+      const lockInfo = {
+        id: 201,
+        lopHocId: 10,
+        loai: LoaiBuoiHoc.THUONG,
+        trangThai: TrangThaiBuoiHoc.HUY,
+        giaSuThucDayId: 16,
+        thoiGianBatDau: new Date('2026-12-07T11:00:00.000Z'),
+        chiTietBangThuLao: null,
+        diemDanh: [],
+        lopHoc: {
+          ghiDanh: [
+            {
+              hocVienId: 5,
+              trangThai: 'DANG_HOC',
+              hieuLucTuNgay: new Date('2026-01-01T00:00:00.000Z'),
+              hieuLucDenNgay: null,
+            },
+          ],
+        },
+      };
       tx.buoiHoc.findUnique
-        .mockResolvedValueOnce({
-          id: 201,
-          lopHocId: 10,
-          chiTietBangThuLao: null,
-          diemDanh: [],
-        })
+        .mockResolvedValueOnce(lockInfo)
         .mockResolvedValueOnce(
           taoBuoiLockRow({
             trangThai: TrangThaiBuoiHoc.HUY,
             giaSuThucDayId: 16,
             giaSuThucDay: { id: 16, hoTen: 'Vũ Ngọc Hân' },
             cacBuoiHocBu: [],
+            buoiGoc: null,
             lopHoc: {
               id: 10,
               trangThai: 'DANG_HOC',
@@ -1057,6 +1112,18 @@ describe('SessionsService', () => {
         dieuPhoi,
       );
 
+      const lockSqls = tx.$queryRaw.mock.calls.map((c) =>
+        (c[0] as TemplateStringsArray).join('?'),
+      );
+      const idxLop = lockSqls.findIndex((s) => s.includes('"LopHoc"'));
+      const idxGs = lockSqls.findIndex((s) => s.includes('"GiaSu"'));
+      const idxHv = lockSqls.findIndex((s) => s.includes('"HocVien"'));
+      const idxBuoi = lockSqls.findIndex((s) => s.includes('"BuoiHoc"'));
+      expect(idxLop).toBeGreaterThanOrEqual(0);
+      expect(idxGs).toBeGreaterThan(idxLop);
+      expect(idxHv).toBeGreaterThan(idxGs);
+      expect(idxBuoi).toBeGreaterThan(idxHv);
+
       expect(classSchedulesService.kiemTraTrungLichTrongTx).toHaveBeenCalledWith(
         tx,
         expect.objectContaining({ excludeBuoiIds: [201] }),
@@ -1069,6 +1136,51 @@ describe('SessionsService', () => {
           }),
         }),
       );
+    });
+
+    it('hồi sinh buổi HOC_BU từ HUY → CHUA_DIEN_RA bị chặn 409 nếu buổi gốc đã có buổi bù khác đang mở', async () => {
+      tx.buoiHoc.findUnique
+        .mockResolvedValueOnce({
+          id: 301,
+          lopHocId: 10,
+          loai: LoaiBuoiHoc.HOC_BU,
+          trangThai: TrangThaiBuoiHoc.HUY,
+          giaSuThucDayId: 16,
+          thoiGianBatDau: new Date('2026-12-07T11:00:00.000Z'),
+          chiTietBangThuLao: null,
+          diemDanh: [],
+          lopHoc: { ghiDanh: [] },
+        })
+        .mockResolvedValueOnce(
+          taoBuoiLockRow({
+            id: 301,
+            loai: LoaiBuoiHoc.HOC_BU,
+            trangThai: TrangThaiBuoiHoc.HUY,
+            giaSuThucDayId: 16,
+            giaSuThucDay: { id: 16, hoTen: 'Vũ Ngọc Hân' },
+            cacBuoiHocBu: [],
+            buoiGoc: {
+              id: 201,
+              trangThai: TrangThaiBuoiHoc.NGHI_CO_PHEP,
+              benNghi: BenNghi.GIA_SU,
+              cacBuoiHocBu: [
+                { id: 301, trangThai: 'HUY' },
+                { id: 302, trangThai: 'CHUA_DIEN_RA' },
+              ],
+            },
+          }),
+        );
+
+      await expect(
+        service.updateStatus(
+          301,
+          {
+            trangThai: TrangThaiBuoiHocDieuChinh.CHUA_DIEN_RA,
+            lyDo: 'Khôi phục buổi bù đã hủy',
+          },
+          dieuPhoi,
+        ),
+      ).rejects.toThrow(ConflictException);
     });
   });
 
