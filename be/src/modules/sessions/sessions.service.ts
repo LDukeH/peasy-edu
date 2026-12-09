@@ -15,16 +15,27 @@ import {
 } from '../../common/auth/ownership.service.js';
 import {
   BenNghi,
+  HuongXuLyPhanDoi,
   LoaiBuoiHoc,
+  MaLoiTrungLich,
   PhanHoiXacNhanPhuHuynh,
+  TrangThaiBuoiHocDieuChinh,
 } from '../../common/enums/lop-hoc.enum.js';
 import { VaiTro } from '../../common/enums/tai-khoan.enum.js';
+import type { HinhThucHoc } from '../../common/enums/yeu-cau.enum.js';
+import { maTiepTheo, thuLaiKhiTrungMa } from '../../common/ma-nghiep-vu.js';
 import {
   congNgay,
+  dateSangNgay,
   dauNgayVietNam,
   homNayTaiVietNam,
 } from '../../common/ngay-gio.js';
 import { taoBanGhiNhatKy } from '../../common/nhat-ky.js';
+import {
+  laLoiTrungLichDb23P01,
+  maLoiPrisma,
+  truongBiTrung,
+} from '../../common/prisma-errors.js';
 import { docThamSo, soNguyenDuong } from '../../common/tham-so-nghiep-vu.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import {
@@ -32,23 +43,33 @@ import {
   thucNhanThuLao,
   tongHopThuLao,
   tongTienPhieu,
+  trongHieuLuc,
 } from '../billing/quy-tac-tinh-tien.js';
 import { ClassSchedulesService } from '../classes/class-schedules.service.js';
+import { taoLoiTrungLich } from '../classes/class.mapper.js';
 import type { ConfirmSessionDto } from './dto/confirm-session.dto.js';
+import type {
+  CreateMakeupSessionDto,
+  CreateMakeupSessionResponseDto,
+} from './dto/create-makeup-session.dto.js';
 import type { RecordAttendanceDto } from './dto/record-attendance.dto.js';
 import type { ReportLeaveDto } from './dto/report-leave.dto.js';
+import type { ResolveDisputeDto } from './dto/resolve-dispute.dto.js';
 import type {
   ListSessionsQueryDto,
   SessionDetailDto,
   SessionListResponseDto,
 } from './dto/session.dto.js';
+import type { UpdateSessionStatusDto } from './dto/update-session-status.dto.js';
 import {
   HanhDongBuoiHoc,
   LOAI_DOI_TUONG_BUOI_HOC,
   ghiDanhHieuLucChoBuoi,
+  kiemTraHanHocBu,
   laBangThuLaoDaKhoa,
   laPhieuHocPhiDaKhoa,
   phanLoaiBaoNghi,
+  tinhKhungGioBuoiBu,
 } from './quy-tac-buoi-hoc.js';
 import {
   SESSION_DETAIL_SELECT,
@@ -1052,6 +1073,600 @@ export class SessionsService {
           giaTriCu: { trangThai: buoi.trangThai },
           giaTriMoi: { trangThai: trangThaiMoi, benNghi },
           lyDo: dto.lyDoNghi,
+        }),
+      });
+
+      return this.layChiTietTrongTx(tx, id, user);
+    });
+  }
+
+  async createMakeup(
+    id: number,
+    dto: CreateMakeupSessionDto,
+    user: AuthUser,
+  ): Promise<CreateMakeupSessionResponseDto> {
+    const bayGio = new Date();
+    try {
+      return await thuLaiKhiTrungMa(() =>
+        this.prisma.$transaction(async (tx) => {
+          const info = await tx.buoiHoc.findUnique({
+            where: { id },
+            select: { id: true, lopHocId: true },
+          });
+          if (!info) {
+            throw new NotFoundException('Không tìm thấy buổi học gốc');
+          }
+
+          await tx.$queryRaw`SELECT id FROM "LopHoc" WHERE id = ${info.lopHocId} FOR UPDATE`;
+
+          const buoiGoc = await tx.buoiHoc.findUnique({
+            where: { id },
+            select: {
+              id: true,
+              ma: true,
+              lopHocId: true,
+              loai: true,
+              trangThai: true,
+              benNghi: true,
+              thoiGianBatDau: true,
+              thoiGianKetThuc: true,
+              cacBuoiHocBu: { select: { id: true, trangThai: true } },
+              lopHoc: {
+                select: {
+                  id: true,
+                  trangThai: true,
+                  hinhThuc: true,
+                  diaDiem: true,
+                  thoiLuongPhut: true,
+                  phanCong: {
+                    where: { loai: 'CHINH' },
+                    select: {
+                      id: true,
+                      giaSuId: true,
+                      hieuLucTuNgay: true,
+                      hieuLucDenNgay: true,
+                      giaSu: { select: { id: true, hoTen: true } },
+                    },
+                  },
+                  ghiDanh: {
+                    where: { trangThai: 'DANG_HOC' },
+                    select: {
+                      id: true,
+                      hocVienId: true,
+                      trangThai: true,
+                      hieuLucTuNgay: true,
+                      hieuLucDenNgay: true,
+                      hocVien: { select: { id: true, hoTen: true } },
+                    },
+                  },
+                },
+              },
+            },
+          });
+          if (!buoiGoc) {
+            throw new NotFoundException('Không tìm thấy buổi học gốc');
+          }
+
+          const { batDau, ketThuc } = tinhKhungGioBuoiBu({
+            ngay: dto.ngay,
+            gioBatDau: dto.gioBatDau,
+            gioKetThuc: dto.gioKetThuc,
+            thoiLuongPhutLop: buoiGoc.lopHoc.thoiLuongPhut,
+          });
+
+          if (batDau < bayGio) {
+            throw new BadRequestException(
+              'Thời gian buổi học bù không được ở quá khứ',
+            );
+          }
+          if (batDau < buoiGoc.thoiGianKetThuc) {
+            throw new BadRequestException(
+              'Thời gian bắt đầu buổi học bù phải sau thời điểm kết thúc buổi học gốc',
+            );
+          }
+
+          if (buoiGoc.lopHoc.trangThai !== 'DANG_HOC') {
+            throw taoLoiTrungLich(
+              MaLoiTrungLich.TRANG_THAI_KHONG_HOP_LE,
+              `Chỉ được tạo buổi học bù khi lớp đang ở trạng thái DANG_HOC (hiện tại: ${buoiGoc.lopHoc.trangThai})`,
+            );
+          }
+          if (buoiGoc.loai !== 'THUONG') {
+            throw taoLoiTrungLich(
+              MaLoiTrungLich.TRANG_THAI_KHONG_HOP_LE,
+              'Chỉ được tạo buổi học bù cho buổi học loại THUONG',
+            );
+          }
+          const duDieuKienNghi =
+            buoiGoc.trangThai === 'NGHI_CO_PHEP' ||
+            (buoiGoc.trangThai === 'NGHI_KHONG_PHEP' &&
+              buoiGoc.benNghi === 'GIA_SU');
+          if (!duDieuKienNghi) {
+            throw taoLoiTrungLich(
+              MaLoiTrungLich.TRANG_THAI_KHONG_HOP_LE,
+              'Buổi gốc chỉ được học bù khi NGHI_CO_PHEP hoặc NGHI_KHONG_PHEP do GIA_SU nghỉ',
+            );
+          }
+          if (buoiGoc.cacBuoiHocBu.some((b) => b.trangThai !== 'HUY')) {
+            throw taoLoiTrungLich(
+              MaLoiTrungLich.TRANG_THAI_KHONG_HOP_LE,
+              'Buổi gốc đã có buổi học bù đang mở',
+            );
+          }
+
+          const ts = await docThamSo(tx, ['day_bu_han_ngay']);
+          const hanNgay = soNguyenDuong('day_bu_han_ngay', ts.day_bu_han_ngay);
+          const ngayBuoiGoc = homNayTaiVietNam(buoiGoc.thoiGianBatDau);
+          if (!kiemTraHanHocBu(ngayBuoiGoc, dto.ngay, hanNgay)) {
+            throw taoLoiTrungLich(
+              MaLoiTrungLich.TRANG_THAI_KHONG_HOP_LE,
+              `Buổi học bù phải nằm trong hạn ${hanNgay} ngày kể từ ngày buổi gốc (${ngayBuoiGoc})`,
+            );
+          }
+
+          const phanCong = buoiGoc.lopHoc.phanCong.find((pc) =>
+            trongHieuLuc(
+              {
+                tuNgay: dateSangNgay(pc.hieuLucTuNgay),
+                denNgay: pc.hieuLucDenNgay
+                  ? dateSangNgay(pc.hieuLucDenNgay)
+                  : null,
+              },
+              dto.ngay,
+            ),
+          );
+          if (!phanCong) {
+            throw taoLoiTrungLich(
+              MaLoiTrungLich.TRANG_THAI_KHONG_HOP_LE,
+              `Không tìm thấy phân công chính hiệu lực tại ngày ${dto.ngay}`,
+            );
+          }
+
+          const ghiDanhHieuLuc = ghiDanhHieuLucChoBuoi(
+            buoiGoc.lopHoc.ghiDanh,
+            LoaiBuoiHoc.HOC_BU,
+            dto.ngay,
+          );
+          const hocVien = ghiDanhHieuLuc.map((gd) => gd.hocVien);
+
+          await tx.$queryRaw`SELECT id FROM "GiaSu" WHERE id = ${phanCong.giaSuId} FOR UPDATE`;
+          const hocVienIds = [...new Set(hocVien.map((hv) => hv.id))].sort(
+            (a, b) => a - b,
+          );
+          if (hocVienIds.length > 0) {
+            await tx.$queryRaw`SELECT id FROM "HocVien" WHERE id IN (${Prisma.join(hocVienIds)}) ORDER BY id FOR UPDATE`;
+          }
+
+          const canhBao =
+            await this.classSchedulesService.kiemTraTrungLichTrongTx(tx, {
+              slots: [{ thoiGianBatDau: batDau, thoiGianKetThuc: ketThuc }],
+              giaSu: phanCong.giaSu,
+              hocVien,
+              hinhThucLop: buoiGoc.lopHoc.hinhThuc as HinhThucHoc,
+              diaDiemLop: buoiGoc.lopHoc.diaDiem,
+            });
+
+          const maHienCo = (
+            await tx.buoiHoc.findMany({ select: { ma: true } })
+          ).map((r) => r.ma);
+          const maMoi = maTiepTheo('BH', 6, maHienCo);
+
+          const buoiMoi = await tx.buoiHoc.create({
+            data: {
+              ma: maMoi,
+              lopHocId: buoiGoc.lopHocId,
+              giaSuThucDayId: phanCong.giaSuId,
+              phanCongThucDayId: phanCong.id,
+              thoiGianBatDau: batDau,
+              thoiGianKetThuc: ketThuc,
+              loai: 'HOC_BU',
+              trangThai: 'CHUA_DIEN_RA',
+              buoiGocId: buoiGoc.id,
+            },
+            select: { id: true },
+          });
+
+          await tx.nhatKyThayDoi.create({
+            data: taoBanGhiNhatKy({
+              taiKhoanId: user.id,
+              hanhDong: HanhDongBuoiHoc.TAO_BUOI_HOC_BU,
+              loaiDoiTuong: LOAI_DOI_TUONG_BUOI_HOC,
+              maBanGhi: maMoi,
+              truong: 'buoiHoc',
+              giaTriMoi: {
+                buoiGocId: buoiGoc.id,
+                maBuoiGoc: buoiGoc.ma,
+                thoiGianBatDau: batDau.toISOString(),
+                thoiGianKetThuc: ketThuc.toISOString(),
+              },
+            }),
+          });
+
+          const buoiHoc = await this.layChiTietTrongTx(tx, buoiMoi.id, user);
+          return { buoiHoc, canhBao };
+        }),
+      );
+    } catch (error) {
+      if (laLoiTrungLichDb23P01(error)) {
+        throw taoLoiTrungLich(
+          MaLoiTrungLich.LICH_TRUNG_DB,
+          'Lịch buổi học bù bị trùng với buổi học khác của gia sư (ràng buộc DB)',
+        );
+      }
+      if (
+        maLoiPrisma(error) === 'P2002' &&
+        truongBiTrung(error).includes('thoiGianBatDau')
+      ) {
+        throw taoLoiTrungLich(
+          MaLoiTrungLich.LICH_TRUNG_DB,
+          'Lớp học đã có buổi học trùng thời điểm bắt đầu này',
+        );
+      }
+      throw error;
+    }
+  }
+
+  async updateStatus(
+    id: number,
+    dto: UpdateSessionStatusDto,
+    user: AuthUser,
+  ): Promise<SessionDetailDto> {
+    const bayGio = new Date();
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const daKhoa = await this.khoaTaiChinhVaBuoi(tx, id);
+
+        const buoi = await tx.buoiHoc.findUnique({
+          where: { id },
+          select: {
+            id: true,
+            ma: true,
+            lopHocId: true,
+            giaSuThucDayId: true,
+            loai: true,
+            trangThai: true,
+            thoiGianBatDau: true,
+            thoiGianKetThuc: true,
+            ketQuaHocThu: true,
+            giaSuThucDay: { select: { id: true, hoTen: true } },
+            cacBuoiHocBu: { select: { id: true, trangThai: true } },
+            lopHoc: {
+              select: {
+                id: true,
+                trangThai: true,
+                hinhThuc: true,
+                diaDiem: true,
+                ghiDanh: {
+                  select: {
+                    id: true,
+                    hocVienId: true,
+                    trangThai: true,
+                    hieuLucTuNgay: true,
+                    hieuLucDenNgay: true,
+                    hocVien: { select: { id: true, hoTen: true } },
+                  },
+                },
+              },
+            },
+            chiTietBangThuLao: {
+              select: {
+                bangThuLaoId: true,
+                bangThuLao: { select: { trangThai: true } },
+              },
+            },
+            diemDanh: {
+              select: {
+                id: true,
+                chiTietPhieuHocPhi: {
+                  select: {
+                    phieuHocPhiId: true,
+                    phieuHocPhi: { select: { trangThai: true } },
+                  },
+                },
+              },
+            },
+          },
+        });
+        if (!buoi) {
+          throw new NotFoundException('Không tìm thấy buổi học');
+        }
+
+        this.kiemTraToctouTaiChinh(daKhoa, {
+          phieuHocPhiIds: buoi.diemDanh
+            .map((d) => d.chiTietPhieuHocPhi?.phieuHocPhiId)
+            .filter((pid): pid is number => pid != null),
+          bangThuLaoId: buoi.chiTietBangThuLao?.bangThuLaoId ?? null,
+        });
+
+        const daKhoaTaiChinh =
+          laBangThuLaoDaKhoa(buoi.chiTietBangThuLao?.bangThuLao.trangThai) ||
+          buoi.diemDanh.some((dd) =>
+            laPhieuHocPhiDaKhoa(dd.chiTietPhieuHocPhi?.phieuHocPhi.trangThai),
+          );
+        if (daKhoaTaiChinh) {
+          throw new ConflictException(
+            'Buổi học đã khóa tài chính, không thể điều chỉnh trạng thái',
+          );
+        }
+        if (buoi.ketQuaHocThu !== null) {
+          throw new ConflictException(
+            'Buổi học thử đã có kết quả, không thể điều chỉnh trạng thái',
+          );
+        }
+        if (
+          buoi.trangThai === dto.trangThai ||
+          (buoi.trangThai === 'CHO_XAC_NHAN' &&
+            dto.trangThai === TrangThaiBuoiHocDieuChinh.CHUA_DIEN_RA)
+        ) {
+          throw new ConflictException(
+            `Buổi học đã đang ở trạng thái ${buoi.trangThai}`,
+          );
+        }
+        if (buoi.cacBuoiHocBu.some((b) => b.trangThai !== 'HUY')) {
+          throw new ConflictException(
+            'Buổi học đã có buổi học bù đang mở, vui lòng hủy buổi học bù trước',
+          );
+        }
+
+        const laHoiSinhTuKhongChiemLich =
+          dto.trangThai === TrangThaiBuoiHocDieuChinh.CHUA_DIEN_RA &&
+          (buoi.trangThai === 'HUY' ||
+            buoi.trangThai === 'NGHI_CO_PHEP' ||
+            buoi.trangThai === 'NGHI_KHONG_PHEP');
+
+        if (laHoiSinhTuKhongChiemLich) {
+          if (
+            buoi.lopHoc.trangThai === 'KET_THUC' ||
+            buoi.lopHoc.trangThai === 'HUY'
+          ) {
+            throw new ConflictException(
+              `Không thể khôi phục buổi học khi lớp ở trạng thái ${buoi.lopHoc.trangThai}`,
+            );
+          }
+
+          const ngayBuoi = homNayTaiVietNam(buoi.thoiGianBatDau);
+          const ghiDanhHieuLuc = ghiDanhHieuLucChoBuoi(
+            buoi.lopHoc.ghiDanh,
+            buoi.loai as LoaiBuoiHoc,
+            ngayBuoi,
+          );
+          const hocVien = ghiDanhHieuLuc.map((gd) => gd.hocVien);
+
+          try {
+            await this.classSchedulesService.kiemTraTrungLichTrongTx(tx, {
+              slots: [
+                {
+                  thoiGianBatDau: buoi.thoiGianBatDau,
+                  thoiGianKetThuc: buoi.thoiGianKetThuc,
+                },
+              ],
+              giaSu: buoi.giaSuThucDay,
+              hocVien,
+              hinhThucLop: buoi.lopHoc.hinhThuc as HinhThucHoc,
+              diaDiemLop: buoi.lopHoc.diaDiem,
+              excludeBuoiIds: [id],
+            });
+          } catch (err) {
+            if (err instanceof ConflictException) {
+              const resp = err.getResponse();
+              const msg =
+                typeof resp === 'object' &&
+                resp !== null &&
+                'message' in resp &&
+                typeof (resp as { message: unknown }).message === 'string'
+                  ? (resp as { message: string }).message
+                  : 'Không thể khôi phục buổi học vì bị trùng lịch';
+              throw new ConflictException(msg);
+            }
+            throw err;
+          }
+        }
+
+        await this.goChiTietBanNhapVaTinhLai(tx, id);
+        await tx.diemDanh.deleteMany({ where: { buoiHocId: id } });
+        await tx.xacNhanBuoiHoc.deleteMany({ where: { buoiHocId: id } });
+
+        const trangThaiLuu =
+          dto.trangThai === TrangThaiBuoiHocDieuChinh.CHUA_DIEN_RA &&
+          buoi.thoiGianKetThuc <= bayGio
+            ? 'CHO_XAC_NHAN'
+            : dto.trangThai;
+        const laNghi =
+          dto.trangThai === TrangThaiBuoiHocDieuChinh.NGHI_CO_PHEP ||
+          dto.trangThai === TrangThaiBuoiHocDieuChinh.NGHI_KHONG_PHEP;
+
+        await tx.buoiHoc.update({
+          where: { id },
+          data: {
+            trangThai: trangThaiLuu,
+            noiDungDaDay: null,
+            baiTap: null,
+            nhanXet: null,
+            thuLaoSnapshot: null,
+            kyThuLao: null,
+            benNghi: laNghi ? (dto.benNghi ?? null) : null,
+            lyDoNghi: laNghi ? dto.lyDo : null,
+            thoiDiemBaoNghi: laNghi ? bayGio : null,
+          },
+        });
+
+        await tx.nhatKyThayDoi.create({
+          data: taoBanGhiNhatKy({
+            taiKhoanId: user.id,
+            hanhDong: HanhDongBuoiHoc.DIEU_CHINH_TRANG_THAI_BUOI_HOC,
+            loaiDoiTuong: LOAI_DOI_TUONG_BUOI_HOC,
+            maBanGhi: buoi.ma,
+            truong: 'trangThai',
+            giaTriCu: { trangThai: buoi.trangThai },
+            giaTriMoi: {
+              trangThai: trangThaiLuu,
+              benNghi: laNghi ? dto.benNghi : null,
+            },
+            lyDo: dto.lyDo,
+          }),
+        });
+
+        return this.layChiTietTrongTx(tx, id, user);
+      });
+    } catch (error) {
+      if (laLoiTrungLichDb23P01(error)) {
+        throw new ConflictException(
+          'Không thể khôi phục buổi học vì trùng lịch với buổi khác của gia sư',
+        );
+      }
+      throw error;
+    }
+  }
+
+  async resolveDispute(
+    id: number,
+    nguoiThanhToanId: number,
+    dto: ResolveDisputeDto,
+    user: AuthUser,
+  ): Promise<SessionDetailDto> {
+    const bayGio = new Date();
+
+    return this.prisma.$transaction(async (tx) => {
+      const nhanVien = await tx.nhanVien.findUnique({
+        where: { taiKhoanId: user.id },
+        select: { id: true },
+      });
+      if (!nhanVien) {
+        throw new ForbiddenException(
+          'Tài khoản hiện tại chưa gắn hồ sơ nhân viên',
+        );
+      }
+
+      const daKhoa = await this.khoaTaiChinhVaBuoi(tx, id, {
+        nguoiThanhToanIds: [nguoiThanhToanId],
+      });
+
+      const buoi = await tx.buoiHoc.findUnique({
+        where: { id },
+        select: {
+          id: true,
+          ma: true,
+          chiTietBangThuLao: {
+            select: {
+              bangThuLaoId: true,
+              bangThuLao: { select: { trangThai: true } },
+            },
+          },
+          diemDanh: {
+            where: { nguoiThanhToanId },
+            select: {
+              id: true,
+              hocVienId: true,
+              nguoiThanhToanId: true,
+              chiTietPhieuHocPhi: {
+                select: {
+                  phieuHocPhiId: true,
+                  phieuHocPhi: { select: { trangThai: true } },
+                },
+              },
+            },
+          },
+        },
+      });
+      if (!buoi) {
+        throw new NotFoundException('Không tìm thấy buổi học');
+      }
+
+      const diemDanhCuaNtt = buoi.diemDanh.filter(
+        (dd) => dd.nguoiThanhToanId === nguoiThanhToanId,
+      );
+
+      this.kiemTraToctouTaiChinh(daKhoa, {
+        phieuHocPhiIds: diemDanhCuaNtt
+          .map((d) => d.chiTietPhieuHocPhi?.phieuHocPhiId)
+          .filter((pid): pid is number => pid != null),
+        bangThuLaoId: buoi.chiTietBangThuLao?.bangThuLaoId ?? null,
+      });
+
+      const xacNhan = await tx.xacNhanBuoiHoc.findUnique({
+        where: {
+          buoiHocId_nguoiThanhToanId: { buoiHocId: id, nguoiThanhToanId },
+        },
+        select: { id: true, trangThai: true },
+      });
+      if (!xacNhan) {
+        throw new NotFoundException(
+          'Không tìm thấy bản ghi xác nhận của người thanh toán trên buổi học này',
+        );
+      }
+      if (xacNhan.trangThai !== 'PHAN_DOI') {
+        throw new ConflictException(
+          `Bản ghi xác nhận không ở trạng thái PHAN_DOI (hiện tại: ${xacNhan.trangThai})`,
+        );
+      }
+
+      const daKhoaThuLao = laBangThuLaoDaKhoa(
+        buoi.chiTietBangThuLao?.bangThuLao.trangThai,
+      );
+      const daKhoaHocPhi = diemDanhCuaNtt.some((dd) =>
+        laPhieuHocPhiDaKhoa(dd.chiTietPhieuHocPhi?.phieuHocPhi.trangThai),
+      );
+      if (daKhoaThuLao || daKhoaHocPhi) {
+        throw new ConflictException(
+          'Học phí của người thanh toán này hoặc bảng thù lao buổi học đã bị khóa',
+        );
+      }
+
+      if (dto.huongXuLy === HuongXuLyPhanDoi.DIEU_CHINH_DIEM_DANH) {
+        const mapDiemDanh = new Map(
+          diemDanhCuaNtt.map((dd) => [dd.hocVienId, dd]),
+        );
+        const entries = dto.diemDanh ?? [];
+        for (const entry of entries) {
+          if (!mapDiemDanh.has(entry.hocVienId)) {
+            throw new BadRequestException(
+              `Học viên ID ${entry.hocVienId} không thuộc người thanh toán ${nguoiThanhToanId} trên buổi học này`,
+            );
+          }
+        }
+
+        await this.goChiTietBanNhapVaTinhLai(
+          tx,
+          id,
+          diemDanhCuaNtt.map((dd) => dd.id),
+        );
+
+        for (const entry of entries) {
+          const dd = mapDiemDanh.get(entry.hocVienId)!;
+          await tx.diemDanh.update({
+            where: { id: dd.id },
+            data: {
+              trangThai: entry.trangThai,
+              ...(entry.ghiChu !== undefined ? { ghiChu: entry.ghiChu } : {}),
+            },
+          });
+        }
+      }
+
+      await tx.xacNhanBuoiHoc.update({
+        where: { id: xacNhan.id },
+        data: {
+          trangThai: 'DA_XAC_NHAN',
+          nhanVienXuLyId: nhanVien.id,
+          thoiDiemXuLy: bayGio,
+          lyDoXuLy: dto.lyDoXuLy,
+        },
+      });
+
+      await tx.nhatKyThayDoi.create({
+        data: taoBanGhiNhatKy({
+          taiKhoanId: user.id,
+          hanhDong: HanhDongBuoiHoc.XU_LY_PHAN_DOI_BUOI_HOC,
+          loaiDoiTuong: LOAI_DOI_TUONG_BUOI_HOC,
+          maBanGhi: buoi.ma,
+          truong: 'xacNhan',
+          giaTriCu: { trangThai: 'PHAN_DOI', nguoiThanhToanId },
+          giaTriMoi: {
+            trangThai: 'DA_XAC_NHAN',
+            nguoiThanhToanId,
+            huongXuLy: dto.huongXuLy,
+          },
+          lyDo: dto.lyDoXuLy,
         }),
       });
 
