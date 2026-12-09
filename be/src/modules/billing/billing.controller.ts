@@ -94,6 +94,11 @@ export class BillingController {
   })
   @ApiUnauthorizedResponse(CHUA_DANG_NHAP)
   @ApiForbiddenResponse(CHI_QUAN_LY)
+  @ApiConflictResponse({
+    type: ErrorResponseDto,
+    description:
+      'Tính lại làm tongTien của phiếu NHAP hoặc thucNhan của bảng NHAP bị âm (điều chỉnh/khấu trừ đã nhập lớn hơn số tiền mới). Không ghi gì; message nêu mã phiếu/bảng cần sửa điều chỉnh trước khi tính lại',
+  })
   calculate(
     @Body() dto: CalculateMonthDto,
     @CurrentUser() user: AuthUser,

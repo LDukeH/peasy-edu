@@ -165,6 +165,12 @@ export class PayrollsService {
           `Chỉ chốt được bảng NHAP (hiện tại: ${bang.trangThai})`,
         );
       }
+      // Giống phát hành phiếu 0đ: không chốt rồi chi trả một bảng không có tiền để chuyển.
+      if (bang.thucNhan <= 0) {
+        throw new ConflictException(
+          `Thực nhận phải lớn hơn 0 mới chốt được (hiện tại: ${bang.thucNhan} VNĐ)`,
+        );
+      }
       await tx.bangThuLao.update({
         where: { id },
         data: { trangThai: 'DA_CHOT' },
@@ -243,6 +249,7 @@ export class PayrollsService {
         tongThuLao: true,
         dieuChinh: true,
         khauTru: true,
+        thucNhan: true,
       },
     });
     if (!bang) throw new NotFoundException('Không tìm thấy bảng thù lao');

@@ -1,4 +1,8 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+} from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import type { AuthUser } from '../../common/auth/auth-user.js';
 import {
@@ -18,6 +22,7 @@ import {
   type BuoiNguon,
   type DongHocPhiKeHoach,
   type DongThuLaoKeHoach,
+  type KeHoachTinhTien,
   gomTheo,
   lapKeHoachTinhTien,
 } from './ke-hoach-tinh-tien.js';
@@ -98,6 +103,43 @@ function tong(ds: readonly { thanhTien: number }[]): number {
 
 function khongTrung(ds: readonly number[]): number[] {
   return [...new Set(ds)];
+}
+
+/**
+ * Bản NHAP mà tính lại ra tổng âm: điều chỉnh/khấu trừ nhập từ trước lớn hơn số tiền mới
+ * (ví dụ một buổi vừa bị phản đối hoặc đổi sang nghỉ có phép).
+ */
+function moTaBanNhapBiAm(
+  keHoach: Pick<KeHoachTinhTien, 'hocPhi' | 'thuLao'>,
+  phieuKy: readonly PhieuKyRow[],
+  bangKy: readonly BangKyRow[],
+): string[] {
+  const moTa: string[] = [];
+  const hocPhiTheoNguoi = gomTheo(keHoach.hocPhi, (d) => d.nguoiThanhToanId);
+  for (const phieu of phieuKy) {
+    if (phieu.trangThai !== 'NHAP' || phieu.dieuChinh === null) continue;
+    const thanhTien = tong(hocPhiTheoNguoi.get(phieu.nguoiThanhToanId) ?? []);
+    const tongTien = tongTienPhieu(thanhTien, phieu.dieuChinh);
+    if (tongTien < 0) {
+      moTa.push(
+        `${phieu.ma} (thành tiền ${thanhTien}, điều chỉnh ${phieu.dieuChinh} → ${tongTien})`,
+      );
+    }
+  }
+  const thuLaoTheoGiaSu = gomTheo(keHoach.thuLao, (d) => d.giaSuId);
+  for (const bang of bangKy) {
+    if (bang.trangThai !== 'NHAP') continue;
+    const { tongThuLao } = tongHopThuLao(
+      thuLaoTheoGiaSu.get(bang.giaSuId) ?? [],
+    );
+    const thucNhan = thucNhanThuLao(tongThuLao, bang.dieuChinh, bang.khauTru);
+    if (thucNhan < 0) {
+      moTa.push(
+        `${bang.ma} (thù lao ${tongThuLao}, điều chỉnh ${bang.dieuChinh ?? 0}, khấu trừ ${bang.khauTru ?? 0} → ${thucNhan})`,
+      );
+    }
+  }
+  return moTa;
 }
 
 export function sangBuoiNguon(row: BuoiTinhTienRow, bayGio: Date): BuoiNguon {
@@ -200,12 +242,28 @@ export class BillingCalculationService {
         const idBangNhap = bangKy
           .filter((b) => b.trangThai === 'NHAP')
           .map((b) => b.id);
+        // Snapshot chỉ đúng khi dòng còn nằm trong phiếu/bảng: gỡ trước, dòng còn được tính
+        // sẽ ghi lại ở bước (5); dòng bị loại (đổi trạng thái, phản đối…) không còn kỳ/đơn giá cũ.
         if (idPhieuNhap.length > 0) {
+          await tx.diemDanh.updateMany({
+            where: {
+              chiTietPhieuHocPhi: {
+                is: { phieuHocPhiId: { in: idPhieuNhap } },
+              },
+            },
+            data: { donGiaSnapshot: null, heSoTinhPhi: null },
+          });
           await tx.chiTietPhieuHocPhi.deleteMany({
             where: { phieuHocPhiId: { in: idPhieuNhap } },
           });
         }
         if (idBangNhap.length > 0) {
+          await tx.buoiHoc.updateMany({
+            where: {
+              chiTietBangThuLao: { is: { bangThuLaoId: { in: idBangNhap } } },
+            },
+            data: { thuLaoSnapshot: null, kyThuLao: null },
+          });
           await tx.chiTietBangThuLao.deleteMany({
             where: { bangThuLaoId: { in: idBangNhap } },
           });
@@ -309,6 +367,15 @@ export class BillingCalculationService {
             bangKy.filter((b) => b.trangThai !== 'NHAP').map((b) => b.giaSuId),
           ),
         });
+
+        const biAm = moTaBanNhapBiAm(keHoach, phieuKy, bangKy);
+        if (biAm.length > 0) {
+          // Không tự bỏ điều chỉnh/khấu trừ người dùng đã nhập: hủy cả lần tính để họ sửa.
+          throw new ConflictException(
+            `Tính lại làm tổng tiền bị âm nên chưa ghi gì: ${biAm.join('; ')}. ` +
+              'Sửa điều chỉnh/khấu trừ của bản nháp rồi tính lại.',
+          );
+        }
 
         const hocPhi = await this.ghiPhieuHocPhi(tx, {
           ky,
@@ -474,12 +541,12 @@ export class BillingCalculationService {
 
     for (const phieu of phieuKy.filter((p) => p.trangThai === 'NHAP')) {
       const dong = theoNguoi.get(phieu.nguoiThanhToanId) ?? [];
-      ketQua.soPhieuTinhLai += 1;
       if (dong.length === 0 && phieu.dieuChinh === null) {
         // Phiếu nháp không còn dòng nào và không có điều chỉnh: bỏ để không giữ chỗ kỳ.
         await tx.phieuHocPhi.delete({ where: { id: phieu.id } });
         continue;
       }
+      ketQua.soPhieuTinhLai += 1;
       const tongTien = tongTienPhieu(tong(dong), phieu.dieuChinh);
       await tx.phieuHocPhi.update({
         where: { id: phieu.id },
@@ -580,7 +647,6 @@ export class BillingCalculationService {
 
     for (const bang of bangKy.filter((b) => b.trangThai === 'NHAP')) {
       const dong = theoGiaSu.get(bang.giaSuId) ?? [];
-      ketQua.soBangTinhLai += 1;
       if (
         dong.length === 0 &&
         bang.dieuChinh === null &&
@@ -589,6 +655,7 @@ export class BillingCalculationService {
         await tx.bangThuLao.delete({ where: { id: bang.id } });
         continue;
       }
+      ketQua.soBangTinhLai += 1;
       const tongHop = tongHopThuLao(dong);
       const thucNhan = thucNhanThuLao(
         tongHop.tongThuLao,

@@ -174,7 +174,7 @@ export class PayrollsController {
   @ApiNotFoundResponse(KHONG_TIM_THAY_BANG)
   @ApiConflictResponse({
     type: ErrorResponseDto,
-    description: 'Bảng không ở trạng thái NHAP',
+    description: 'Bảng không ở trạng thái NHAP, hoặc thucNhan không lớn hơn 0',
   })
   finalize(
     @Param('id', ParseIntPipe) id: number,

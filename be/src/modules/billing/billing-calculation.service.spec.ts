@@ -1,4 +1,8 @@
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AuthUser } from '../../common/auth/auth-user.js';
 import { VaiTro } from '../../common/enums/tai-khoan.enum.js';
@@ -417,7 +421,7 @@ describe('BillingCalculationService.calculate', () => {
     expect(kq.thuLao.soBangDaKhoa).toBe(1);
   });
 
-  it('phiếu NHAP không còn dòng nào và không có điều chỉnh → xóa để không giữ chỗ kỳ', async () => {
+  it('phiếu/bảng NHAP không còn dòng nào và không có điều chỉnh → xóa, không đếm là tính lại', async () => {
     const tx = taoTx({
       buoi: [],
       phieuKy: [
@@ -430,12 +434,174 @@ describe('BillingCalculationService.calculate', () => {
           daThanhToan: 0,
         },
       ],
+      bangKy: [
+        {
+          id: 9,
+          ma: 'TL-2611-0001',
+          giaSuId: 16,
+          trangThai: 'NHAP',
+          dieuChinh: null,
+          khauTru: null,
+        },
+      ],
     });
     const { service } = taoService(tx);
     const kq = await service.calculate({ kyThang: '2026-11' }, keToan);
     expect(tx.phieuHocPhi.delete).toHaveBeenCalledWith({ where: { id: 41 } });
-    expect(kq.hocPhi.soPhieuTinhLai).toBe(1);
-    expect(kq.hocPhi.tongTienNhap).toBe(0);
+    expect(tx.bangThuLao.delete).toHaveBeenCalledWith({ where: { id: 9 } });
+    expect(kq.hocPhi).toMatchObject({ soPhieuTinhLai: 0, tongTienNhap: 0 });
+    expect(kq.thuLao).toMatchObject({ soBangTinhLai: 0, tongThucNhanNhap: 0 });
+  });
+
+  it('gỡ snapshot của dòng thuộc phiếu/bảng NHAP trước khi gỡ chi tiết, rồi ghi lại cho dòng còn được tính', async () => {
+    const tx = taoTx({
+      buoi: HAI_BUOI,
+      phieuKy: [
+        {
+          id: 41,
+          ma: 'HP-2611-0001',
+          nguoiThanhToanId: 7,
+          trangThai: 'NHAP',
+          dieuChinh: null,
+          daThanhToan: 0,
+        },
+      ],
+      bangKy: [
+        {
+          id: 9,
+          ma: 'TL-2611-0001',
+          giaSuId: 16,
+          trangThai: 'NHAP',
+          dieuChinh: null,
+          khauTru: null,
+        },
+      ],
+    });
+    const { service } = taoService(tx);
+    await service.calculate({ kyThang: '2026-11' }, keToan);
+
+    expect(tx.diemDanh.updateMany).toHaveBeenNthCalledWith(1, {
+      where: { chiTietPhieuHocPhi: { is: { phieuHocPhiId: { in: [41] } } } },
+      data: { donGiaSnapshot: null, heSoTinhPhi: null },
+    });
+    expect(tx.buoiHoc.updateMany).toHaveBeenNthCalledWith(1, {
+      where: { chiTietBangThuLao: { is: { bangThuLaoId: { in: [9] } } } },
+      data: { thuLaoSnapshot: null, kyThuLao: null },
+    });
+    // Khóa ngoại chi tiết → điểm danh/buổi phải còn lúc reset, nên reset chạy trước deleteMany.
+    expect(tx.diemDanh.updateMany.mock.invocationCallOrder[0]).toBeLessThan(
+      tx.chiTietPhieuHocPhi.deleteMany.mock.invocationCallOrder[0],
+    );
+    expect(tx.buoiHoc.updateMany.mock.invocationCallOrder[0]).toBeLessThan(
+      tx.chiTietBangThuLao.deleteMany.mock.invocationCallOrder[0],
+    );
+    // Hai buổi vẫn được tính → snapshot ghi lại sau đó.
+    expect(tx.diemDanh.updateMany).toHaveBeenLastCalledWith({
+      where: { id: { in: [2010, 2020] } },
+      data: { donGiaSnapshot: 200_000, heSoTinhPhi: 100 },
+    });
+    expect(tx.buoiHoc.updateMany).toHaveBeenLastCalledWith({
+      where: { id: { in: [201, 202] } },
+      data: { thuLaoSnapshot: 160_000, kyThuLao: '2026-11' },
+    });
+  });
+
+  it('không có bản NHAP → không reset snapshot của phiếu/bảng đã khóa', async () => {
+    const tx = taoTx({ buoi: [] });
+    const { service } = taoService(tx);
+    await service.calculate({ kyThang: '2026-11' }, keToan);
+    expect(tx.diemDanh.updateMany).not.toHaveBeenCalled();
+    expect(tx.buoiHoc.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('tính lại làm phiếu và bảng NHAP âm → 409 nêu đủ mã, không ghi phiếu/bảng nào', async () => {
+    const tx = taoTx({
+      buoi: HAI_BUOI,
+      phieuKy: [
+        {
+          id: 41,
+          ma: 'HP-2611-0001',
+          nguoiThanhToanId: 7,
+          trangThai: 'NHAP',
+          dieuChinh: -500_000,
+          daThanhToan: 0,
+        },
+      ],
+      bangKy: [
+        {
+          id: 9,
+          ma: 'TL-2611-0001',
+          giaSuId: 16,
+          trangThai: 'NHAP',
+          dieuChinh: null,
+          khauTru: 400_000,
+        },
+      ],
+    });
+    const { service } = taoService(tx);
+
+    const loi = await service
+      .calculate({ kyThang: '2026-11' }, keToan)
+      .catch((e: unknown) => e);
+
+    expect(loi).toBeInstanceOf(ConflictException);
+    const thongBao = (loi as ConflictException).message;
+    expect(thongBao).toContain(
+      'HP-2611-0001 (thành tiền 400000, điều chỉnh -500000 → -100000)',
+    );
+    expect(thongBao).toContain(
+      'TL-2611-0001 (thù lao 320000, điều chỉnh 0, khấu trừ 400000 → -80000)',
+    );
+    expect(tx.phieuHocPhi.update).not.toHaveBeenCalled();
+    expect(tx.bangThuLao.update).not.toHaveBeenCalled();
+    expect(tx.chiTietPhieuHocPhi.createMany).not.toHaveBeenCalled();
+    expect(tx.nhatKyThayDoi.createMany).not.toHaveBeenCalled();
+  });
+
+  it('phiếu NHAP không còn dòng nào nhưng còn điều chỉnh âm → 409 thay vì ghi tổng âm', async () => {
+    const tx = taoTx({
+      buoi: [],
+      phieuKy: [
+        {
+          id: 41,
+          ma: 'HP-2611-0001',
+          nguoiThanhToanId: 7,
+          trangThai: 'NHAP',
+          dieuChinh: -100_000,
+          daThanhToan: 0,
+        },
+      ],
+    });
+    const { service } = taoService(tx);
+    await expect(
+      service.calculate({ kyThang: '2026-11' }, keToan),
+    ).rejects.toThrow(
+      'HP-2611-0001 (thành tiền 0, điều chỉnh -100000 → -100000)',
+    );
+    expect(tx.phieuHocPhi.update).not.toHaveBeenCalled();
+    expect(tx.phieuHocPhi.delete).not.toHaveBeenCalled();
+  });
+
+  it('tổng đúng bằng 0 sau điều chỉnh không bị coi là âm', async () => {
+    const tx = taoTx({
+      buoi: HAI_BUOI,
+      phieuKy: [
+        {
+          id: 41,
+          ma: 'HP-2611-0001',
+          nguoiThanhToanId: 7,
+          trangThai: 'NHAP',
+          dieuChinh: -400_000,
+          daThanhToan: 0,
+        },
+      ],
+    });
+    const { service } = taoService(tx);
+    await service.calculate({ kyThang: '2026-11' }, keToan);
+    expect(tx.phieuHocPhi.update).toHaveBeenCalledWith({
+      where: { id: 41 },
+      data: { tongTien: 0, conNo: 0 },
+    });
   });
 
   it('người chỉ có buổi 0% (vắng có phép) → không lập phiếu 0 đồng, gia sư cũng không có thù lao', async () => {

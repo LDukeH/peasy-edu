@@ -4589,6 +4589,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "Tính lại làm tongTien của phiếu NHAP hoặc thucNhan của bảng NHAP bị âm (điều chỉnh/khấu trừ đã nhập lớn hơn số tiền mới). Không ghi gì; message nêu mã phiếu/bảng cần sửa điều chỉnh trước khi tính lại",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -5833,7 +5843,7 @@
             }
           },
           "409": {
-            "description": "Bảng không ở trạng thái NHAP",
+            "description": "Bảng không ở trạng thái NHAP, hoặc thucNhan không lớn hơn 0",
             "content": {
               "application/json": {
                 "schema": {

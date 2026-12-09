@@ -114,6 +114,7 @@ function bangDangCo(
       tongThuLao: 1_120_000,
       dieuChinh: null,
       khauTru: null,
+      thucNhan: 1_120_000,
       ...bang,
     })
     .mockResolvedValueOnce(chiTiet);
@@ -315,6 +316,19 @@ describe('PayrollsService', () => {
         taoService(tx).service.finalize(9, quanLy),
       ).rejects.toBeInstanceOf(ConflictException);
       expect(tx.bangThuLao.update).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['âm (dữ liệu cũ trước khi chặn ở lần tính)', -100_000],
+      ['bằng 0 (khấu trừ đúng bằng tổng)', 0],
+    ])('thực nhận %s → 409, không chốt', async (_ten, thucNhan) => {
+      const tx = taoTx();
+      bangDangCo(tx, { thucNhan });
+      await expect(taoService(tx).service.finalize(9, quanLy)).rejects.toThrow(
+        `Thực nhận phải lớn hơn 0 mới chốt được (hiện tại: ${thucNhan} VNĐ)`,
+      );
+      expect(tx.bangThuLao.update).not.toHaveBeenCalled();
+      expect(tx.nhatKyThayDoi.createMany).not.toHaveBeenCalled();
     });
   });
 
