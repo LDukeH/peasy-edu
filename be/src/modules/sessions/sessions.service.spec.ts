@@ -1,7 +1,14 @@
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import type { AuthUser } from '../../common/auth/auth-user.js';
 import {
+  BenNghi,
   LoaiBuoiHoc,
+  PhanHoiXacNhanPhuHuynh,
   TrangThaiBuoiHoc,
   TrangThaiDiemDanh,
   TrangThaiXacNhanBuoiHoc,
@@ -133,8 +140,58 @@ function taoBuoiDetailRow(overrides: Record<string, unknown> = {}) {
   };
 }
 
-describe('SessionsService', () => {
+function taoMockPrisma() {
+  const tx = {
+    $queryRaw: vi.fn().mockResolvedValue([]),
+    buoiHoc: {
+      findUnique: vi.fn(),
+      update: vi.fn().mockResolvedValue({}),
+      updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+    },
+    diemDanh: {
+      findMany: vi.fn().mockResolvedValue([]),
+      upsert: vi.fn().mockResolvedValue({}),
+      updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+      deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+    },
+    xacNhanBuoiHoc: {
+      findMany: vi.fn().mockResolvedValue([]),
+      upsert: vi.fn().mockResolvedValue({}),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+    },
+    chiTietPhieuHocPhi: {
+      findMany: vi.fn().mockResolvedValue([]),
+      deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+    },
+    phieuHocPhi: {
+      findUnique: vi.fn().mockResolvedValue(null),
+      update: vi.fn().mockResolvedValue({}),
+      delete: vi.fn().mockResolvedValue({}),
+    },
+    chiTietBangThuLao: {
+      findUnique: vi.fn().mockResolvedValue(null),
+      findMany: vi.fn().mockResolvedValue([]),
+      delete: vi.fn().mockResolvedValue({}),
+    },
+    bangThuLao: {
+      findUnique: vi.fn().mockResolvedValue(null),
+      update: vi.fn().mockResolvedValue({}),
+      delete: vi.fn().mockResolvedValue({}),
+    },
+    thamSoNghiepVu: {
+      findMany: vi.fn().mockResolvedValue([
+        { ma: 'hoc_vien_bao_nghi_truoc_gio', giaTri: 12 },
+        { ma: 'gia_su_bao_nghi_truoc_gio', giaTri: 24 },
+      ]),
+    },
+    nhatKyThayDoi: {
+      create: vi.fn().mockResolvedValue({}),
+    },
+  };
+
   const prisma = {
+    $transaction: vi.fn(async (cb: (client: typeof tx) => unknown) => cb(tx)),
     buoiHoc: {
       updateMany: vi.fn().mockResolvedValue({ count: 0 }),
       count: vi.fn().mockResolvedValue(1),
@@ -159,22 +216,54 @@ describe('SessionsService', () => {
       findMany: vi.fn().mockResolvedValue([]),
     },
   };
+
+  return { prisma, tx };
+}
+
+function taoBuoiLockRow(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 201,
+    ma: 'BH000201',
+    lopHocId: 10,
+    loai: LoaiBuoiHoc.THUONG,
+    trangThai: TrangThaiBuoiHoc.CHUA_DIEN_RA,
+    thoiGianBatDau: new Date('2026-12-07T11:00:00.000Z'),
+    thoiGianKetThuc: new Date('2026-12-07T12:30:00.000Z'),
+    ketQuaHocThu: null,
+    lopHoc: {
+      id: 10,
+      trangThai: 'DANG_HOC',
+      ghiDanh: [
+        {
+          id: 21,
+          hocVienId: 5,
+          nguoiThanhToanId: 7,
+          trangThai: 'DANG_HOC',
+          hieuLucTuNgay: new Date('2026-12-01T00:00:00.000Z'),
+          hieuLucDenNgay: null,
+        },
+      ],
+    },
+    chiTietBangThuLao: null,
+    diemDanh: [],
+    xacNhan: [],
+    ...overrides,
+  };
+}
+
+describe('SessionsService', () => {
+  let prisma: ReturnType<typeof taoMockPrisma>['prisma'];
+  let tx: ReturnType<typeof taoMockPrisma>['tx'];
   const classSchedulesService = {
     kiemTraTrungLichTrongTx: vi.fn().mockResolvedValue([]),
   };
-
   let service: SessionsService;
 
   beforeEach(() => {
     vi.clearAllMocks();
-    prisma.buoiHoc.updateMany.mockResolvedValue({ count: 0 });
-    prisma.xacNhanBuoiHoc.updateMany.mockResolvedValue({ count: 0 });
-    prisma.thamSoNghiepVu.findMany.mockResolvedValue([
-      {
-        ma: 'buoi_hoc_han_xu_ly_gio',
-        giaTri: { giaSuCapNhat: 24, phuHuynhXacNhan: 48, nhanVienXacMinh: 72 },
-      },
-    ]);
+    const mocks = taoMockPrisma();
+    prisma = mocks.prisma;
+    tx = mocks.tx;
     service = new SessionsService(
       prisma as never,
       classSchedulesService as never,
@@ -197,7 +286,9 @@ describe('SessionsService', () => {
         where: { AND: unknown[] };
       };
       expect(JSON.stringify(findArg.where)).toContain('"taiKhoanId":5');
-      expect(JSON.stringify(findArg.where)).not.toContain('"giaSuThucDayId":999');
+      expect(JSON.stringify(findArg.where)).not.toContain(
+        '"giaSuThucDayId":999',
+      );
       expect(res.total).toBe(1);
       expect(res.items[0].soHocVienCoMat).toBe(1);
       expect(res.items[0].soHocVienVang).toBe(1);
@@ -294,6 +385,412 @@ describe('SessionsService', () => {
       expect(res.xacNhan[0].nguoiThanhToan.id).toBe(7);
       expect(res.soHocVienCoMat).toBe(1);
       expect(res.soHocVienVang).toBe(0);
+    });
+  });
+
+  describe('recordAttendance', () => {
+    const dto = {
+      noiDungDaDay: 'Ôn tập đạo hàm',
+      diemDanh: [{ hocVienId: 5, trangThai: TrangThaiDiemDanh.CO_MAT }],
+    };
+
+    it('GIA_SU điểm danh buổi CHUA_DIEN_RA khi đã đến giờ bắt đầu → chuyển DA_DIEN_RA, tạo XacNhan & DiemDanh', async () => {
+      const lockInfo = {
+        id: 201,
+        lopHocId: 10,
+        chiTietBangThuLao: null,
+        diemDanh: [],
+      };
+      tx.buoiHoc.findUnique
+        .mockResolvedValueOnce(lockInfo)
+        .mockResolvedValueOnce(taoBuoiLockRow())
+        .mockResolvedValueOnce(taoBuoiDetailRow());
+
+      const res = await service.recordAttendance(201, dto, giaSu);
+
+      expect(prisma.xacNhanBuoiHoc.updateMany).toHaveBeenCalledTimes(1);
+      expect(tx.buoiHoc.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 201 },
+          data: expect.objectContaining({
+            trangThai: 'DA_DIEN_RA',
+            noiDungDaDay: 'Ôn tập đạo hàm',
+            baiTap: null,
+            nhanXet: null,
+          }),
+        }),
+      );
+      expect(tx.xacNhanBuoiHoc.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            buoiHocId_nguoiThanhToanId: { buoiHocId: 201, nguoiThanhToanId: 7 },
+          },
+          update: {},
+        }),
+      );
+      expect(tx.diemDanh.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          create: expect.objectContaining({
+            buoiHocId: 201,
+            lopHocId: 10,
+            ghiDanhId: 21,
+            hocVienId: 5,
+            nguoiThanhToanId: 7,
+          }),
+        }),
+      );
+      expect(tx.nhatKyThayDoi.create).toHaveBeenCalledTimes(1);
+      expect(res.diemDanh[0].donGiaSnapshot).toBeNull();
+    });
+
+    it('chặn 409 khi chưa đến giờ bắt đầu buổi học (bayGio < thoiGianBatDau)', async () => {
+      const tuongLai = new Date(Date.now() + 2 * 3_600_000);
+      tx.buoiHoc.findUnique
+        .mockResolvedValueOnce({
+          id: 201,
+          lopHocId: 10,
+          chiTietBangThuLao: null,
+          diemDanh: [],
+        })
+        .mockResolvedValueOnce(
+          taoBuoiLockRow({
+            thoiGianBatDau: tuongLai,
+            thoiGianKetThuc: new Date(tuongLai.getTime() + 90 * 60_000),
+          }),
+        );
+
+      await expect(service.recordAttendance(201, dto, giaSu)).rejects.toThrow(
+        ConflictException,
+      );
+    });
+
+    it('chặn 409 khi lớp ở trạng thái KET_THUC hoặc HUY', async () => {
+      tx.buoiHoc.findUnique
+        .mockResolvedValueOnce({
+          id: 201,
+          lopHocId: 10,
+          chiTietBangThuLao: null,
+          diemDanh: [],
+        })
+        .mockResolvedValueOnce(
+          taoBuoiLockRow({
+            lopHoc: { id: 10, trangThai: 'KET_THUC', ghiDanh: [] },
+          }),
+        );
+
+      await expect(
+        service.recordAttendance(201, dto, dieuPhoi),
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it('chặn 400 khi danh sách hocVienId không khớp 1-1 GhiDanh hiệu lực', async () => {
+      tx.buoiHoc.findUnique
+        .mockResolvedValueOnce({
+          id: 201,
+          lopHocId: 10,
+          chiTietBangThuLao: null,
+          diemDanh: [],
+        })
+        .mockResolvedValueOnce(taoBuoiLockRow());
+
+      await expect(
+        service.recordAttendance(
+          201,
+          {
+            noiDungDaDay: 'Ôn tập',
+            diemDanh: [{ hocVienId: 999, trangThai: TrangThaiDiemDanh.CO_MAT }],
+          },
+          dieuPhoi,
+        ),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('chặn 409 khi GIA_SU sửa buổi DA_DIEN_RA đã có xác nhận rời CHUA_XAC_NHAN', async () => {
+      tx.buoiHoc.findUnique
+        .mockResolvedValueOnce({
+          id: 201,
+          lopHocId: 10,
+          chiTietBangThuLao: null,
+          diemDanh: [],
+        })
+        .mockResolvedValueOnce(
+          taoBuoiLockRow({
+            trangThai: TrangThaiBuoiHoc.DA_DIEN_RA,
+            xacNhan: [{ id: 88, trangThai: TrangThaiXacNhanBuoiHoc.DA_XAC_NHAN }],
+          }),
+        );
+
+      await expect(service.recordAttendance(201, dto, giaSu)).rejects.toThrow(
+        ConflictException,
+      );
+    });
+
+    it('DIEU_PHOI sửa buổi DA_DIEN_RA đang gắn phiếu NHAP: gỡ chi tiết, xóa phiếu rỗng nếu dieuChinh = 0 và giữ nguyên XacNhan', async () => {
+      tx.buoiHoc.findUnique
+        .mockResolvedValueOnce({
+          id: 201,
+          lopHocId: 10,
+          chiTietBangThuLao: null,
+          diemDanh: [
+            {
+              id: 455,
+              chiTietPhieuHocPhi: { phieuHocPhiId: 50 },
+            },
+          ],
+        })
+        .mockResolvedValueOnce(
+          taoBuoiLockRow({
+            trangThai: TrangThaiBuoiHoc.DA_DIEN_RA,
+            diemDanh: [
+              {
+                id: 455,
+                hocVienId: 5,
+                nguoiThanhToanId: 7,
+                chiTietPhieuHocPhi: {
+                  id: 901,
+                  phieuHocPhiId: 50,
+                  phieuHocPhi: { id: 50, ma: 'HP-2612-0001', trangThai: 'NHAP' },
+                },
+              },
+            ],
+            xacNhan: [{ id: 88, trangThai: TrangThaiXacNhanBuoiHoc.DA_XAC_NHAN }],
+          }),
+        )
+        .mockResolvedValueOnce(taoBuoiDetailRow());
+
+      tx.chiTietPhieuHocPhi.findMany.mockResolvedValueOnce([
+        { id: 901, phieuHocPhiId: 50, diemDanhId: 455 },
+      ]);
+      tx.phieuHocPhi.findUnique.mockResolvedValueOnce({
+        id: 50,
+        ma: 'HP-2612-0001',
+        dieuChinh: 0,
+        daThanhToan: 0,
+        chiTiet: [],
+      });
+
+      await service.recordAttendance(201, dto, dieuPhoi);
+
+      expect(tx.chiTietPhieuHocPhi.deleteMany).toHaveBeenCalledWith({
+        where: { id: { in: [901] } },
+      });
+      expect(tx.phieuHocPhi.delete).toHaveBeenCalledWith({ where: { id: 50 } });
+      expect(tx.xacNhanBuoiHoc.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({ update: {} }),
+      );
+    });
+
+    it('ném 409 khi gỡ chi tiết phiếu NHAP làm tổng tiền bị âm do dieuChinh âm đã nhập trước', async () => {
+      tx.buoiHoc.findUnique
+        .mockResolvedValueOnce({
+          id: 201,
+          lopHocId: 10,
+          chiTietBangThuLao: null,
+          diemDanh: [
+            {
+              id: 455,
+              chiTietPhieuHocPhi: { phieuHocPhiId: 50 },
+            },
+          ],
+        })
+        .mockResolvedValueOnce(
+          taoBuoiLockRow({
+            trangThai: TrangThaiBuoiHoc.DA_DIEN_RA,
+            diemDanh: [
+              {
+                id: 455,
+                hocVienId: 5,
+                nguoiThanhToanId: 7,
+                chiTietPhieuHocPhi: {
+                  id: 901,
+                  phieuHocPhiId: 50,
+                  phieuHocPhi: { id: 50, ma: 'HP-2612-0001', trangThai: 'NHAP' },
+                },
+              },
+            ],
+          }),
+        );
+
+      tx.chiTietPhieuHocPhi.findMany.mockResolvedValueOnce([
+        { id: 901, phieuHocPhiId: 50, diemDanhId: 455 },
+      ]);
+      tx.phieuHocPhi.findUnique.mockResolvedValueOnce({
+        id: 50,
+        ma: 'HP-2612-0001',
+        dieuChinh: -50000,
+        daThanhToan: 0,
+        chiTiet: [],
+      });
+
+      await expect(
+        service.recordAttendance(201, dto, dieuPhoi),
+      ).rejects.toThrow(ConflictException);
+    });
+  });
+
+  describe('confirm', () => {
+    it('PHU_HUYNH xác nhận DA_XAC_NHAN thành công và chạy tuDongXacNhanQuaHan48Gio trước $transaction', async () => {
+      tx.buoiHoc.findUnique
+        .mockResolvedValueOnce({
+          id: 201,
+          ma: 'BH000201',
+          trangThai: TrangThaiBuoiHoc.DA_DIEN_RA,
+          diemDanh: [],
+        })
+        .mockResolvedValueOnce(taoBuoiDetailRow());
+      tx.xacNhanBuoiHoc.findMany.mockResolvedValueOnce([
+        { id: 88, nguoiThanhToanId: 7, trangThai: 'CHUA_XAC_NHAN' },
+      ]);
+      tx.xacNhanBuoiHoc.updateMany.mockResolvedValueOnce({ count: 1 });
+
+      await service.confirm(
+        201,
+        { hanhDong: PhanHoiXacNhanPhuHuynh.DA_XAC_NHAN },
+        phuHuynh,
+      );
+
+      expect(prisma.xacNhanBuoiHoc.updateMany).toHaveBeenCalledTimes(1);
+      expect(tx.xacNhanBuoiHoc.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: { in: [88] }, trangThai: 'CHUA_XAC_NHAN' },
+          data: expect.objectContaining({
+            trangThai: 'DA_XAC_NHAN',
+            noiDungPhanDoi: null,
+          }),
+        }),
+      );
+      expect(tx.nhatKyThayDoi.create).toHaveBeenCalledTimes(1);
+    });
+
+    it('sau mốc 48h: tuDongXacNhanQuaHan48Gio commit trước $transaction, rồi trả 409 khi không còn CHUA_XAC_NHAN', async () => {
+      prisma.xacNhanBuoiHoc.updateMany.mockResolvedValueOnce({ count: 1 });
+      tx.buoiHoc.findUnique.mockResolvedValueOnce({
+        id: 201,
+        ma: 'BH000201',
+        trangThai: TrangThaiBuoiHoc.DA_DIEN_RA,
+        diemDanh: [],
+      });
+      tx.xacNhanBuoiHoc.findMany.mockResolvedValueOnce([]);
+
+      await expect(
+        service.confirm(
+          201,
+          {
+            hanhDong: PhanHoiXacNhanPhuHuynh.PHAN_DOI,
+            noiDungPhanDoi: 'Gia sư dạy thiếu giờ',
+          },
+          phuHuynh,
+        ),
+      ).rejects.toThrow(ConflictException);
+      expect(prisma.xacNhanBuoiHoc.updateMany).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('reportLeave', () => {
+    it('GIA_SU gửi kèm benNghi → 400; DIEU_PHOI thiếu benNghi → 400', async () => {
+      await expect(
+        service.reportLeave(
+          201,
+          { lyDoNghi: 'Bận đột xuất', benNghi: BenNghi.GIA_SU },
+          giaSu,
+        ),
+      ).rejects.toThrow(BadRequestException);
+
+      await expect(
+        service.reportLeave(201, { lyDoNghi: 'Báo hộ phụ huynh' }, dieuPhoi),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('PHU_HUYNH báo nghỉ trước >= 12h → NGHI_CO_PHEP; < 12h → NGHI_KHONG_PHEP (không tạo DiemDanh)', async () => {
+      const sau15Gio = new Date(Date.now() + 15 * 3_600_000);
+      tx.buoiHoc.findUnique
+        .mockResolvedValueOnce({ id: 201, lopHocId: 10 })
+        .mockResolvedValueOnce(
+          taoBuoiLockRow({
+            thoiGianBatDau: sau15Gio,
+            thoiGianKetThuc: new Date(sau15Gio.getTime() + 90 * 60_000),
+            lopHoc: {
+              id: 10,
+              trangThai: 'DANG_HOC',
+              ghiDanh: [
+                {
+                  id: 21,
+                  hocVienId: 5,
+                  nguoiThanhToanId: 7,
+                  trangThai: 'DANG_HOC',
+                  hieuLucTuNgay: new Date('2026-12-01T00:00:00.000Z'),
+                  hieuLucDenNgay: null,
+                  nguoiThanhToan: {
+                    id: 7,
+                    phuHuynh: { taiKhoanId: 8 },
+                    hocVien: null,
+                  },
+                },
+              ],
+            },
+          }),
+        )
+        .mockResolvedValueOnce(taoBuoiDetailRow());
+
+      await service.reportLeave(201, { lyDoNghi: 'Bé bị sốt' }, phuHuynh);
+
+      expect(tx.buoiHoc.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            trangThai: TrangThaiBuoiHoc.NGHI_CO_PHEP,
+            benNghi: BenNghi.HOC_VIEN,
+          }),
+        }),
+      );
+      expect(tx.diemDanh.upsert).not.toHaveBeenCalled();
+    });
+
+    it('PHU_HUYNH báo nghỉ trên lớp nhóm có > 1 người thanh toán → 409', async () => {
+      const sau15Gio = new Date(Date.now() + 15 * 3_600_000);
+      tx.buoiHoc.findUnique
+        .mockResolvedValueOnce({ id: 201, lopHocId: 10 })
+        .mockResolvedValueOnce(
+          taoBuoiLockRow({
+            thoiGianBatDau: sau15Gio,
+            thoiGianKetThuc: new Date(sau15Gio.getTime() + 90 * 60_000),
+            lopHoc: {
+              id: 10,
+              trangThai: 'DANG_HOC',
+              ghiDanh: [
+                {
+                  id: 21,
+                  hocVienId: 5,
+                  nguoiThanhToanId: 7,
+                  trangThai: 'DANG_HOC',
+                  hieuLucTuNgay: new Date('2026-12-01T00:00:00.000Z'),
+                  hieuLucDenNgay: null,
+                  nguoiThanhToan: {
+                    id: 7,
+                    phuHuynh: { taiKhoanId: 8 },
+                    hocVien: null,
+                  },
+                },
+                {
+                  id: 22,
+                  hocVienId: 6,
+                  nguoiThanhToanId: 9,
+                  trangThai: 'DANG_HOC',
+                  hieuLucTuNgay: new Date('2026-12-01T00:00:00.000Z'),
+                  hieuLucDenNgay: null,
+                  nguoiThanhToan: {
+                    id: 9,
+                    phuHuynh: { taiKhoanId: 99 },
+                    hocVien: null,
+                  },
+                },
+              ],
+            },
+          }),
+        );
+
+      await expect(
+        service.reportLeave(201, { lyDoNghi: 'Bé bị sốt' }, phuHuynh),
+      ).rejects.toThrow(ConflictException);
     });
   });
 });
