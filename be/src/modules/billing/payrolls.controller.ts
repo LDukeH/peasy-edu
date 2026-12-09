@@ -4,7 +4,6 @@ import {
   Get,
   HttpCode,
   HttpStatus,
-  NotImplementedException,
   Param,
   ParseIntPipe,
   Patch,
@@ -38,8 +37,7 @@ import {
   PayrollDetailDto,
   PayrollListResponseDto,
 } from './dto/payroll.dto.js';
-
-const CHUA_CAI_DAT = 'Chưa cài đặt – logic thuộc task W4-BE2';
+import { PayrollsService } from './payrolls.service.js';
 
 const ID_BANG_THU_LAO = {
   name: 'id',
@@ -67,6 +65,8 @@ const KHONG_TIM_THAY_BANG = {
 @ApiTags('Payrolls')
 @Controller('payrolls')
 export class PayrollsController {
+  constructor(private readonly payrollsService: PayrollsService) {}
+
   @Get()
   @Roles(VaiTro.QUAN_LY, VaiTro.DIEU_PHOI, VaiTro.GIA_SU)
   @ApiCookieAuth()
@@ -86,10 +86,10 @@ export class PayrollsController {
     description: 'Vai trò không có quyền xem bảng thù lao (PHU_HUYNH)',
   })
   findAll(
-    @Query() _query: ListPayrollsQueryDto,
-    @CurrentUser() _user: AuthUser,
-  ): PayrollListResponseDto {
-    throw new NotImplementedException(CHUA_CAI_DAT);
+    @Query() query: ListPayrollsQueryDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<PayrollListResponseDto> {
+    return this.payrollsService.findAll(query, user);
   }
 
   @Get(':id')
@@ -118,10 +118,10 @@ export class PayrollsController {
     description: 'Không tìm thấy bảng thù lao (QUAN_LY / DIEU_PHOI)',
   })
   findOne(
-    @Param('id', ParseIntPipe) _id: number,
-    @CurrentUser() _user: AuthUser,
-  ): PayrollDetailDto {
-    throw new NotImplementedException(CHUA_CAI_DAT);
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: AuthUser,
+  ): Promise<PayrollDetailDto> {
+    return this.payrollsService.findOne(id, user);
   }
 
   @Patch(':id/adjustment')
@@ -147,11 +147,11 @@ export class PayrollsController {
     description: 'Bảng không ở trạng thái NHAP',
   })
   adjust(
-    @Param('id', ParseIntPipe) _id: number,
-    @Body() _dto: AdjustPayrollDto,
-    @CurrentUser() _user: AuthUser,
-  ): PayrollDetailDto {
-    throw new NotImplementedException(CHUA_CAI_DAT);
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: AdjustPayrollDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<PayrollDetailDto> {
+    return this.payrollsService.adjust(id, dto, user);
   }
 
   @Post(':id/finalize')
@@ -174,13 +174,13 @@ export class PayrollsController {
   @ApiNotFoundResponse(KHONG_TIM_THAY_BANG)
   @ApiConflictResponse({
     type: ErrorResponseDto,
-    description: 'Bảng không ở trạng thái NHAP',
+    description: 'Bảng không ở trạng thái NHAP, hoặc thucNhan không lớn hơn 0',
   })
   finalize(
-    @Param('id', ParseIntPipe) _id: number,
-    @CurrentUser() _user: AuthUser,
-  ): PayrollDetailDto {
-    throw new NotImplementedException(CHUA_CAI_DAT);
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: AuthUser,
+  ): Promise<PayrollDetailDto> {
+    return this.payrollsService.finalize(id, user);
   }
 
   @Post(':id/pay')
@@ -206,10 +206,10 @@ export class PayrollsController {
     description: 'Bảng không ở trạng thái DA_CHOT',
   })
   pay(
-    @Param('id', ParseIntPipe) _id: number,
-    @Body() _dto: PayPayrollDto,
-    @CurrentUser() _user: AuthUser,
-  ): PayrollDetailDto {
-    throw new NotImplementedException(CHUA_CAI_DAT);
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: PayPayrollDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<PayrollDetailDto> {
+    return this.payrollsService.pay(id, dto, user);
   }
 }

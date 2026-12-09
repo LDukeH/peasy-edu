@@ -10,6 +10,7 @@ Tài liệu tập trung các **lưu ý giao cắt giữa các thành viên** đ�
 - [Tuần 1 (16–22/11)](#-tuần-1-162211)
 - [Tuần 2 (23–29/11)](#-tuần-2-232911) — [FE](#-fe) · [BE](#️-be) · [Hạ tầng / Nền](#-hạ-tầng--nền)
 - [Tuần 3 (30/11–06/12)](#-tuần-3-30110612) — [FE](#-fe-1) · [BE](#️-be-1) · [Hạ tầng / Nền](#-hạ-tầng--nền-1)
+- [Tuần 4 (07/12–13/12)](#-tuần-4-07121312) — [FE](#-fe-2) · [BE](#️-be-2) · [Hạ tầng / Nền](#-hạ-tầng--nền-2)
 - [Quy ước chung & Backlog](#-quy-ước-chung--backlog-cả-nhóm)
 - [Nguồn PR đã tổng hợp](#-nguồn-pr-đã-tổng-hợp)
 
@@ -164,6 +165,37 @@ Tài liệu tập trung các **lưu ý giao cắt giữa các thành viên** đ�
 
 ---
 
+## 📅 Tuần 4 (07/12–13/12)
+
+### 🎨 FE
+
+#### `W4-FE2` — Màn Học phí, Phiếu thu & Thù lao *(FE)*
+- [ ] **API tài chính đã chạy thật, `openapi.json` không đổi so với contract PR #29** *(từ PR #31)*: chỉ cần `gen:api` từ contract; 14 operation `/billing`, `/payments`, `/payrolls` hết trả `501`.
+- [ ] **Nút "Tính học phí & thù lao tháng" bấm lại được** *(từ PR #31)*:
+  - Mỗi lần bấm tính lại toàn bộ phiếu/bảng `NHAP` của kỳ (giữ `dieuChinh`, `khauTru`); phiếu `DA_PHAT_HANH`… và bảng `DA_CHOT`… không bị đụng (đếm ở `soPhieuDaKhoa` / `soBangDaKhoa`). Kỳ ở tương lai → `400`.
+  - `soBuoiChuaDuDieuKien > 0` nghĩa là còn buổi đã kết thúc nhưng chưa tính được (chưa điểm danh, chưa xác nhận, `PHAN_DOI`, thiếu giá/phân công) → nên hiện cảnh báo trước khi phát hành.
+  - Không lập phiếu 0đ. Phiếu `NHAP` không còn dòng nào (và không có điều chỉnh) bị xóa khi tính lại → màn chi tiết có thể gặp `404`, khi đó quay về danh sách.
+- [ ] **Phát hành, hủy, quá hạn** *(từ PR #31)*: hạn mặc định ngày 10 tháng sau (tham số `tai_chinh_lich_theo_thang.hanThanhToan`); gửi hạn trước hôm nay → `400`, phiếu tổng 0đ → `409`. Hủy chỉ được phiếu `NHAP`/`DA_PHAT_HANH` chưa có phiếu thu `HOP_LE` (sau hủy `conNo = 0`). `QUA_HAN` được cập nhật mỗi lần gọi `GET /billing/invoices[...]` (không có cron).
+- [ ] **Phiếu thu và chi trả** *(từ PR #31)*: `soTien ≤ conNo` (vượt → `409`); `ngayThanhToan` không ở tương lai và không trước ngày phát hành (`400`). Hủy phiếu thu → phiếu học phí tự tính lại `daThanhToan`, `conNo`, trạng thái (trả trong `phieuHocPhi`). Bảng thù lao: `NHAP` → chốt → chi trả (`maGiaoDich` bắt buộc); gia sư thấy cả bảng `NHAP` của mình.
+
+### ⚙️ BE
+
+#### `W4-BE1` — Buổi học, Điểm danh & Báo nghỉ *(Tuấn)*
+- [ ] **Phải có `XacNhanBuoiHoc` thì mới tạo được `DiemDanh` và mới được tính tiền** *(từ PR #31)*: `DiemDanh` có khóa ngoại tới `XacNhanBuoiHoc(buoiHocId, nguoiThanhToanId)`. Khi gia sư cập nhật `DA_DIEN_RA`, nên tạo `CHUA_XAC_NHAN` cho từng người thanh toán của lớp. Với buổi `DA_DIEN_RA`, học phí của mỗi người thanh toán chỉ tính khi xác nhận của **chính người đó** là `DA_XAC_NHAN`/`TU_DONG_XAC_NHAN`; thù lao của buổi chỉ tính khi **mọi** xác nhận của buổi đạt điều kiện. Buổi không có dòng xác nhận nào bị coi là chưa đủ điều kiện.
+- [ ] **Mốc tự xác nhận 48 giờ tính từ `thoiGianKetThuc` của buổi** *(từ PR #31)*: bảng xác nhận không có cột thời điểm tạo. Lúc tính tiền, billing đổi `CHUA_XAC_NHAN` → `TU_DONG_XAC_NHAN` cho buổi đã kết thúc quá 48 giờ (tham số `buoi_hoc_han_xu_ly_gio.phuHuynhXacNhan`). Đề nghị API PH xác nhận/phản đối dùng cùng mốc này và trả `409` sau mốc.
+- [ ] **Billing tự tạo điểm danh cho buổi HV nghỉ không phép** *(từ PR #31)*: buổi `NGHI_KHONG_PHEP` + `benNghi = HOC_VIEN` chưa có điểm danh thì billing tạo `XacNhanBuoiHoc` (`TU_DONG_XAC_NHAN`) + `DiemDanh` (`VANG_KHONG_PHEP`, ghi chú "Tự tạo khi tính học phí…") cho các ghi danh còn hiệu lực → HV 50% học phí, GS 50% thù lao. Báo nghỉ không cần tự tạo điểm danh; nếu sau đó buổi được sửa thành `DA_DIEN_RA` thì điểm danh phải **cập nhật** bản ghi đã có (`@@unique([buoiHocId, hocVienId])`), không `create`.
+- [ ] **Sửa buổi đã vào phiếu/bảng** *(từ PR #31)*: buổi có `DiemDanh.chiTietPhieuHocPhi` hoặc `BuoiHoc.chiTietBangThuLao` thuộc phiếu đã phát hành / bảng đã chốt thì tiền đã khóa → nên chặn `409` (sửa sai bằng điều chỉnh kỳ sau). Nếu chỉ thuộc phiếu/bảng `NHAP` thì sửa thoải mái, bấm "Tính" lại là đúng; riêng xóa `DiemDanh` thì phải xóa dòng chi tiết trước (khóa ngoại `Restrict`).
+
+#### `W3-BE2` — Lớp học & kết quả học thử *(Tuấn)*
+- [ ] **`BuoiHoc.thuLaoSnapshot` bị billing ghi đè bằng đơn giá** *(từ PR #31)*: `trial-result` đang ghi tiền sau hệ số (`Math.round(thuLaoMoiBuoi * 0.5)` khi `KHONG_DAT`), còn billing coi snapshot là **đơn giá** (A1) và tự nhân hệ số, làm tròn xuống từng buổi, tỷ lệ đọc từ `hoc_thu_khong_dat_thu_lao_phan_tram`. Khi tính tháng, billing ghi lại `thuLaoSnapshot = thuLaoMoiBuoi`, `kyThuLao = kỳ` cho buổi được tính → không cần sửa gấp, chỉ đừng đọc `thuLaoSnapshot` như số tiền.
+
+### 🧱 Hạ tầng / Nền
+
+- [ ] **Dashboard tài chính (`W4-NỀN`, Duy)** *(từ PR #31)*: trạng thái `QUA_HAN` được cập nhật "lười". Trước khi tổng hợp công nợ nên gọi `capNhatPhieuQuaHan(prisma, homNayTaiVietNam())` trong `billing/tai-chinh.common.ts` để số quá hạn không bị trễ. Tổng tiền nên bỏ phiếu `DA_HUY`.
+- [ ] **Không có migration** *(từ PR #31)*: dùng đúng schema hiện có, merge không cần `db:deploy`. Chưa seed dữ liệu tài chính mẫu.
+
+---
+
 ## 🌐 Quy ước chung & Backlog *(Cả nhóm)*
 
 - [ ] **Phân quyền hồ sơ gia sư (Bảng 9)** *(từ PR #10)*: `QUAN_LY` chỉ xem; sửa và duyệt/từ chối chỉ `DIEU_PHOI` (và `GIA_SU` tự sửa hồ sơ của mình).
@@ -182,6 +214,7 @@ Tài liệu tập trung các **lưu ý giao cắt giữa các thành viên** đ�
 | [#19](https://github.com/LDukeH/peasy-edu/pull/19) | `W2-BE2` | `feat/w2-be-parents-students-requests` | Tuấn (`kdr1416`) | 2026-11-29 |
 | [#21](https://github.com/LDukeH/peasy-edu/pull/21) | `W3-C1` | `contract/w3-matching` | Đức (`broccoli2609`) | 2026-11-30 |
 | [#23](https://github.com/LDukeH/peasy-edu/pull/23) | `W3-BE1` | `feat/w3-be-matching` | Đức (`broccoli2609`) | 2026-12-01 |
+| [#31](https://github.com/LDukeH/peasy-edu/pull/31) | `W4-BE2` | `feat/w4-be-billing-payroll` | Đức (`broccoli2609`) | 2026-12-09 |
 
 ---
 

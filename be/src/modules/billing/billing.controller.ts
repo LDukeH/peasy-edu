@@ -4,7 +4,6 @@ import {
   Get,
   HttpCode,
   HttpStatus,
-  NotImplementedException,
   Param,
   ParseIntPipe,
   Patch,
@@ -45,8 +44,8 @@ import {
   InvoiceListResponseDto,
   ListInvoicesQueryDto,
 } from './dto/invoice.dto.js';
-
-const CHUA_CAI_DAT = 'Chưa cài đặt – logic thuộc task W4-BE2';
+import { BillingCalculationService } from './billing-calculation.service.js';
+import { InvoicesService } from './invoices.service.js';
 
 const ID_PHIEU_HOC_PHI = {
   name: 'id',
@@ -74,6 +73,11 @@ const KHONG_TIM_THAY_PHIEU = {
 @ApiTags('Billing')
 @Controller('billing')
 export class BillingController {
+  constructor(
+    private readonly calculationService: BillingCalculationService,
+    private readonly invoicesService: InvoicesService,
+  ) {}
+
   @Post('calculate')
   @HttpCode(HttpStatus.OK)
   @Roles(VaiTro.QUAN_LY)
@@ -90,11 +94,16 @@ export class BillingController {
   })
   @ApiUnauthorizedResponse(CHUA_DANG_NHAP)
   @ApiForbiddenResponse(CHI_QUAN_LY)
+  @ApiConflictResponse({
+    type: ErrorResponseDto,
+    description:
+      'Tính lại làm tongTien của phiếu NHAP hoặc thucNhan của bảng NHAP bị âm (điều chỉnh/khấu trừ đã nhập lớn hơn số tiền mới). Không ghi gì; message nêu mã phiếu/bảng cần sửa điều chỉnh trước khi tính lại',
+  })
   calculate(
-    @Body() _dto: CalculateMonthDto,
-    @CurrentUser() _user: AuthUser,
-  ): MonthlyCalculationResultDto {
-    throw new NotImplementedException(CHUA_CAI_DAT);
+    @Body() dto: CalculateMonthDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<MonthlyCalculationResultDto> {
+    return this.calculationService.calculate(dto, user);
   }
 
   @Get('invoices')
@@ -116,10 +125,10 @@ export class BillingController {
     description: 'Vai trò không có quyền xem phiếu học phí (GIA_SU)',
   })
   findAll(
-    @Query() _query: ListInvoicesQueryDto,
-    @CurrentUser() _user: AuthUser,
-  ): InvoiceListResponseDto {
-    throw new NotImplementedException(CHUA_CAI_DAT);
+    @Query() query: ListInvoicesQueryDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<InvoiceListResponseDto> {
+    return this.invoicesService.findAll(query, user);
   }
 
   @Get('invoices/:id')
@@ -148,10 +157,10 @@ export class BillingController {
     description: 'Không tìm thấy phiếu học phí (QUAN_LY / DIEU_PHOI)',
   })
   findOne(
-    @Param('id', ParseIntPipe) _id: number,
-    @CurrentUser() _user: AuthUser,
-  ): InvoiceDetailDto {
-    throw new NotImplementedException(CHUA_CAI_DAT);
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: AuthUser,
+  ): Promise<InvoiceDetailDto> {
+    return this.invoicesService.findOne(id, user);
   }
 
   @Patch('invoices/:id/adjustment')
@@ -177,11 +186,11 @@ export class BillingController {
     description: 'Phiếu không ở trạng thái NHAP',
   })
   adjust(
-    @Param('id', ParseIntPipe) _id: number,
-    @Body() _dto: AdjustInvoiceDto,
-    @CurrentUser() _user: AuthUser,
-  ): InvoiceDetailDto {
-    throw new NotImplementedException(CHUA_CAI_DAT);
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: AdjustInvoiceDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<InvoiceDetailDto> {
+    return this.invoicesService.adjust(id, dto, user);
   }
 
   @Post('invoices/:id/issue')
@@ -197,7 +206,8 @@ export class BillingController {
   @ApiOkResponse({ type: InvoiceDetailDto })
   @ApiBadRequestResponse({
     type: ErrorResponseDto,
-    description: 'ID hoặc hanThanhToan không hợp lệ (sai định dạng, trước hôm nay)',
+    description:
+      'ID hoặc hanThanhToan không hợp lệ (sai định dạng, trước hôm nay)',
   })
   @ApiUnauthorizedResponse(CHUA_DANG_NHAP)
   @ApiForbiddenResponse(CHI_QUAN_LY)
@@ -207,11 +217,11 @@ export class BillingController {
     description: 'Phiếu không ở trạng thái NHAP, hoặc tongTien bằng 0',
   })
   issue(
-    @Param('id', ParseIntPipe) _id: number,
-    @Body() _dto: IssueInvoiceDto,
-    @CurrentUser() _user: AuthUser,
-  ): InvoiceDetailDto {
-    throw new NotImplementedException(CHUA_CAI_DAT);
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: IssueInvoiceDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<InvoiceDetailDto> {
+    return this.invoicesService.issue(id, dto, user);
   }
 
   @Post('invoices/:id/cancel')
@@ -238,10 +248,10 @@ export class BillingController {
       'Phiếu đã DA_HUY, đã có phiếu thu HOP_LE, hoặc ở trạng thái không hủy được (THANH_TOAN_MOT_PHAN / DA_THANH_TOAN / QUA_HAN)',
   })
   cancel(
-    @Param('id', ParseIntPipe) _id: number,
-    @Body() _dto: CancelInvoiceDto,
-    @CurrentUser() _user: AuthUser,
-  ): InvoiceDetailDto {
-    throw new NotImplementedException(CHUA_CAI_DAT);
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: CancelInvoiceDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<InvoiceDetailDto> {
+    return this.invoicesService.cancel(id, dto, user);
   }
 }
