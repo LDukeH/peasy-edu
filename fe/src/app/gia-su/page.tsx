@@ -307,10 +307,10 @@ export default function TutorOverviewPage() {
 
             <div className="pt-1">
               <Link
-                href="/gia-su/ho-so#lich-ranh"
+                href="/gia-su/buoi-hoc?ma=BH000207"
                 className={cn(buttonClasses("default"), "w-full")}
               >
-                Cập nhật hồ sơ &amp; lịch rảnh
+                Mở không gian buổi học
               </Link>
             </div>
           </div>
