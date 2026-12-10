@@ -4,7 +4,6 @@ import {
   Get,
   HttpCode,
   HttpStatus,
-  NotImplementedException,
   Param,
   ParseIntPipe,
   Patch,
@@ -47,8 +46,7 @@ import {
   SessionListResponseDto,
 } from './dto/session.dto.js';
 import { UpdateSessionStatusDto } from './dto/update-session-status.dto.js';
-
-const CHUA_CAI_DAT = 'Chưa cài đặt – logic thuộc task W4-BE1';
+import { SessionsService } from './sessions.service.js';
 
 const ID_BUOI_HOC = {
   name: 'id',
@@ -86,6 +84,8 @@ const KHONG_TIM_THAY_BUOI = {
 @ApiTags('Sessions')
 @Controller('sessions')
 export class SessionsController {
+  constructor(private readonly sessionsService: SessionsService) {}
+
   @Get()
   @Roles(
     VaiTro.QUAN_LY,
@@ -112,10 +112,10 @@ export class SessionsController {
       'Sai vai trò hoặc PHU_HUYNH lọc theo hocVienId không thuộc quyền sở hữu',
   })
   findAll(
-    @Query() _query: ListSessionsQueryDto,
-    @CurrentUser() _user: AuthUser,
-  ): SessionListResponseDto {
-    throw new NotImplementedException(CHUA_CAI_DAT);
+    @Query() query: ListSessionsQueryDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<SessionListResponseDto> {
+    return this.sessionsService.findAll(query, user);
   }
 
   @Get(':id')
@@ -146,10 +146,10 @@ export class SessionsController {
   })
   @ApiNotFoundResponse(KHONG_TIM_THAY_BUOI)
   findOne(
-    @Param('id', ParseIntPipe) _id: number,
-    @CurrentUser() _user: AuthUser,
-  ): SessionDetailDto {
-    throw new NotImplementedException(CHUA_CAI_DAT);
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: AuthUser,
+  ): Promise<SessionDetailDto> {
+    return this.sessionsService.findOne(id, user);
   }
 
   @Post(':id/attendance')
@@ -182,11 +182,11 @@ export class SessionsController {
       'Buổi ở trạng thái không điểm danh được (NGHI_* / HUY), đã khóa tài chính, buổi HOC_THU đã có kết quả, hoặc GIA_SU sửa lại khi đã có XacNhanBuoiHoc rời CHUA_XAC_NHAN',
   })
   recordAttendance(
-    @Param('id', ParseIntPipe) _id: number,
-    @Body() _dto: RecordAttendanceDto,
-    @CurrentUser() _user: AuthUser,
-  ): SessionDetailDto {
-    throw new NotImplementedException(CHUA_CAI_DAT);
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: RecordAttendanceDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<SessionDetailDto> {
+    return this.sessionsService.recordAttendance(id, dto, user);
   }
 
   @Post(':id/confirm')
@@ -218,11 +218,11 @@ export class SessionsController {
       'Buổi không ở trạng thái DA_DIEN_RA, không còn bản ghi XacNhanBuoiHoc ở CHUA_XAC_NHAN, hoặc học phí của người thanh toán đã bị khóa',
   })
   confirm(
-    @Param('id', ParseIntPipe) _id: number,
-    @Body() _dto: ConfirmSessionDto,
-    @CurrentUser() _user: AuthUser,
-  ): SessionDetailDto {
-    throw new NotImplementedException(CHUA_CAI_DAT);
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: ConfirmSessionDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<SessionDetailDto> {
+    return this.sessionsService.confirm(id, dto, user);
   }
 
   @Post(':id/leave')
@@ -255,11 +255,11 @@ export class SessionsController {
       'Buổi không ở CHUA_DIEN_RA, đã quá giờ bắt đầu, hoặc PHU_HUYNH báo nghỉ trên lớp nhóm có nhiều người thanh toán',
   })
   reportLeave(
-    @Param('id', ParseIntPipe) _id: number,
-    @Body() _dto: ReportLeaveDto,
-    @CurrentUser() _user: AuthUser,
-  ): SessionDetailDto {
-    throw new NotImplementedException(CHUA_CAI_DAT);
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: ReportLeaveDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<SessionDetailDto> {
+    return this.sessionsService.reportLeave(id, dto, user);
   }
 
   @Post(':id/makeup')
@@ -286,11 +286,11 @@ export class SessionsController {
       'Buổi gốc không đủ điều kiện tạo học bù / quá hạn 14 ngày / lớp không ở DANG_HOC (TRANG_THAI_KHONG_HOP_LE); hoặc buổi bù trùng lịch gia sư/học viên/slot lớp (LICH_TRUNG / LICH_TRUNG_DB)',
   })
   createMakeup(
-    @Param('id', ParseIntPipe) _id: number,
-    @Body() _dto: CreateMakeupSessionDto,
-    @CurrentUser() _user: AuthUser,
-  ): CreateMakeupSessionResponseDto {
-    throw new NotImplementedException(CHUA_CAI_DAT);
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: CreateMakeupSessionDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<CreateMakeupSessionResponseDto> {
+    return this.sessionsService.createMakeup(id, dto, user);
   }
 
   @Patch(':id/status')
@@ -317,11 +317,11 @@ export class SessionsController {
       'Buổi đã khóa tài chính, buổi HOC_THU đã có kết quả, hoặc trùng trạng thái hiện tại',
   })
   updateStatus(
-    @Param('id', ParseIntPipe) _id: number,
-    @Body() _dto: UpdateSessionStatusDto,
-    @CurrentUser() _user: AuthUser,
-  ): SessionDetailDto {
-    throw new NotImplementedException(CHUA_CAI_DAT);
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateSessionStatusDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<SessionDetailDto> {
+    return this.sessionsService.updateStatus(id, dto, user);
   }
 
   @Post(':id/disputes/:nguoiThanhToanId/resolve')
@@ -354,11 +354,11 @@ export class SessionsController {
       'XacNhanBuoiHoc không ở trạng thái PHAN_DOI, học phí của :nguoiThanhToanId đã bị khóa, hoặc bảng thù lao của buổi đã chốt',
   })
   resolveDispute(
-    @Param('id', ParseIntPipe) _id: number,
-    @Param('nguoiThanhToanId', ParseIntPipe) _nguoiThanhToanId: number,
-    @Body() _dto: ResolveDisputeDto,
-    @CurrentUser() _user: AuthUser,
-  ): SessionDetailDto {
-    throw new NotImplementedException(CHUA_CAI_DAT);
+    @Param('id', ParseIntPipe) id: number,
+    @Param('nguoiThanhToanId', ParseIntPipe) nguoiThanhToanId: number,
+    @Body() dto: ResolveDisputeDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<SessionDetailDto> {
+    return this.sessionsService.resolveDispute(id, nguoiThanhToanId, dto, user);
   }
 }

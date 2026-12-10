@@ -7,5 +7,6 @@ import { ClassesService } from './classes.service.js';
 @Module({
   controllers: [ClassesController, ClassSchedulesController],
   providers: [ClassesService, ClassSchedulesService],
+  exports: [ClassSchedulesService],
 })
 export class ClassesModule {}
