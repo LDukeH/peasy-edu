@@ -3,7 +3,16 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, Plus } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { VaiTro } from "@/api/generated/model";
+import {
+  getParentsFindAllQueryKey,
+  getParentsFindOneQueryKey,
+  getStudentsFindAllQueryKey,
+  getStudentsFindOneQueryKey,
+  useParentsUpdate,
+  useStudentsUpdate,
+} from "@/api/generated/peasyApi";
 import { DataTable, type ColumnDef } from "@/components/common/data-table";
 import { LoadingSkeleton } from "@/components/common/loading-skeleton";
 import {
@@ -15,7 +24,15 @@ import { Button, buttonClasses } from "@/components/ui/button";
 import { Field, SelectField } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/page-header";
 import { useAuthSession } from "@/hooks/use-auth-session";
+import { extractApiError } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
+import {
+  formatIsoDateVN,
+  inferCapHoc,
+  toApiPhone,
+  useParentDetailByMa,
+  useRequestsApiList,
+} from "@/lib/yeu-cau/api";
 import { PHONE_ERROR, isValidPhone } from "@/lib/yeu-cau/data";
 import {
   DIEU_PHOI_HIEN_TAI,
@@ -27,6 +44,7 @@ import {
   type HoSoRecord,
   type LopHocRecord,
 } from "@/lib/yeu-cau/store";
+import { isMockingEnabled } from "@/mocks/init";
 
 const LOP = Array.from({ length: 12 }, (_, i) => `Lớp ${i + 1}`);
 
@@ -63,9 +81,63 @@ function Card({
 
 export function ChiTietHocVien({ ma }: { ma: string }) {
   const ready = useStoreReady();
-  const rec = useHoSo(ma);
+  const mockRec = useHoSo(ma);
+  const { parentDetail, studentDetail, isLoading } = useParentDetailByMa(ma);
+
+  if (!isMockingEnabled) {
+    if (isLoading) return <LoadingSkeleton variant="detail" />;
+    if (!parentDetail) {
+      return (
+        <div className="mx-auto flex max-w-[560px] flex-col gap-3 rounded-[12px] border border-[#dce4eb] bg-white p-8 text-center">
+          <h1 className="text-xl font-semibold text-[#172b4d]">
+            Không tìm thấy hồ sơ {ma}
+          </h1>
+          <Link
+            href="/dieu-phoi/ho-so"
+            className={cn(buttonClasses("default"), "self-center")}
+          >
+            Về danh sách hồ sơ
+          </Link>
+        </div>
+      );
+    }
+    const apiRec: HoSoRecord = {
+      ma: parentDetail.ma,
+      hoTen: parentDetail.hoTen,
+      soDienThoai: parentDetail.soDienThoai,
+      email: parentDetail.email ?? "",
+      hocVienTen: studentDetail?.hoTen ?? "Chưa có học viên",
+      soHocVien: studentDetail ? 1 : 0,
+      soLop: 0,
+      kenh: parentDetail.kenhTiepNhan ?? "Website",
+      trangThai: "TIEM_NANG",
+      hocVien: {
+        ma: studentDetail?.ma ?? "—",
+        ten: studentDetail?.hoTen ?? "Chưa có học viên",
+        ngaySinh: formatIsoDateVN(studentDetail?.ngaySinh),
+        lop: studentDetail?.khoiLop ?? "Lớp 8",
+        truong: studentDetail?.truong ?? "",
+        hocLucDauVao: studentDetail?.hocLuc ?? "",
+        quanHe: studentDetail?.quanHeVoiNguoiDaiDien ?? "Con",
+        dongY: Boolean(parentDetail.dongYXuLyDuLieu),
+        dongYLuc: formatIsoDateVN(parentDetail.thoiDiemGhiNhanDongY),
+        nguoiDongY: parentDetail.dongYXuLyDuLieu ? `${parentDetail.hoTen} · Người đại diện` : "",
+      },
+      lopHoc: [],
+      lichSu: [],
+    };
+    return (
+      <Noi
+        key={`${apiRec.ma}-${parentDetail.hoTen}-${studentDetail?.hoTen ?? ""}`}
+        rec={apiRec}
+        parentId={parentDetail.id}
+        studentId={studentDetail?.id}
+      />
+    );
+  }
+
   if (!ready) return <LoadingSkeleton variant="detail" />;
-  if (!rec) {
+  if (!mockRec) {
     return (
       <div className="mx-auto flex max-w-[560px] flex-col gap-3 rounded-[12px] border border-[#dce4eb] bg-white p-8 text-center">
         <h1 className="text-xl font-semibold text-[#172b4d]">
@@ -80,17 +152,30 @@ export function ChiTietHocVien({ ma }: { ma: string }) {
       </div>
     );
   }
-  return <Noi key={rec.ma} rec={rec} />;
+  return <Noi key={mockRec.ma} rec={mockRec} />;
 }
 
-function Noi({ rec }: { rec: HoSoRecord }) {
+function Noi({
+  rec,
+  parentId,
+  studentId,
+}: {
+  rec: HoSoRecord;
+  parentId?: number;
+  studentId?: number;
+}) {
+  const queryClient = useQueryClient();
   const { user } = useAuthSession();
   const isManagerReadOnly = user?.vaiTro === VaiTro.QUAN_LY;
   const staffName = user?.hoTen ?? DIEU_PHOI_HIEN_TAI.ten;
-
   const mock = useMockState();
+  const { yeuCau: allRequests } = useRequestsApiList();
+  const updateParent = useParentsUpdate();
+  const updateStudent = useStudentsUpdate();
   const hv = rec.hocVien;
-  const yeuCau = mock.yeuCau.filter((y) => y.phuHuynhMa === rec.ma);
+  const yeuCau = isMockingEnabled
+    ? mock.yeuCau.filter((y) => y.phuHuynhMa === rec.ma)
+    : allRequests.filter((y) => y.phuHuynhMa === rec.ma);
 
   const [editHv, setEditHv] = useState(false);
   const [dHv, setDHv] = useState({
@@ -108,12 +193,34 @@ function Noi({ rec }: { rec: HoSoRecord }) {
   });
   const [phErr, setPhErr] = useState<Partial<Record<string, string>>>({});
 
-  const luuHv = () => {
+  const luuHv = async () => {
     if (!dHv.ten.trim()) {
       setHvErr("Nhập họ và tên học viên");
       return;
     }
     setHvErr("");
+    if (!isMockingEnabled && studentId) {
+      try {
+        await updateStudent.mutateAsync({
+          id: studentId,
+          data: {
+            hoTen: dHv.ten.trim(),
+            capHoc: inferCapHoc(dHv.lop),
+            khoiLop: dHv.lop,
+            truong: dHv.truong.trim() || null,
+            hocLuc: dHv.hocLucDauVao.trim() || null,
+          },
+        });
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: getStudentsFindOneQueryKey(studentId) }),
+          queryClient.invalidateQueries({ queryKey: getStudentsFindAllQueryKey() }),
+        ]);
+        setEditHv(false);
+      } catch (error) {
+        setHvErr(extractApiError(error, "Không cập nhật được thông tin học viên.").message);
+      }
+      return;
+    }
     capNhatHoSo(
       rec.ma,
       (r) => ({
@@ -133,11 +240,11 @@ function Noi({ rec }: { rec: HoSoRecord }) {
     setEditHv(false);
   };
 
-  const luuPh = () => {
+  const luuPh = async () => {
     const er: Record<string, string> = {};
     if (!dPh.hoTen.trim()) er.hoTen = "Nhập họ và tên phụ huynh";
     if (!isValidPhone(dPh.soDienThoai)) er.soDienThoai = PHONE_ERROR;
-    else {
+    else if (isMockingEnabled) {
       const trung = timHoSoTheoSdt(dPh.soDienThoai, mock);
       if (trung && trung.ma !== rec.ma) {
         er.soDienThoai = `Số điện thoại đã thuộc hồ sơ ${trung.ma}`;
@@ -145,6 +252,26 @@ function Noi({ rec }: { rec: HoSoRecord }) {
     }
     setPhErr(er);
     if (Object.keys(er).length) return;
+    if (!isMockingEnabled && parentId) {
+      try {
+        await updateParent.mutateAsync({
+          id: parentId,
+          data: {
+            hoTen: dPh.hoTen.trim(),
+            soDienThoai: toApiPhone(dPh.soDienThoai),
+            email: dPh.email.trim() || null,
+          },
+        });
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: getParentsFindOneQueryKey(parentId) }),
+          queryClient.invalidateQueries({ queryKey: getParentsFindAllQueryKey() }),
+        ]);
+        setEditPh(false);
+      } catch (error) {
+        setPhErr({ soDienThoai: extractApiError(error, "Không cập nhật được thông tin phụ huynh.").message });
+      }
+      return;
+    }
     capNhatHoSo(
       rec.ma,
       (r) => ({

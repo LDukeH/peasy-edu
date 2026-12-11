@@ -11,9 +11,12 @@ import { Card, Dong, Fact, KhongTimThay } from "@/components/lop/ui";
 import { QuyTrinhStepper } from "@/components/yeu-cau/quy-trinh-stepper";
 import { DANH_SACH_GIA_SU } from "@/lib/yeu-cau/tutors";
 import { buocHienTai, gopKhungGio, tenDieuPhoiVien } from "@/lib/yeu-cau/data";
-import { TAI_KHOAN_GIA_DINH, fmtIsoDate, useStoreReady, useYeuCau, type YeuCauRecord } from "@/lib/yeu-cau/store";
+import { useRequestDetailByMa } from "@/lib/yeu-cau/api";
+import { TAI_KHOAN_GIA_DINH, fmtIsoDate, useStoreReady, type YeuCauRecord } from "@/lib/yeu-cau/store";
+import { useClassForRequest } from "@/lib/lop/api";
 import { THU_LABEL, formatTien, khungGio, ngayVN, thuCuaNgay, type HocThuRecord } from "@/lib/lop/data";
-import { giaDinhDeNghiDoiLich, giaDinhXacNhanHocThu, useHocThu } from "@/lib/lop/store";
+import { giaDinhDeNghiDoiLich, giaDinhXacNhanHocThu } from "@/lib/lop/store";
+import { isMockingEnabled } from "@/mocks/init";
 
 const SDT_TRUNG_TAM = "028 3822 0123";
 
@@ -22,11 +25,16 @@ const thuNgayGio = (h: HocThuRecord) => `${THU_LABEL[thuCuaNgay(h.ngay)]}, ${nga
 /** Gia đình · Xác nhận học thử (route /gia-dinh/yeu-cau/[ma]/hoc-thu). Chỉ phụ huynh sở hữu yêu cầu mới xem được. */
 export function XacNhanHocThuTheoMa({ ma }: { ma: string }) {
   const ready = useStoreReady();
-  const yc = useYeuCau(ma);
-  const hocThu = useHocThu(ma);
-  if (!ready) return null;
-  // Chế độ demo (mock): cho xem màn gia đình của mọi yêu cầu để thử trọn luồng trên một trình duyệt.
-  // → BE: chỉ trả yêu cầu thuộc phụ huynh đang đăng nhập (404/403 với yêu cầu của người khác).
+  const { record: yc, isLoading: ycLoading } = useRequestDetailByMa(ma, { isStaff: false });
+  const { hocThu, isLoading: htLoading } = useClassForRequest(ma, yc?.apiId);
+  if (isMockingEnabled && !ready) return null;
+  if (!isMockingEnabled && (ycLoading || htLoading)) {
+    return (
+      <div className="mx-auto max-w-[1180px] rounded-[12px] border border-[#dce4eb] bg-white p-8 text-sm text-[#52677d]">
+        Đang tải thông tin buổi học thử...
+      </div>
+    );
+  }
   if (!yc) {
     return (
       <KhongTimThay
@@ -47,7 +55,7 @@ export function XacNhanHocThuTheoMa({ ma }: { ma: string }) {
       />
     );
   }
-  return <NoiDung yc={yc} hocThu={hocThu} demo={yc.phuHuynhMa !== TAI_KHOAN_GIA_DINH.ma} />;
+  return <NoiDung yc={yc} hocThu={hocThu} demo={isMockingEnabled && yc.phuHuynhMa !== TAI_KHOAN_GIA_DINH.ma} />;
 }
 
 function NoiDung({ yc, hocThu, demo }: { yc: YeuCauRecord; hocThu: HocThuRecord; demo: boolean }) {

@@ -4,15 +4,40 @@ import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, Circle } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  HinhThucHoc,
+  KetQuaHocThu,
+  LoaiTaoLop,
+} from "@/api/generated/model";
+import {
+  getClassesFindAllQueryKey,
+  getClassesFindOneQueryKey,
+  getRequestsFindAllQueryKey,
+  getRequestsFindOneQueryKey,
+  useClassesCreate,
+  useClassesRecordTrialResult,
+} from "@/api/generated/peasyApi";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Field, SelectField, TextareaField } from "@/components/ui/field";
 import { Modal } from "@/components/ui/modal";
 import { Notice } from "@/components/ui/notice";
 import { Card, Chip, ChuThich, Dong, Fact, KhongTimThay } from "@/components/lop/ui";
 import { QuyTrinhStepper } from "@/components/yeu-cau/quy-trinh-stepper";
+import { extractApiError } from "@/lib/api-error";
 import { DANH_SACH_GIA_SU, type GiaSuUngVien } from "@/lib/yeu-cau/tutors";
+import { useRequestDetailByMa, type YeuCauApiRecord } from "@/lib/yeu-cau/api";
 import { TRANG_THAI_YEU_CAU_LABEL, buocHienTai } from "@/lib/yeu-cau/data";
-import { DIEU_PHOI_HIEN_TAI, useStoreReady, useYeuCau, type YeuCauRecord } from "@/lib/yeu-cau/store";
+import { DIEU_PHOI_HIEN_TAI, useStoreReady, type YeuCauRecord } from "@/lib/yeu-cau/store";
+import {
+  extractScheduleConflict,
+  formatScheduleConflictMessage,
+  useAcceptedProposalTutors,
+  useClassForRequest,
+  type AcceptedProposalTutor,
+  type HocThuApiRecord,
+  type LopApiRecord,
+} from "@/lib/lop/api";
 import {
   formatTien,
   goiYTrong,
@@ -31,16 +56,24 @@ import {
   ghiNhanHocThuKhongPhuHop,
   ghiNhanKetQuaHocThu,
   luuLichHocThu,
-  useHocThu,
   useLopState,
-  useLopTheoYeuCau,
 } from "@/lib/lop/store";
+import { isMockingEnabled } from "@/mocks/init";
 
 export function LenLichHocThuTheoMa({ ma }: { ma: string }) {
   const ready = useStoreReady();
-  const yc = useYeuCau(ma);
-  const hocThu = useHocThu(ma);
-  if (!ready) return null;
+  const { record: yc, isLoading: ycLoading } = useRequestDetailByMa(ma, { isStaff: true });
+  const { hocThu, lop, isLoading: classLoading } = useClassForRequest(ma, yc?.apiId);
+  const { tutors: apiTutors } = useAcceptedProposalTutors(yc?.apiId);
+
+  if (isMockingEnabled && !ready) return null;
+  if (!isMockingEnabled && (ycLoading || classLoading)) {
+    return (
+      <div className="mx-auto max-w-[1180px] rounded-[12px] border border-[#dce4eb] bg-white p-8 text-sm text-[#52677d]">
+        Đang tải thông tin học thử...
+      </div>
+    );
+  }
   if (!yc) return <KhongTimThay tieuDe={`Không tìm thấy yêu cầu ${ma}`} href="/dieu-phoi/yeu-cau" nhanLienKet="Về danh sách yêu cầu" />;
   const duBuoc = yc.trangThai === "DANG_HOC_THU" || yc.trangThai === "THANH_CONG" || !!hocThu;
   if (!duBuoc) {
@@ -53,7 +86,7 @@ export function LenLichHocThuTheoMa({ ma }: { ma: string }) {
       />
     );
   }
-  return <NoiDung key={yc.ma} yc={yc} hocThu={hocThu} />;
+  return <NoiDung key={`${yc.ma}-${hocThu?.ma ?? "new"}`} yc={yc} hocThu={hocThu} lopDaTao={lop} apiTutors={apiTutors} />;
 }
 
 function tuUngVien(yc: YeuCauRecord, hocThu?: HocThuRecord): GiaSuUngVien[] {
@@ -68,23 +101,39 @@ function tuUngVien(yc: YeuCauRecord, hocThu?: HocThuRecord): GiaSuUngVien[] {
   return list;
 }
 
-function NoiDung({ yc, hocThu }: { yc: YeuCauRecord; hocThu?: HocThuRecord }) {
+function NoiDung({
+  yc,
+  hocThu,
+  lopDaTao,
+  apiTutors,
+}: {
+  yc: YeuCauApiRecord;
+  hocThu?: HocThuApiRecord;
+  lopDaTao?: LopApiRecord;
+  apiTutors: AcceptedProposalTutor[];
+}) {
   const router = useRouter();
+  const queryClient = useQueryClient();
+  const createClass = useClassesCreate();
+  const recordTrialResult = useClassesRecordTrialResult();
   const by = DIEU_PHOI_HIEN_TAI.ten;
   const { buoi, lop } = useLopState();
-  const lopDaTao = useLopTheoYeuCau(yc.ma);
   const formRef = useRef<HTMLDivElement>(null);
   const ungVien = useMemo(() => tuUngVien(yc, hocThu), [yc, hocThu]);
   const taiNha = (yc.form?.hinhThuc ?? "TAI_NHA") === "TAI_NHA";
 
-  const [giaSuId, setGiaSuId] = useState(hocThu?.giaSuId ?? ungVien[0]?.id ?? "");
+  const [giaSuId, setGiaSuId] = useState(
+    hocThu?.giaSuId ||
+      (!isMockingEnabled && apiTutors[0] ? String(apiTutors[0].giaSuId) : ungVien[0]?.id ?? ""),
+  );
   const gs = DANH_SACH_GIA_SU.find((g) => g.id === giaSuId);
+  const apiGs = apiTutors.find((t) => String(t.giaSuId) === giaSuId);
   const [ngay, setNgay] = useState(hocThu?.ngay ?? "");
   const [gioBd, setGioBd] = useState(hocThu?.gioBd ?? "18:30");
   const [gioKt, setGioKt] = useState(hocThu?.gioKt ?? "20:00");
   const [diaDiem, setDiaDiem] = useState(hocThu?.diaDiem ?? (taiNha ? `Tại nhà gia đình · ${yc.diaChi}` : "Trực tuyến"));
   const [noiDung, setNoiDung] = useState(hocThu?.noiDung ?? "");
-  const [phi, setPhi] = useState(String(hocThu?.phi ?? ungVien[0]?.hocPhi90 ?? 250000));
+  const [phi, setPhi] = useState(String(hocThu?.phi ?? apiTutors[0]?.thuLaoDeXuat ?? ungVien[0]?.hocPhi90 ?? 250000));
   const [loi, setLoi] = useState<Record<string, string>>({});
   const [daLuu, setDaLuu] = useState(false);
 
@@ -107,11 +156,22 @@ function NoiDung({ yc, hocThu }: { yc: YeuCauRecord; hocThu?: HocThuRecord }) {
   const doiGiaSu = (id: string) => {
     setGiaSuId(id);
     const g = DANH_SACH_GIA_SU.find((x) => x.id === id);
-    if (g && !hocThu) setPhi(String(g.hocPhi90));
+    const ag = apiTutors.find((t) => String(t.giaSuId) === id);
+    if (ag && !hocThu) setPhi(String(ag.thuLaoDeXuat));
+    else if (g && !hocThu) setPhi(String(g.hocPhi90));
     setDaLuu(false);
   };
 
-  const luuLich = () => {
+  const invalidateAfterClassChange = async (classId?: number) => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: getClassesFindAllQueryKey() }),
+      queryClient.invalidateQueries({ queryKey: getRequestsFindAllQueryKey() }),
+      yc.apiId ? queryClient.invalidateQueries({ queryKey: getRequestsFindOneQueryKey(yc.apiId) }) : Promise.resolve(),
+      classId ? queryClient.invalidateQueries({ queryKey: getClassesFindOneQueryKey(classId) }) : Promise.resolve(),
+    ]);
+  };
+
+  const luuLich = async () => {
     const e: Record<string, string> = {};
     if (!giaSuId) e.giaSu = "Chọn gia sư đã được phụ huynh chọn.";
     if (!laNgayHopLe(ngay)) e.ngay = "Chọn ngày học thử.";
@@ -119,7 +179,53 @@ function NoiDung({ yc, hocThu }: { yc: YeuCauRecord; hocThu?: HocThuRecord }) {
     else if (phutTuGio(gioKt) <= phutTuGio(gioBd)) e.gio = "Giờ kết thúc phải sau giờ bắt đầu.";
     if (!diaDiem.trim()) e.diaDiem = "Nhập địa điểm học thử.";
     const phiSo = Number(phi);
-    if (phi.trim() === "" || !Number.isInteger(phiSo) || phiSo < 0) e.phi = "Phí là số nguyên không âm (₫).";
+    if (phi.trim() === "" || !Number.isInteger(phiSo) || phiSo < 1000) e.phi = "Phí là số nguyên >= 1.000 (₫).";
+
+    if (!isMockingEnabled) {
+      setLoi(e);
+      setDaLuu(false);
+      if (Object.keys(e).length) return;
+      if (!yc.apiId) {
+        setLoi({ giaSu: "Không xác định được ID yêu cầu." });
+        return;
+      }
+      const numericTutorId = Number(giaSuId);
+      if (!Number.isInteger(numericTutorId) || numericTutorId < 1) {
+        setLoi({ giaSu: "Chưa có gia sư nào nhận lời mời cho yêu cầu này." });
+        return;
+      }
+      try {
+        const res = await createClass.mutateAsync({
+          data: {
+            yeuCauId: yc.apiId,
+            giaSuId: numericTutorId,
+            loaiTao: LoaiTaoLop.HOC_THU,
+            hocPhiMoiBuoi: phiSo,
+            thuLaoMoiBuoi: Math.max(1000, Math.round(phiSo * 0.8)),
+            hinhThuc: taiNha ? HinhThucHoc.TAI_NHA : HinhThucHoc.ONLINE,
+            ...(taiNha ? { diaDiem: diaDiem.trim() } : { urlHocOnline: diaDiem.trim() }),
+            ngayBatDau: ngay,
+            mucTieu: noiDung.trim() || undefined,
+            buoiHocThu: {
+              ngay,
+              gioBatDau: gioBd,
+              gioKetThuc: gioKt,
+            },
+          },
+        });
+        await invalidateAfterClassChange(res.lopHoc.id);
+        setDaLuu(true);
+      } catch (error) {
+        const conflict = extractScheduleConflict(error);
+        if (conflict) {
+          setLoi({ gio: formatScheduleConflictMessage(conflict) });
+        } else {
+          setLoi({ gio: extractApiError(error, "Không lưu được lịch học thử.").message });
+        }
+      }
+      return;
+    }
+
     if (Object.keys(e).length === 0) {
       // Không xếp học thử chồng giờ với lịch dạy đã có của gia sư (cùng quy tắc S05).
       const de: BuoiDeXuat = { lopMa: hocThu?.ma ?? "BH-MOI", so: 0, ngay, gioBd, gioKt, diaDiem };
@@ -132,12 +238,11 @@ function NoiDung({ yc, hocThu }: { yc: YeuCauRecord; hocThu?: HocThuRecord }) {
     setLoi(e);
     setDaLuu(false);
     if (Object.keys(e).length) return;
-    // → BE: POST/PATCH buổi học thử của yêu cầu (chưa có endpoint)
     luuLichHocThu(yc, { giaSuId, ngay, gioBd, gioKt, diaDiem: diaDiem.trim(), noiDung: noiDung.trim(), phi: phiSo }, by);
     setDaLuu(true);
   };
 
-  const luuKetQua = (): boolean => {
+  const luuKetQua = async (): Promise<boolean> => {
     const e: Record<string, string> = {};
     if (!mucPhuHop.trim()) e.muc = "Nhập mức độ phù hợp.";
     if (!nhanXet.trim()) e.nhanXet = "Nhập nhận xét của gia sư.";
@@ -145,13 +250,32 @@ function NoiDung({ yc, hocThu }: { yc: YeuCauRecord; hocThu?: HocThuRecord }) {
     setLoiKq(e);
     setDaLuuKq(false);
     if (Object.keys(e).length) return false;
+
+    if (!isMockingEnabled && hocThu?.classApiId) {
+      try {
+        await recordTrialResult.mutateAsync({
+          id: hocThu.classApiId,
+          data:
+            kq === "DAT"
+              ? { ketQua: KetQuaHocThu.DAT }
+              : { ketQua: KetQuaHocThu.KHONG_DAT, lyDo: nhanXet.trim() },
+        });
+        await invalidateAfterClassChange(hocThu.classApiId);
+        setDaLuuKq(true);
+        return true;
+      } catch (error) {
+        setLoiKq({ nhanXet: extractApiError(error, "Không lưu được kết quả học thử.").message });
+        return false;
+      }
+    }
+
     ghiNhanKetQuaHocThu(yc.ma, { ketQua: kq, mucPhuHop: mucPhuHop.trim(), nhanXet: nhanXet.trim(), xacNhanPhuHuynh: xacNhanPH.trim() });
     setDaLuuKq(true);
     return true;
   };
 
   const maBH = hocThu?.ma ?? "Buổi học thử mới";
-  const dangKhoa = !!lopDaTao;
+  const dangKhoa = isMockingEnabled ? !!lopDaTao : lopDaTao?.trangThai === "DANG_HOC";
 
   return (
     <div className="mx-auto flex max-w-[1180px] flex-col gap-6">
@@ -182,17 +306,29 @@ function NoiDung({ yc, hocThu }: { yc: YeuCauRecord; hocThu?: HocThuRecord }) {
         <div ref={formRef} className="flex min-w-0 flex-col gap-5">
           <Card title="Gia sư gia đình đã chọn">
             <SelectField variant="auth" label="Gia sư *" value={giaSuId} disabled={dangKhoa} error={loi.giaSu} onChange={(e) => doiGiaSu(e.target.value)}>
-              {ungVien.map((g) => (
-                <option key={g.id} value={g.id}>{maGiaSu(g.id)} · {g.ten}</option>
-              ))}
+              {!isMockingEnabled && apiTutors.length > 0
+                ? apiTutors.map((t) => (
+                    <option key={t.giaSuId} value={String(t.giaSuId)}>{t.maGiaSu} · {t.hoTen}</option>
+                  ))
+                : !isMockingEnabled && hocThu?.giaSuApiId
+                  ? <option value={String(hocThu.giaSuApiId)}>{hocThu.giaSuMa ?? `GS#${hocThu.giaSuApiId}`} · {hocThu.giaSuTen ?? "Gia sư"}</option>
+                  : ungVien.map((g) => (
+                      <option key={g.id} value={g.id}>{maGiaSu(g.id)} · {g.ten}</option>
+                    ))}
             </SelectField>
-            {gs && (
+            {apiGs ? (
+              <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <Fact label="Trường đào tạo" value={apiGs.truongDaoTao} />
+                <Fact label="Kinh nghiệm" value={apiGs.kinhNghiem || "—"} />
+                <Fact label="Thù lao mong muốn" value={formatTien(apiGs.thuLaoDeXuat)} />
+              </dl>
+            ) : gs ? (
               <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <Fact label="Học vấn" value={gs.bangCap} />
                 <Fact label="Kinh nghiệm" value={`${gs.kinhNghiemNam} năm`} />
                 <Fact label="Đánh giá" value={`${gs.diemDanhGia.toString().replace(".", ",")} / 5 từ ${gs.soDanhGia} gia đình`} />
               </dl>
-            )}
+            ) : null}
           </Card>
 
           <Card title="Kế hoạch buổi học thử">
@@ -231,8 +367,8 @@ function NoiDung({ yc, hocThu }: { yc: YeuCauRecord; hocThu?: HocThuRecord }) {
                   <ChuThich title={kq !== "DAT" ? "Chỉ tạo lớp khi học thử đạt" : undefined}>
                     <Button
                       disabled={kq !== "DAT"}
-                      onClick={() => {
-                        if (luuKetQua()) router.push(`/dieu-phoi/yeu-cau/${yc.ma}/tao-lop`);
+                      onClick={async () => {
+                        if (await luuKetQua()) router.push(`/dieu-phoi/yeu-cau/${yc.ma}/tao-lop`);
                       }}
                     >
                       Tạo lớp từ học thử
@@ -293,10 +429,22 @@ function NoiDung({ yc, hocThu }: { yc: YeuCauRecord; hocThu?: HocThuRecord }) {
         <Modal title="Ghi nhận học thử không phù hợp" onClose={dongKhongPhuHop}>
           <form
             className="flex flex-col gap-4"
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
               if (!lyDo.trim()) return setLyDoErr("Nhập lý do không phù hợp.");
-              // → BE: PATCH /requests/:id/status { trangThai: "DANG_TIM_GS" } kèm lý do
+              if (!isMockingEnabled && hocThu?.classApiId) {
+                try {
+                  await recordTrialResult.mutateAsync({
+                    id: hocThu.classApiId,
+                    data: { ketQua: KetQuaHocThu.KHONG_DAT, lyDo: lyDo.trim() },
+                  });
+                  await invalidateAfterClassChange(hocThu.classApiId);
+                  router.push(`/dieu-phoi/yeu-cau/${yc.ma}`);
+                } catch (error) {
+                  setLyDoErr(extractApiError(error, "Không ghi nhận được kết quả không phù hợp.").message);
+                }
+                return;
+              }
               ghiNhanHocThuKhongPhuHop(yc.ma, lyDo, by);
               router.push(`/dieu-phoi/yeu-cau/${yc.ma}`);
             }}

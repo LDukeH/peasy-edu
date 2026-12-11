@@ -4,10 +4,25 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, FolderPlus } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  getClassesFindOneQueryKey,
+  getClassSchedulesFindSchedulesQueryKey,
+  useClassSchedulesGenerateSessions,
+} from "@/api/generated/peasyApi";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
+import { extractApiError } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
 import { Card, Chip, ChuThich, Dong, Fact, KhongTimThay } from "@/components/lop/ui";
+import {
+  extractScheduleConflict,
+  formatScheduleConflictMessage,
+  formatTravelWarning,
+  mapSessionSummaryToBuoiHoc,
+  useLopDetailByMa,
+  type LopApiRecord,
+} from "@/lib/lop/api";
 import {
   TRANG_THAI_BUOI_LABEL,
   TRANG_THAI_LOP_LABEL,
@@ -17,10 +32,10 @@ import {
   ngayNgan,
   ngayVN,
   type BuoiHoc,
-  type LopRecord,
 } from "@/lib/lop/data";
-import { sinhBuoi4Tuan, useLop, useLopState } from "@/lib/lop/store";
+import { sinhBuoi4Tuan, useLopState } from "@/lib/lop/store";
 import { useStoreReady } from "@/lib/yeu-cau/store";
+import { isMockingEnabled } from "@/mocks/init";
 
 const TABS = ["Tổng quan", "Lịch học", "Báo cáo buổi học", "Học liệu", "Học phí"] as const;
 
@@ -32,25 +47,43 @@ const TRANG_THAI_BUOI_TONE: Record<BuoiHoc["trangThai"], "success" | "info" | "d
 
 export function ChiTietLopTheoMa({ ma }: { ma: string }) {
   const ready = useStoreReady();
-  const lop = useLop(ma);
-  if (!ready) return null;
+  const { lop, trialSession, isLoading } = useLopDetailByMa(ma);
+  if (isMockingEnabled && !ready) return null;
+  if (!isMockingEnabled && isLoading) {
+    return (
+      <div className="mx-auto max-w-[1180px] rounded-[12px] border border-[#dce4eb] bg-white p-8 text-sm text-[#52677d]">
+        Đang tải thông tin lớp {ma}...
+      </div>
+    );
+  }
   if (!lop) {
     return <KhongTimThay tieuDe={`Không tìm thấy lớp ${ma}`} href="/dieu-phoi/lop" nhanLienKet="Về danh sách lớp học" />;
   }
-  return <NoiDung key={lop.ma} lop={lop} />;
+  return <NoiDung key={lop.ma} lop={lop} trialSession={trialSession} />;
 }
 
 type KetQuaSinh = { tone: "success" | "warning" | "error"; tieuDe: string; noiDung: string; canhBao?: string[] };
 
-function NoiDung({ lop }: { lop: LopRecord }) {
+function NoiDung({ lop, trialSession }: { lop: LopApiRecord; trialSession: BuoiHoc | null }) {
   const router = useRouter();
+  const queryClient = useQueryClient();
+  const generateSessions = useClassSchedulesGenerateSessions();
   const { buoi: tatCaBuoi } = useLopState();
   const [ketQua, setKetQua] = useState<KetQuaSinh | null>(null);
+  const [apiSessions, setApiSessions] = useState<BuoiHoc[]>([]);
 
-  const buoi = useMemo(
-    () => tatCaBuoi.filter((b) => b.lopMa === lop.ma).sort((a, b) => (a.ngay === b.ngay ? b.so - a.so : b.ngay.localeCompare(a.ngay))),
-    [tatCaBuoi, lop.ma],
-  );
+  const buoi = useMemo(() => {
+    if (!isMockingEnabled) {
+      const merged: BuoiHoc[] = [...apiSessions];
+      if (trialSession && !merged.some((b) => b.ma === trialSession.ma)) {
+        merged.push(trialSession);
+      }
+      return merged.sort((a, b) => (a.ngay === b.ngay ? b.so - a.so : b.ngay.localeCompare(a.ngay)));
+    }
+    return tatCaBuoi
+      .filter((b) => b.lopMa === lop.ma)
+      .sort((a, b) => (a.ngay === b.ngay ? b.so - a.so : b.ngay.localeCompare(a.ngay)));
+  }, [tatCaBuoi, lop.ma, apiSessions, trialSession]);
 
   const daHoc = buoi.filter((b) => b.trangThai === "DA_HOC");
   const sapToi = buoi.filter((b) => b.trangThai === "SAP_TOI").sort((a, b) => a.ngay.localeCompare(b.ngay));
@@ -63,8 +96,50 @@ function NoiDung({ lop }: { lop: LopRecord }) {
   // BE: chỉ sinh buổi cho lớp DANG_HOC (409 TRANG_THAI_KHONG_HOP_LE nếu khác).
   const choPhepSinh = lop.trangThai === "DANG_HOC";
 
-  const sinh = () => {
-    // → BE: POST /classes/:id/sessions/generate { soTuan: 4 }; 409 kèm bản ghi trùng → mở màn S05
+  const sinh = async () => {
+    if (!isMockingEnabled && lop.apiId) {
+      try {
+        const res = await generateSessions.mutateAsync({
+          id: lop.apiId,
+          data: { soTuan: 4 },
+        });
+        const created: BuoiHoc[] = res.buoiMoi.map((s, idx) =>
+          mapSessionSummaryToBuoiHoc(s, lop.ma, idx + 1),
+        );
+        setApiSessions((prev) => {
+          const map = new Map(prev.map((b) => [b.ma, b]));
+          for (const item of created) map.set(item.ma, item);
+          return Array.from(map.values());
+        });
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: getClassesFindOneQueryKey(lop.apiId) }),
+          queryClient.invalidateQueries({ queryKey: getClassSchedulesFindSchedulesQueryKey(lop.apiId) }),
+        ]);
+        setKetQua({
+          tone: res.canhBao.length > 0 ? "warning" : "success",
+          tieuDe: `Đã sinh ${res.soBuoiTaoMoi} buổi mới cho 4 tuần tới (bỏ qua ${res.soBuoiDaTonTai} buổi đã có)`,
+          noiDung: `Từ ${ngayVN(res.tuNgay)} đến ${ngayVN(res.denNgay)}.`,
+          canhBao: res.canhBao.map(formatTravelWarning),
+        });
+      } catch (error) {
+        const conflict = extractScheduleConflict(error);
+        if (conflict) {
+          setKetQua({
+            tone: "error",
+            tieuDe: "Phát hiện trùng lịch (S05)",
+            noiDung: formatScheduleConflictMessage(conflict),
+          });
+        } else {
+          setKetQua({
+            tone: "error",
+            tieuDe: "Không sinh được buổi",
+            noiDung: extractApiError(error, "Không thể sinh buổi học cho lớp này.").message,
+          });
+        }
+      }
+      return;
+    }
+
     const r = sinhBuoi4Tuan(lop.ma);
     if (r.ok) {
       setKetQua({

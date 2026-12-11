@@ -3,17 +3,26 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  getParentsFindAllQueryKey,
+  getStudentsFindAllQueryKey,
+  useParentsCreate,
+  useStudentsCreate,
+} from "@/api/generated/peasyApi";
 import { Button } from "@/components/ui/button";
 import { DateField, Field, SelectField } from "@/components/ui/field";
 import { Modal } from "@/components/ui/modal";
 import { useAuthSession } from "@/hooks/use-auth-session";
+import { extractApiError } from "@/lib/api-error";
+import { inferCapHoc, toApiPhone, useHoSoApiList } from "@/lib/yeu-cau/api";
 import { PHONE_ERROR, isValidPhone } from "@/lib/yeu-cau/data";
 import {
   DIEU_PHOI_HIEN_TAI,
   taoHoSo,
   timHoSoTheoSdt,
-  useMockState,
 } from "@/lib/yeu-cau/store";
+import { isMockingEnabled } from "@/mocks/init";
 
 const KENH = [
   "Giới thiệu",
@@ -33,8 +42,11 @@ export function TaoHoSoModal({
   onClose: () => void;
 }) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { user } = useAuthSession();
-  const mock = useMockState();
+  const { hoSo } = useHoSoApiList();
+  const createParent = useParentsCreate();
+  const createStudent = useStudentsCreate();
   const [v, setV] = useState({
     hoTen: "",
     sdt: soDienThoaiBanDau,
@@ -52,9 +64,9 @@ export function TaoHoSoModal({
     setErr((e) => ({ ...e, [k]: undefined }));
   };
 
-  const trung = timHoSoTheoSdt(v.sdt, mock);
+  const trung = timHoSoTheoSdt(v.sdt, { yeuCau: [], hoSo });
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const er: Record<string, string> = {};
     if (!v.hoTen.trim()) er.hoTen = "Nhập họ và tên phụ huynh";
@@ -67,6 +79,39 @@ export function TaoHoSoModal({
     setErr(er);
     if (Object.keys(er).length) return;
 
+    if (!isMockingEnabled) {
+      try {
+        const parent = await createParent.mutateAsync({
+          data: {
+            hoTen: v.hoTen.trim(),
+            soDienThoai: toApiPhone(v.sdt),
+            dongYXuLyDuLieu: true,
+            email: v.email.trim() || null,
+            kenhTiepNhan: v.kenh,
+          },
+        });
+        await createStudent.mutateAsync({
+          data: {
+            hoTen: v.hvTen.trim(),
+            ngaySinh: v.hvNgaySinh || "2012-09-01",
+            capHoc: inferCapHoc(v.hvLop),
+            khoiLop: v.hvLop,
+            quanHeVoiNguoiDaiDien: "Con",
+            phuHuynhId: parent.id,
+            truong: v.hvTruong.trim() || null,
+          },
+        });
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: getParentsFindAllQueryKey() }),
+          queryClient.invalidateQueries({ queryKey: getStudentsFindAllQueryKey() }),
+        ]);
+        onClose();
+        router.push(`/dieu-phoi/ho-so/${parent.ma}`);
+      } catch (error) {
+        setErr({ sdt: extractApiError(error, "Không thể tạo hồ sơ.").message });
+      }
+      return;
+    }
     const res = taoHoSo({
       hoTen: v.hoTen,
       soDienThoai: v.sdt,

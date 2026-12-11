@@ -3,22 +3,45 @@
 import Link from "next/link";
 import { buttonClasses } from "@/components/ui/button";
 import { Card } from "@/components/lop/ui";
-import { TRANG_THAI_YEU_CAU_LABEL } from "@/lib/yeu-cau/data";
-import { useYeuCauList } from "@/lib/yeu-cau/store";
+import { useLopApiList } from "@/lib/lop/api";
 import { useLopState } from "@/lib/lop/store";
+import { useRequestsApiList } from "@/lib/yeu-cau/api";
+import { TRANG_THAI_YEU_CAU_LABEL } from "@/lib/yeu-cau/data";
+import { isMockingEnabled } from "@/mocks/init";
 
 /** Điều phối · Chọn yêu cầu để tạo lớp (nút "+ Tạo lớp"): lớp luôn được tạo từ yêu cầu đã học thử. */
 export function ChonYeuCauTaoLop() {
-  const yeuCau = useYeuCauList();
-  const { hocThu, lop } = useLopState();
+  const { yeuCau } = useRequestsApiList({ isStaff: true });
+  const { lop: apiLop } = useLopApiList();
+  const { hocThu, lop: mockLop } = useLopState();
+  const lop = isMockingEnabled ? mockLop : apiLop;
 
   const dong = yeuCau
-    .filter((y) => y.trangThai === "DANG_HOC_THU" || hocThu.some((h) => h.yeuCauMa === y.ma))
+    .filter(
+      (y) =>
+        y.trangThai === "DANG_HOC_THU" ||
+        (isMockingEnabled && hocThu.some((h) => h.yeuCauMa === y.ma)) ||
+        (!isMockingEnabled && lop.some((l) => l.nguonYeuCau === y.ma)),
+    )
     .map((y) => {
-      const h = hocThu.find((x) => x.yeuCauMa === y.ma);
+      const h = isMockingEnabled ? hocThu.find((x) => x.yeuCauMa === y.ma) : undefined;
       const l = lop.find((x) => x.nguonYeuCau === y.ma);
-      const href = l || h?.ketQua?.ketQua === "DAT" ? `/dieu-phoi/yeu-cau/${y.ma}/tao-lop` : `/dieu-phoi/yeu-cau/${y.ma}/hoc-thu`;
-      const nhan = l ? `Xem lớp ${l.ma}` : h?.ketQua?.ketQua === "DAT" ? "Tạo lớp" : h ? "Ghi nhận kết quả học thử" : "Lên lịch học thử";
+      const href =
+        l && l.trangThai === "DANG_HOC"
+          ? `/dieu-phoi/lop/${l.ma}`
+          : l || h?.ketQua?.ketQua === "DAT"
+            ? `/dieu-phoi/yeu-cau/${y.ma}/tao-lop`
+            : `/dieu-phoi/yeu-cau/${y.ma}/hoc-thu`;
+      const nhan =
+        l && l.trangThai === "DANG_HOC"
+          ? `Xem lớp ${l.ma}`
+          : l && l.trangThai === "HOC_THU"
+            ? "Ghi nhận kết quả học thử"
+            : h?.ketQua?.ketQua === "DAT"
+              ? "Tạo lớp"
+              : h
+                ? "Ghi nhận kết quả học thử"
+                : "Lên lịch học thử";
       return { y, href, nhan };
     });
 

@@ -3,17 +3,30 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { ArrowRightLeft, Ban, CheckCircle2, UserCheck } from "lucide-react";
-import { VaiTro } from "@/api/generated/model";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  TrangThaiCapNhatYeuCau,
+  VaiTro,
+  type UserDto,
+} from "@/api/generated/model";
+import {
+  getRequestsFindAllQueryKey,
+  getRequestsFindOneQueryKey,
+  useRequestsUpdate,
+  useRequestsUpdateStatus,
+} from "@/api/generated/peasyApi";
 import { LoadingSkeleton } from "@/components/common/loading-skeleton";
 import { Badge, RequestStatusBadge } from "@/components/ui/badge";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { SelectField, TextareaField } from "@/components/ui/field";
 import { ConfirmDialog, Modal } from "@/components/ui/modal";
 import { PageHeader } from "@/components/ui/page-header";
-import { useLopTheoYeuCau } from "@/lib/lop/store";
 import { QuyTrinhStepper } from "@/components/yeu-cau/quy-trinh-stepper";
 import { useAuthSession } from "@/hooks/use-auth-session";
+import { extractApiError } from "@/lib/api-error";
+import { useClassForRequest } from "@/lib/lop/api";
 import { cn } from "@/lib/utils";
+import { useRequestDetailByMa, type YeuCauApiRecord } from "@/lib/yeu-cau/api";
 import {
   BUOC_TIEP_THEO_THEO_TRANG_THAI,
   choPhepTacDongYeuCau,
@@ -33,10 +46,9 @@ import {
   nhanPhuTrach,
   tenNganTuHoTen,
   useStoreReady,
-  useYeuCau,
   xacNhanNhuCau,
-  type YeuCauRecord,
 } from "@/lib/yeu-cau/store";
+import { isMockingEnabled } from "@/mocks/init";
 
 function Fact({ label, value }: { label: string; value: React.ReactNode }) {
   return (
@@ -77,18 +89,29 @@ function KhongTimThay({ ma }: { ma: string }) {
 
 export function ChiTietYeuCau({ ma }: { ma: string }) {
   const ready = useStoreReady();
-  const row = useYeuCau(ma);
-  if (!ready) return <LoadingSkeleton variant="detail" />;
+  const { record: row, staffList, isLoading } = useRequestDetailByMa(ma, { isStaff: true });
+  if (isMockingEnabled ? !ready : isLoading) {
+    return <LoadingSkeleton variant="detail" />;
+  }
   if (!row) return <KhongTimThay ma={ma} />;
-  return <NoiDung key={row.ma} row={row} />;
+  return <NoiDung key={`${row.ma}-${row.trangThai}-${row.phuTrach}`} row={row} staffList={staffList} />;
 }
 
 type ActiveDialog = null | "ban-giao" | "huy";
 
-function NoiDung({ row }: { row: YeuCauRecord }) {
+function NoiDung({
+  row,
+  staffList,
+}: {
+  row: YeuCauApiRecord;
+  staffList: UserDto[];
+}) {
+  const queryClient = useQueryClient();
+  const updateRequest = useRequestsUpdate();
+  const updateStatus = useRequestsUpdateStatus();
   const { user } = useAuthSession();
   const d = layChiTietYeuCau(row);
-  const lopDaTao = useLopTheoYeuCau(row.ma);
+  const { lop: lopDaTao } = useClassForRequest(row.ma, row.apiId);
 
   // OQ-01: QUAN_LY giữ chỉ đọc ở MVP
   const isManagerReadOnly = user?.vaiTro === VaiTro.QUAN_LY;
@@ -96,8 +119,13 @@ function NoiDung({ row }: { row: YeuCauRecord }) {
   const currentStaffShort = tenNganTuHoTen(user?.hoTen);
 
   const inMutableWindow = choPhepTacDongYeuCau(row.trangThai);
-  const isUnassigned = !row.phuTrach;
-  const isCurrentOwner = khopNguoiPhuTrach(user?.hoTen, row.phuTrach);
+  const isUnassigned = !isMockingEnabled
+    ? row.nhanVienPhuTrachId == null && !row.phuTrach
+    : !row.phuTrach;
+  const isCurrentOwner =
+    !isMockingEnabled && row.nhanVienPhuTrachId != null && user?.id != null
+      ? row.nhanVienPhuTrachId === user.id
+      : khopNguoiPhuTrach(user?.hoTen, row.phuTrach);
 
   // OQ-01: Chưa có người phụ trách -> bất kỳ DIEU_PHOI nào cũng được nhận; đã có -> chỉ đúng người đang phụ trách được bàn giao
   const canClaim = !isManagerReadOnly && inMutableWindow && isUnassigned;
@@ -111,15 +139,82 @@ function NoiDung({ row }: { row: YeuCauRecord }) {
     row.trangThai === "DANG_HOC_THU" ||
     row.trangThai === "THANH_CONG";
 
+  const candidateStaffApi = staffList.filter((u) => u.id !== row.nhanVienPhuTrachId);
   const candidateCoordinators = DIEU_PHOI_VIEN_LIST.filter(
     (c) => c.short !== row.phuTrach,
   );
+  const defaultTargetCoord =
+    !isMockingEnabled && candidateStaffApi.length > 0
+      ? String(candidateStaffApi[0].id)
+      : (candidateCoordinators[0]?.short ?? DIEU_PHOI_VIEN_LIST[0].short);
+
+  const [actionErr, setActionErr] = useState("");
   const [dialog, setDialog] = useState<ActiveDialog>(null);
-  const [targetCoord, setTargetCoord] = useState<string>(
-    candidateCoordinators[0]?.short ?? DIEU_PHOI_VIEN_LIST[0].short,
-  );
+  const [targetCoord, setTargetCoord] = useState<string>(defaultTargetCoord);
   const [lyDo, setLyDo] = useState("");
   const [lyDoErr, setLyDoErr] = useState("");
+
+  const invalidateRequest = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: getRequestsFindAllQueryKey() }),
+      row.apiId
+        ? queryClient.invalidateQueries({ queryKey: getRequestsFindOneQueryKey(row.apiId) })
+        : Promise.resolve(),
+    ]);
+  };
+
+  const handleStatusChange = async (
+    trangThai: TrangThaiCapNhatYeuCau,
+    lyDoHuy?: string,
+  ): Promise<boolean> => {
+    setActionErr("");
+    if (!isMockingEnabled && row.apiId) {
+      try {
+        await updateStatus.mutateAsync({
+          id: row.apiId,
+          data:
+            trangThai === TrangThaiCapNhatYeuCau.HUY
+              ? { trangThai, lyDoHuy }
+              : { trangThai },
+        });
+        await invalidateRequest();
+        return true;
+      } catch (error) {
+        const msg = extractApiError(error, "Không cập nhật được trạng thái yêu cầu.").message;
+        if (trangThai === TrangThaiCapNhatYeuCau.HUY) {
+          setLyDoErr(msg);
+        } else {
+          setActionErr(msg);
+        }
+        return false;
+      }
+    }
+    if (trangThai === TrangThaiCapNhatYeuCau.DA_TU_VAN) {
+      ghiNhanDaTuVan(row.ma, currentStaffFull);
+    } else if (trangThai === TrangThaiCapNhatYeuCau.DANG_TIM_GS) {
+      xacNhanNhuCau(row.ma, currentStaffFull);
+    } else if (trangThai === TrangThaiCapNhatYeuCau.HUY) {
+      huyYeuCau(row.ma, lyDoHuy ?? "", currentStaffFull);
+    }
+    return true;
+  };
+
+  const handleClaim = async () => {
+    setActionErr("");
+    if (!isMockingEnabled && row.apiId && user?.id) {
+      try {
+        await updateRequest.mutateAsync({
+          id: row.apiId,
+          data: { nhanVienPhuTrachId: user.id },
+        });
+        await invalidateRequest();
+      } catch (error) {
+        setActionErr(extractApiError(error, "Không thể nhận phụ trách yêu cầu.").message);
+      }
+      return;
+    }
+    nhanPhuTrach(row.ma, currentStaffShort, currentStaffFull);
+  };
 
   const closeDialog = () => {
     setDialog(null);
@@ -138,25 +233,43 @@ function NoiDung({ row }: { row: YeuCauRecord }) {
   const thoiLuong = row.form?.thoiLuongPhut ?? d.thoiLuongPhut;
   const ngayBatDau = row.form?.batDau ? fmtIsoDate(row.form.batDau) : d.ngayBatDau;
 
-  const handleConfirmHandOff = (ev: React.FormEvent) => {
+  const handleConfirmHandOff = async (ev: React.FormEvent) => {
     ev.preventDefault();
     const clean = lyDo.trim();
     if (!clean) {
       setLyDoErr("Bắt buộc nhập lý do bàn giao người phụ trách");
       return;
     }
+    if (!isMockingEnabled && row.apiId) {
+      const targetId = Number(targetCoord);
+      if (!targetId) {
+        setLyDoErr("Chọn điều phối viên nhận bàn giao");
+        return;
+      }
+      try {
+        await updateRequest.mutateAsync({
+          id: row.apiId,
+          data: { nhanVienPhuTrachId: targetId, lyDo: clean },
+        });
+        await invalidateRequest();
+        closeDialog();
+      } catch (error) {
+        setLyDoErr(extractApiError(error, "Không bàn giao được người phụ trách.").message);
+      }
+      return;
+    }
     banGiaoPhuTrach(row.ma, targetCoord, clean, currentStaffFull);
     closeDialog();
   };
 
-  const handleConfirmCancel = () => {
+  const handleConfirmCancel = async () => {
     const clean = lyDo.trim();
     if (!clean) {
       setLyDoErr("Bắt buộc nhập lý do hủy yêu cầu");
       return;
     }
-    huyYeuCau(row.ma, clean, currentStaffFull);
-    closeDialog();
+    const ok = await handleStatusChange(TrangThaiCapNhatYeuCau.HUY, clean);
+    if (ok) closeDialog();
   };
 
   return (
@@ -169,12 +282,18 @@ function NoiDung({ row }: { row: YeuCauRecord }) {
           !isManagerReadOnly ? (
             <>
               {row.trangThai === "MOI" && (
-                <Button onClick={() => ghiNhanDaTuVan(row.ma, currentStaffFull)}>
+                <Button
+                  isLoading={updateStatus.isPending}
+                  onClick={() => void handleStatusChange(TrangThaiCapNhatYeuCau.DA_TU_VAN)}
+                >
                   Ghi nhận đã tư vấn
                 </Button>
               )}
               {row.trangThai === "DA_TU_VAN" && (
-                <Button onClick={() => xacNhanNhuCau(row.ma, currentStaffFull)}>
+                <Button
+                  isLoading={updateStatus.isPending}
+                  onClick={() => void handleStatusChange(TrangThaiCapNhatYeuCau.DANG_TIM_GS)}
+                >
                   Xác nhận nhu cầu
                 </Button>
               )}
@@ -216,6 +335,15 @@ function NoiDung({ row }: { row: YeuCauRecord }) {
       />
 
       <QuyTrinhStepper status={row.trangThai} lyDoHuy={row.lyDoHuy} />
+
+      {actionErr && (
+        <p
+          role="alert"
+          className="rounded-[8px] border border-[#c93b3b]/30 bg-[#fdeeee] px-4 py-3 text-xs font-medium text-[#9f2424]"
+        >
+          {actionErr}
+        </p>
+      )}
 
       {/* Cột trái gồm ĐÚNG 2 thẻ thông tin gộp gọn (OQ-03: Bỏ hoàn toàn Ghi chú nội bộ) */}
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[1fr_340px]">
@@ -356,9 +484,8 @@ function NoiDung({ row }: { row: YeuCauRecord }) {
             {canClaim && (
               <Button
                 variant="secondary"
-                onClick={() =>
-                  nhanPhuTrach(row.ma, currentStaffShort, currentStaffFull)
-                }
+                isLoading={updateRequest.isPending}
+                onClick={() => void handleClaim()}
                 className="w-full border-[#116f7c] text-[#116f7c] hover:bg-[#eef8f9]"
               >
                 <UserCheck className="h-4 w-4" aria-hidden="true" />
@@ -370,9 +497,7 @@ function NoiDung({ row }: { row: YeuCauRecord }) {
               <Button
                 variant="secondary"
                 onClick={() => {
-                  setTargetCoord(
-                    candidateCoordinators[0]?.short ?? DIEU_PHOI_VIEN_LIST[0].short,
-                  );
+                  setTargetCoord(defaultTargetCoord);
                   setLyDo("");
                   setLyDoErr("");
                   setDialog("ban-giao");
@@ -458,11 +583,17 @@ function NoiDung({ row }: { row: YeuCauRecord }) {
               value={targetCoord}
               onChange={(e) => setTargetCoord(e.target.value)}
             >
-              {candidateCoordinators.map((c) => (
-                <option key={c.short} value={c.short}>
-                  {c.fullName}
-                </option>
-              ))}
+              {!isMockingEnabled && candidateStaffApi.length > 0
+                ? candidateStaffApi.map((u) => (
+                    <option key={u.id} value={String(u.id)}>
+                      {u.hoTen}
+                    </option>
+                  ))
+                : candidateCoordinators.map((c) => (
+                    <option key={c.short} value={c.short}>
+                      {c.fullName}
+                    </option>
+                  ))}
             </SelectField>
 
             <div className="flex flex-col gap-1">
@@ -488,7 +619,9 @@ function NoiDung({ row }: { row: YeuCauRecord }) {
               <Button variant="secondary" onClick={closeDialog}>
                 Hủy
               </Button>
-              <Button type="submit">Xác nhận bàn giao</Button>
+              <Button type="submit" isLoading={updateRequest.isPending}>
+                Xác nhận bàn giao
+              </Button>
             </div>
           </form>
         </Modal>
@@ -513,7 +646,7 @@ function NoiDung({ row }: { row: YeuCauRecord }) {
             error: lyDoErr,
             maxLength: 500,
           }}
-          onConfirm={handleConfirmCancel}
+          onConfirm={() => void handleConfirmCancel()}
           onClose={closeDialog}
         />
       )}

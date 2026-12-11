@@ -28,6 +28,7 @@ import {
   SelectField,
   TextareaField,
 } from "@/components/ui/field";
+import { extractApiError } from "@/lib/api-error";
 import { ALL_CAP_HOC, CAP_HOC_LABEL, isValidEmail } from "@/lib/auth-labels";
 import {
   KHOI_LOP_THEO_CAP,
@@ -288,7 +289,9 @@ function PublicRequestIntakeContent() {
         return;
       }
       if (!isMockingEnabled) {
-        setSubmitError("Không thể gửi yêu cầu. Vui lòng thử lại sau.");
+        setSubmitError(
+          extractApiError(err, "Không thể gửi yêu cầu. Vui lòng thử lại sau.").message,
+        );
         return;
       }
     }
