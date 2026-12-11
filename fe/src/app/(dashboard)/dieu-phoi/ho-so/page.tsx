@@ -17,12 +17,13 @@ import {
   normalizePhone,
   type TrangThaiHoSo,
 } from "@/lib/yeu-cau/data";
+import { useHoSoApiList } from "@/lib/yeu-cau/api";
 import {
   demHoSoTheoTab,
-  useHoSoList,
   useStoreReady,
   type HoSoRecord,
 } from "@/lib/yeu-cau/store";
+import { isMockingEnabled } from "@/mocks/init";
 
 type Tab = "ALL" | TrangThaiHoSo;
 type Sort = "NEWEST" | "NAME" | "CODE" | "STATUS";
@@ -56,7 +57,13 @@ export default function HoSoPhuHuynhPage() {
   const [page, setPage] = useState(1);
   const [taoMo, setTaoMo] = useState(false);
 
-  const hoSo = useHoSoList();
+  const { hoSo, isLoading } = useHoSoApiList();
+  const tongTab = (k: Tab) =>
+    isMockingEnabled
+      ? demHoSoTheoTab(hoSo, k)
+      : k === "ALL"
+        ? hoSo.length
+        : hoSo.filter((r) => r.trangThai === k).length;
 
   const rows = useMemo(() => {
     const kw = keyword.trim().toLowerCase();
@@ -188,7 +195,7 @@ export default function HoSoPhuHuynhPage() {
       >
         {TABS.map((t) => {
           const active = tab === t.key;
-          const count = demHoSoTheoTab(hoSo, t.key);
+          const count = tongTab(t.key);
           return (
             <button
               key={t.key}
@@ -276,7 +283,7 @@ export default function HoSoPhuHuynhPage() {
       <DataTable
         columns={columns}
         data={pageSlice}
-        isLoading={!ready}
+        isLoading={isMockingEnabled ? !ready : isLoading}
         pageSize={PAGE_SIZE}
         page={page}
         total={rows.length}

@@ -11,9 +11,12 @@ import { Card, Dong, Fact, KhongTimThay } from "@/components/lop/ui";
 import { QuyTrinhStepper } from "@/components/yeu-cau/quy-trinh-stepper";
 import { DANH_SACH_GIA_SU } from "@/lib/yeu-cau/tutors";
 import { buocHienTai, gopKhungGio, tenDieuPhoiVien } from "@/lib/yeu-cau/data";
-import { TAI_KHOAN_GIA_DINH, fmtIsoDate, useStoreReady, useYeuCau, type YeuCauRecord } from "@/lib/yeu-cau/store";
+import { useRequestDetailByMa } from "@/lib/yeu-cau/api";
+import { TAI_KHOAN_GIA_DINH, fmtIsoDate, useStoreReady, type YeuCauRecord } from "@/lib/yeu-cau/store";
+import { useClassForRequest } from "@/lib/lop/api";
 import { THU_LABEL, formatTien, khungGio, ngayVN, thuCuaNgay, type HocThuRecord } from "@/lib/lop/data";
-import { giaDinhDeNghiDoiLich, giaDinhXacNhanHocThu, useHocThu } from "@/lib/lop/store";
+import { giaDinhDeNghiDoiLich, giaDinhXacNhanHocThu } from "@/lib/lop/store";
+import { isMockingEnabled } from "@/mocks/init";
 
 const SDT_TRUNG_TAM = "028 3822 0123";
 
@@ -22,11 +25,16 @@ const thuNgayGio = (h: HocThuRecord) => `${THU_LABEL[thuCuaNgay(h.ngay)]}, ${nga
 /** Gia đình · Xác nhận học thử (route /gia-dinh/yeu-cau/[ma]/hoc-thu). Chỉ phụ huynh sở hữu yêu cầu mới xem được. */
 export function XacNhanHocThuTheoMa({ ma }: { ma: string }) {
   const ready = useStoreReady();
-  const yc = useYeuCau(ma);
-  const hocThu = useHocThu(ma);
-  if (!ready) return null;
-  // Chế độ demo (mock): cho xem màn gia đình của mọi yêu cầu để thử trọn luồng trên một trình duyệt.
-  // → BE: chỉ trả yêu cầu thuộc phụ huynh đang đăng nhập (404/403 với yêu cầu của người khác).
+  const { record: yc, isLoading: ycLoading } = useRequestDetailByMa(ma, { isStaff: false });
+  const { hocThu, isLoading: htLoading } = useClassForRequest(ma, yc?.apiId);
+  if (isMockingEnabled && !ready) return null;
+  if (!isMockingEnabled && (ycLoading || htLoading)) {
+    return (
+      <div className="mx-auto max-w-[1180px] rounded-[12px] border border-[#dce4eb] bg-white p-8 text-sm text-[#52677d]">
+        Đang tải thông tin buổi học thử...
+      </div>
+    );
+  }
   if (!yc) {
     return (
       <KhongTimThay
@@ -47,7 +55,7 @@ export function XacNhanHocThuTheoMa({ ma }: { ma: string }) {
       />
     );
   }
-  return <NoiDung yc={yc} hocThu={hocThu} demo={yc.phuHuynhMa !== TAI_KHOAN_GIA_DINH.ma} />;
+  return <NoiDung yc={yc} hocThu={hocThu} demo={isMockingEnabled && yc.phuHuynhMa !== TAI_KHOAN_GIA_DINH.ma} />;
 }
 
 function NoiDung({ yc, hocThu, demo }: { yc: YeuCauRecord; hocThu: HocThuRecord; demo: boolean }) {
@@ -94,7 +102,9 @@ function NoiDung({ yc, hocThu, demo }: { yc: YeuCauRecord; hocThu: HocThuRecord;
         </Notice>
       ) : (
         <Notice tone="brand" small title="Trung tâm đã xếp lịch học thử">
-          Vui lòng xác nhận lịch bên dưới hoặc đề nghị đổi lịch nếu chưa phù hợp.
+          {isMockingEnabled
+            ? "Vui lòng xác nhận lịch bên dưới hoặc đề nghị đổi lịch nếu chưa phù hợp."
+            : `Để xác nhận hoặc đổi lịch học thử, vui lòng liên hệ trung tâm qua số ${SDT_TRUNG_TAM}.`}
         </Notice>
       )}
 
@@ -123,12 +133,18 @@ function NoiDung({ yc, hocThu, demo }: { yc: YeuCauRecord; hocThu: HocThuRecord;
               <Dong nhan="Phí buổi học thử" giaTri={`${formatTien(hocThu.phi)} / 90 phút · Đã thống nhất`} />
               {hocThu.noiDung && <Dong nhan="Nội dung" giaTri={hocThu.noiDung} />}
             </dl>
-            <div className="flex flex-wrap gap-3">
-              <Button disabled={daXacNhan} onClick={() => giaDinhXacNhanHocThu(yc.ma)}>
-                {daXacNhan ? <><Check className="mr-1.5 h-4 w-4" aria-hidden /> Gia đình đã xác nhận</> : "Xác nhận lịch học thử"}
-              </Button>
-              <Button variant="outline" onClick={() => setMo(true)}>Đề nghị đổi lịch</Button>
-            </div>
+            {isMockingEnabled ? (
+              <div className="flex flex-wrap gap-3">
+                <Button disabled={daXacNhan} onClick={() => giaDinhXacNhanHocThu(yc.ma)}>
+                  {daXacNhan ? <><Check className="mr-1.5 h-4 w-4" aria-hidden /> Gia đình đã xác nhận</> : "Xác nhận lịch học thử"}
+                </Button>
+                <Button variant="outline" onClick={() => setMo(true)}>Đề nghị đổi lịch</Button>
+              </div>
+            ) : (
+              <Notice tone="info" small title="Liên hệ trung tâm để xác nhận hoặc đổi lịch">
+                Để xác nhận hoặc đề nghị đổi lịch buổi học thử, vui lòng liên hệ trung tâm qua số {SDT_TRUNG_TAM}.
+              </Notice>
+            )}
           </Card>
 
           <Card title="Gia đình cần chuẩn bị gì?">
@@ -168,7 +184,7 @@ function NoiDung({ yc, hocThu, demo }: { yc: YeuCauRecord; hocThu: HocThuRecord;
         <Link href={`/gia-dinh/yeu-cau/${yc.ma}`} className={buttonClasses("outline")}>← Về yêu cầu {yc.ma}</Link>
       </div>
 
-      {mo && (
+      {isMockingEnabled && mo && (
         <Modal title="Đề nghị đổi lịch học thử" onClose={dongModal}>
           <form
             className="flex flex-col gap-4"
