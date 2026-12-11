@@ -71,7 +71,10 @@ export default function DieuPhoiTaoYeuCauPage() {
               parentId = found.parentId;
               const detail = await parentsFindOne(parentId);
               nguoiThanhToanId = detail.nguoiThanhToanId;
-              studentId = found.studentIds?.[0];
+              const normalizeName = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
+              const targetName = normalizeName(v.hocVien);
+              const matchedStudent = found.students?.find((st) => normalizeName(st.hoTen) === targetName);
+              studentId = matchedStudent?.id;
             }
 
             if (!nguoiThanhToanId) {

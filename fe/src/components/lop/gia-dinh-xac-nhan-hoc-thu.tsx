@@ -102,7 +102,9 @@ function NoiDung({ yc, hocThu, demo }: { yc: YeuCauRecord; hocThu: HocThuRecord;
         </Notice>
       ) : (
         <Notice tone="brand" small title="Trung tâm đã xếp lịch học thử">
-          Vui lòng xác nhận lịch bên dưới hoặc đề nghị đổi lịch nếu chưa phù hợp.
+          {isMockingEnabled
+            ? "Vui lòng xác nhận lịch bên dưới hoặc đề nghị đổi lịch nếu chưa phù hợp."
+            : `Để xác nhận hoặc đổi lịch học thử, vui lòng liên hệ trung tâm qua số ${SDT_TRUNG_TAM}.`}
         </Notice>
       )}
 
@@ -131,12 +133,18 @@ function NoiDung({ yc, hocThu, demo }: { yc: YeuCauRecord; hocThu: HocThuRecord;
               <Dong nhan="Phí buổi học thử" giaTri={`${formatTien(hocThu.phi)} / 90 phút · Đã thống nhất`} />
               {hocThu.noiDung && <Dong nhan="Nội dung" giaTri={hocThu.noiDung} />}
             </dl>
-            <div className="flex flex-wrap gap-3">
-              <Button disabled={daXacNhan} onClick={() => giaDinhXacNhanHocThu(yc.ma)}>
-                {daXacNhan ? <><Check className="mr-1.5 h-4 w-4" aria-hidden /> Gia đình đã xác nhận</> : "Xác nhận lịch học thử"}
-              </Button>
-              <Button variant="outline" onClick={() => setMo(true)}>Đề nghị đổi lịch</Button>
-            </div>
+            {isMockingEnabled ? (
+              <div className="flex flex-wrap gap-3">
+                <Button disabled={daXacNhan} onClick={() => giaDinhXacNhanHocThu(yc.ma)}>
+                  {daXacNhan ? <><Check className="mr-1.5 h-4 w-4" aria-hidden /> Gia đình đã xác nhận</> : "Xác nhận lịch học thử"}
+                </Button>
+                <Button variant="outline" onClick={() => setMo(true)}>Đề nghị đổi lịch</Button>
+              </div>
+            ) : (
+              <Notice tone="info" small title="Liên hệ trung tâm để xác nhận hoặc đổi lịch">
+                Để xác nhận hoặc đề nghị đổi lịch buổi học thử, vui lòng liên hệ trung tâm qua số {SDT_TRUNG_TAM}.
+              </Notice>
+            )}
           </Card>
 
           <Card title="Gia đình cần chuẩn bị gì?">
@@ -176,7 +184,7 @@ function NoiDung({ yc, hocThu, demo }: { yc: YeuCauRecord; hocThu: HocThuRecord;
         <Link href={`/gia-dinh/yeu-cau/${yc.ma}`} className={buttonClasses("outline")}>← Về yêu cầu {yc.ma}</Link>
       </div>
 
-      {mo && (
+      {isMockingEnabled && mo && (
         <Modal title="Đề nghị đổi lịch học thử" onClose={dongModal}>
           <form
             className="flex flex-col gap-4"
