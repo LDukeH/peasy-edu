@@ -79,19 +79,19 @@ export function parseKhungGioToDto(slots: string[]): KhungGioMongMuonDto[] {
     const gioBatDau = pad(timeMatch[1]);
     const gioKetThuc = pad(timeMatch[2]);
 
-    const thuNums: number[] = [];
-    if (/chủ\s*nhật|\bcn\b/i.test(clean)) {
-      thuNums.push(7);
+    const dayPart = clean.slice(0, timeMatch.index ?? 0).trim();
+    const thuSet = new Set<number>();
+    if (/chủ\s*nhật|\bcn\b/i.test(dayPart)) {
+      thuSet.add(7);
     }
-    const thuMatch = clean.match(/thứ\s*([\d,\s]+)/i);
-    if (thuMatch) {
-      for (const part of thuMatch[1].split(",")) {
+    for (const thuMatch of dayPart.matchAll(/thứ\s*([\d,\s]+)/gi)) {
+      for (const part of thuMatch[1].split(/[\s,]+/)) {
         const d = Number(part.trim());
-        if (d >= 2 && d <= 7) thuNums.push(d - 1);
+        if (d >= 2 && d <= 7) thuSet.add(d - 1);
       }
     }
-    if (thuNums.length === 0) thuNums.push(2);
-    for (const thu of thuNums) {
+    if (thuSet.size === 0) thuSet.add(2);
+    for (const thu of thuSet) {
       out.push({ thu, gioBatDau, gioKetThuc });
     }
   }
