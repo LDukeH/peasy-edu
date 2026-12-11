@@ -17,13 +17,14 @@ import {
   tinhNhanKhanCap,
   type TrangThaiYeuCau,
 } from "@/lib/yeu-cau/data";
+import { useRequestsApiList } from "@/lib/yeu-cau/api";
 import {
   demYeuCauTheoTab,
   fmtIsoDate,
   useStoreReady,
-  useYeuCauList,
   type YeuCauRecord,
 } from "@/lib/yeu-cau/store";
+import { isMockingEnabled } from "@/mocks/init";
 
 type TabKey = "ALL" | TrangThaiYeuCau;
 
@@ -61,8 +62,7 @@ export default function DieuPhoiYeuCauPage() {
   const [phuTrach, setPhuTrach] = useState("");
   const [urgentOnly, setUrgentOnly] = useState(false);
   const [page, setPage] = useState(1);
-
-  const rowsAll = useYeuCauList();
+  const { yeuCau: rowsAll, isLoading } = useRequestsApiList({ isStaff: true });
 
   const kpiStats = useMemo(() => {
     const canTuVan = rowsAll.filter(
@@ -282,7 +282,11 @@ export default function DieuPhoiYeuCauPage() {
       >
         {STATUS_TABS.map((t) => {
           const active = tab === t.key;
-          const count = demYeuCauTheoTab(rowsAll, t.key);
+          const count = isMockingEnabled
+            ? demYeuCauTheoTab(rowsAll, t.key)
+            : t.key === "ALL"
+              ? rowsAll.length
+              : rowsAll.filter((r) => r.trangThai === t.key).length;
           return (
             <button
               key={t.key}
@@ -417,7 +421,7 @@ export default function DieuPhoiYeuCauPage() {
       <DataTable
         columns={columns}
         data={pageSlice}
-        isLoading={!ready}
+        isLoading={isMockingEnabled ? !ready : isLoading}
         pageSize={PAGE_SIZE}
         page={page}
         total={filtered.length}

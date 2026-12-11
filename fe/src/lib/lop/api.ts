@@ -1,0 +1,400 @@
+"use client";
+
+import { useMemo } from "react";
+import { isAxiosError } from "axios";
+import {
+  HinhThucHoc,
+  TrangThaiBuoiHoc,
+  TrangThaiLopHoc,
+  type ClassDetailDto,
+  type ClassSessionSummaryDto,
+  type ClassSummaryDto,
+  type ScheduleConflictErrorDto,
+  type TravelBufferWarningDto,
+} from "@/api/generated/model";
+import {
+  useClassesFindAll,
+  useClassesFindOne,
+  useClassSchedulesFindSchedules,
+  useMatchingFindRequestProposals,
+} from "@/api/generated/peasyApi";
+import { isMockingEnabled } from "@/mocks/init";
+import type {
+  BuoiHoc,
+  HocThuRecord,
+  LopRecord,
+} from "@/lib/lop/data";
+import {
+  useHocThu,
+  useLop,
+  useLopList,
+  useLopTheoYeuCau,
+} from "@/lib/lop/store";
+
+/* =========================== Extended UI Types ========================== */
+
+export interface LopApiRecord extends LopRecord {
+  apiId?: number;
+  yeuCauApiId?: number;
+  giaSuApiId?: number;
+  soBuoiMoiTuan?: number;
+}
+
+export interface HocThuApiRecord extends HocThuRecord {
+  classApiId?: number;
+  classMa?: string;
+  giaSuApiId?: number;
+  giaSuTen?: string;
+  giaSuMa?: string;
+}
+
+export interface AcceptedProposalTutor {
+  giaSuId: number;
+  maGiaSu: string;
+  hoTen: string;
+  truongDaoTao: string;
+  kinhNghiem: string;
+  thuLaoDeXuat: number;
+}
+
+/* ============================== Helpers ================================= */
+
+/** Tách ISO datetime (`2026-11-03T18:30:00+07:00` hoặc UTC) thành `{ ngay: YYYY-MM-DD, gio: HH:mm }` theo giờ VN. */
+export function splitIsoDateTimeVN(iso: string): { ngay: string; gio: string } {
+  const m = iso.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/);
+  if (iso.includes("+07:00") && m) {
+    return { ngay: m[1], gio: m[2] };
+  }
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) {
+    return { ngay: m?.[1] ?? "", gio: m?.[2] ?? "18:30" };
+  }
+  const vn = new Date(d.getTime() + 7 * 60 * 60 * 1000);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return {
+    ngay: `${vn.getUTCFullYear()}-${pad(vn.getUTCMonth() + 1)}-${pad(vn.getUTCDate())}`,
+    gio: `${pad(vn.getUTCHours())}:${pad(vn.getUTCMinutes())}`,
+  };
+}
+
+export function mapSessionSummaryToBuoiHoc(
+  s: ClassSessionSummaryDto,
+  lopMa: string,
+  so: number,
+  noiDungDefault = "",
+): BuoiHoc {
+  const start = splitIsoDateTimeVN(s.thoiGianBatDau);
+  const end = splitIsoDateTimeVN(s.thoiGianKetThuc);
+  const trangThai: BuoiHoc["trangThai"] =
+    s.trangThai === TrangThaiBuoiHoc.DA_DIEN_RA
+      ? "DA_HOC"
+      : s.trangThai === TrangThaiBuoiHoc.HUY
+        ? "HUY"
+        : "SAP_TOI";
+  return {
+    ma: s.ma,
+    lopMa,
+    so,
+    ngay: start.ngay,
+    gioBd: start.gio,
+    gioKt: end.gio,
+    noiDung: noiDungDefault || (s.loai === "HOC_THU" ? "Buổi học thử" : `Buổi học ${s.ma}`),
+    diemDanh: s.trangThai === TrangThaiBuoiHoc.DA_DIEN_RA ? "Đã xác nhận" : "Chưa diễn ra",
+    baoCao: s.trangThai === TrangThaiBuoiHoc.DA_DIEN_RA ? "DA_GUI" : "KHONG",
+    trangThai,
+  };
+}
+
+export function formatScheduleConflictMessage(conflict: ScheduleConflictErrorDto): string {
+  if (conflict.chiTietTrung.length === 0) {
+    return Array.isArray(conflict.message) ? conflict.message.join(" ") : conflict.message;
+  }
+  return conflict.chiTietTrung
+    .map((c) => {
+      const start = splitIsoDateTimeVN(c.thoiGianDeXuatBatDau);
+      const end = splitIsoDateTimeVN(c.thoiGianDeXuatKetThuc);
+      return `${c.tenDoiTuong} (${c.doiTuong}): ${start.ngay} ${start.gio}–${end.gio}${c.maLopHoc ? ` trùng ${c.maLopHoc}` : ""}`;
+    })
+    .join("; ");
+}
+
+export function formatTravelWarning(w: TravelBufferWarningDto): string {
+  const start = splitIsoDateTimeVN(w.buoiMoiBatDau);
+  return `Cách lớp ${w.maLopLienKe} chỉ ${w.khoangCachPhut} phút vào ${start.ngay} ${start.gio} (${w.diaDiemLienKe} → ${w.diaDiemMoi})`;
+}
+
+/* ============================== Mappers ================================= */
+
+export function mapClassSummaryToLop(c: ClassSummaryDto): LopApiRecord {
+  return {
+    apiId: c.id,
+    yeuCauApiId: c.yeuCauId,
+    giaSuApiId: c.giaSuHienTai?.id,
+    soBuoiMoiTuan: c.soBuoiMoiTuan,
+    ma: c.ma,
+    ten: `${c.monHoc.ten} ${c.khoiLop}`,
+    mon: c.monHoc.ten,
+    monLop: `${c.monHoc.ten} ${c.khoiLop}`,
+    khoi: c.khoiLop,
+    mucTieu: "",
+    tienDoMucTieu: 0,
+    hocVienMa: `${c.soHocVienDangHoc} HV`,
+    hocVienTen: `${c.soHocVienDangHoc} học viên`,
+    phuHuynhMa: "",
+    phuHuynhTen: c.maYeuCau,
+    soDienThoai: "—",
+    giaSuId: c.giaSuHienTai ? String(c.giaSuHienTai.id) : "",
+    giaSuMa: c.giaSuHienTai?.ma ?? "—",
+    giaSuTen: c.giaSuHienTai?.hoTen ?? "Chưa phân công",
+    giaSuChuyenMon: c.monHoc.ten,
+    hinhThuc: c.hinhThuc === HinhThucHoc.ONLINE ? "ONLINE" : "TAI_NHA",
+    diaDiem: c.diaDiem ?? c.urlHocOnline ?? (c.hinhThuc === HinhThucHoc.ONLINE ? "Trực tuyến" : "—"),
+    khuVuc: c.diaDiem ?? (c.hinhThuc === HinhThucHoc.ONLINE ? "Trực tuyến" : "—"),
+    ngayBatDau: c.ngayBatDau,
+    thoiLuongPhut: c.thoiLuongPhut,
+    lich: [],
+    hocPhiBuoi: c.hocPhiMoiBuoi ?? 0,
+    thuLaoBuoi: c.thuLaoMoiBuoi ?? 0,
+    quyTacPhieu: "Chỉ tính buổi đã xác nhận.",
+    hanThanhToan: "",
+    buoiHocThu: "",
+    trangThai: c.trangThai,
+    nguonYeuCau: c.maYeuCau,
+    ngayTao: c.ngayBatDau,
+    lichSu: [],
+  };
+}
+
+export function mapClassDetailToLop(c: ClassDetailDto): LopApiRecord {
+  const firstEnrollment = c.ghiDanh[0];
+  const student = firstEnrollment?.hocVien;
+  const tutor = c.phanCongHienTai?.giaSu;
+  const trialStart = c.buoiHocThu ? splitIsoDateTimeVN(c.buoiHocThu.thoiGianBatDau) : null;
+  return {
+    apiId: c.id,
+    yeuCauApiId: c.yeuCauId,
+    giaSuApiId: tutor?.id,
+    soBuoiMoiTuan: c.soBuoiMoiTuan,
+    ma: c.ma,
+    ten: `${c.monHoc.ten} ${c.khoiLop}${student ? ` · ${student.hoTen}` : ""}`,
+    mon: c.monHoc.ten,
+    monLop: `${c.monHoc.ten} ${c.khoiLop}`,
+    khoi: c.khoiLop,
+    mucTieu: c.mucTieu ?? "",
+    tienDoMucTieu: 0,
+    hocVienMa: student?.ma ?? "—",
+    hocVienTen: student?.hoTen ?? `${c.ghiDanh.length} học viên`,
+    phuHuynhMa: "",
+    phuHuynhTen: c.maYeuCau,
+    soDienThoai: tutor?.soDienThoai ?? "—",
+    giaSuId: tutor ? String(tutor.id) : "",
+    giaSuMa: tutor?.ma ?? "—",
+    giaSuTen: tutor?.hoTen ?? "Chưa phân công",
+    giaSuChuyenMon: c.monHoc.ten,
+    hinhThuc: c.hinhThuc === HinhThucHoc.ONLINE ? "ONLINE" : "TAI_NHA",
+    diaDiem: c.diaDiem ?? c.urlHocOnline ?? (c.hinhThuc === HinhThucHoc.ONLINE ? "Trực tuyến" : "—"),
+    khuVuc: c.diaDiem ?? (c.hinhThuc === HinhThucHoc.ONLINE ? "Trực tuyến" : "—"),
+    ngayBatDau: c.ngayBatDau,
+    thoiLuongPhut: c.thoiLuongPhut,
+    lich: c.lichCoDinhHienTai
+      .filter((l) => l.hieuLucDenNgay === null)
+      .map((l) => ({ thu: l.thu, gioBd: l.gioBatDau, gioKt: l.gioKetThuc })),
+    hocPhiBuoi: firstEnrollment?.hocPhiMoiBuoi ?? 0,
+    thuLaoBuoi: c.phanCongHienTai?.thuLaoMoiBuoi ?? 0,
+    quyTacPhieu: "Chỉ tính buổi đã xác nhận.",
+    hanThanhToan: c.ngayKetThucDuKien ?? "",
+    buoiHocThu: c.buoiHocThu && trialStart ? `${c.buoiHocThu.ma} · ${trialStart.ngay}` : "",
+    trangThai: c.trangThai,
+    nguonYeuCau: c.maYeuCau,
+    nguonHocThu: c.buoiHocThu?.ma,
+    ngayTao: c.ngayBatDau,
+    lichSu: [],
+  };
+}
+
+export function mapClassDetailToTrialSession(c: ClassDetailDto): BuoiHoc | null {
+  if (!c.buoiHocThu) return null;
+  return mapSessionSummaryToBuoiHoc(c.buoiHocThu, c.ma, 1, "Buổi học thử");
+}
+
+export function mapClassDetailToHocThu(c: ClassDetailDto): HocThuApiRecord | null {
+  if (!c.buoiHocThu) return null;
+  const s = c.buoiHocThu;
+  const start = splitIsoDateTimeVN(s.thoiGianBatDau);
+  const end = splitIsoDateTimeVN(s.thoiGianKetThuc);
+  const tutor = c.phanCongHienTai?.giaSu;
+  const phi = c.ghiDanh[0]?.hocPhiMoiBuoi ?? 0;
+  return {
+    classApiId: c.id,
+    classMa: c.ma,
+    giaSuApiId: tutor?.id,
+    giaSuTen: tutor?.hoTen,
+    giaSuMa: tutor?.ma,
+    ma: s.ma,
+    yeuCauMa: c.maYeuCau,
+    giaSuId: tutor ? String(tutor.id) : "",
+    ngay: start.ngay,
+    gioBd: start.gio,
+    gioKt: end.gio,
+    diaDiem: c.diaDiem ?? c.urlHocOnline ?? "Trực tuyến",
+    noiDung: c.mucTieu ?? "",
+    phi,
+    phuHuynhChonLuc: c.ngayBatDau,
+    giaSuNhanLuc: start.ngay,
+    giaDinhXacNhanLuc: "",
+    deNghiDoiLich: "",
+    lyDoKhongPhuHop: c.trangThai === TrangThaiLopHoc.HUY ? (c.lyDoTamDungHoacHuy ?? "") : "",
+    trangThai:
+      c.trangThai === TrangThaiLopHoc.DANG_HOC
+        ? "DA_HOAN_THANH"
+        : c.trangThai === TrangThaiLopHoc.HUY
+          ? "KHONG_PHU_HOP"
+          : "DA_LEN_LICH",
+    ketQua:
+      c.trangThai === TrangThaiLopHoc.DANG_HOC
+        ? { ketQua: "DAT", mucPhuHop: "Phù hợp", nhanXet: "", xacNhanPhuHuynh: "Đồng ý mở lớp", luc: c.ngayBatDau }
+        : c.trangThai === TrangThaiLopHoc.HUY
+          ? { ketQua: "KHONG_DAT", mucPhuHop: "Chưa phù hợp", nhanXet: c.lyDoTamDungHoacHuy ?? "", xacNhanPhuHuynh: "", luc: c.ngayBatDau }
+          : undefined,
+  };
+}
+
+/** Trích lỗi 409 ScheduleConflictErrorDto từ AxiosError nếu có. */
+export function extractScheduleConflict(error: unknown): ScheduleConflictErrorDto | null {
+  if (!isAxiosError<ScheduleConflictErrorDto>(error)) return null;
+  if (error.response?.status !== 409) return null;
+  const data = error.response.data;
+  if (data && typeof data === "object" && "code" in data && Array.isArray(data.chiTietTrung)) {
+    return data;
+  }
+  return null;
+}
+
+/* =============================== Hooks ================================== */
+
+export function useLopApiList() {
+  const mockList = useLopList();
+  const enabled = !isMockingEnabled;
+  const q = useClassesFindAll({ page: 1, pageSize: 100 }, { query: { enabled } });
+
+  const items = useMemo<LopApiRecord[]>(() => {
+    if (!enabled) return mockList;
+    return (q.data?.items ?? []).map(mapClassSummaryToLop);
+  }, [enabled, mockList, q.data]);
+
+  return {
+    lop: items,
+    total: enabled ? (q.data?.total ?? items.length) : mockList.length,
+    isLoading: enabled && q.isLoading,
+    error: enabled ? q.error : null,
+  };
+}
+
+export function useLopDetailByMa(ma: string) {
+  const mockLop = useLop(ma);
+  const enabled = !isMockingEnabled;
+
+  const searchQ = useClassesFindAll({ search: ma, page: 1, pageSize: 20 }, { query: { enabled } });
+  const matched = useMemo(
+    () => (searchQ.data?.items ?? []).find((c) => c.ma.toUpperCase() === ma.toUpperCase()) ?? null,
+    [searchQ.data, ma],
+  );
+  const classId = matched?.id ?? 0;
+
+  const detailQ = useClassesFindOne(classId, { query: { enabled: enabled && classId > 0 } });
+  const schedulesQ = useClassSchedulesFindSchedules(classId, undefined, {
+    query: { enabled: enabled && classId > 0 },
+  });
+
+  const lop = useMemo<LopApiRecord | null>(() => {
+    if (!enabled) return mockLop ?? null;
+    if (!detailQ.data) return null;
+    const mapped = mapClassDetailToLop(detailQ.data);
+    if (schedulesQ.data?.lichCoDinh) {
+      mapped.lich = schedulesQ.data.lichCoDinh
+        .filter((l) => l.hieuLucDenNgay === null)
+        .map((l) => ({ thu: l.thu, gioBd: l.gioBatDau, gioKt: l.gioKetThuc }));
+    }
+    return mapped;
+  }, [enabled, mockLop, detailQ.data, schedulesQ.data]);
+
+  const trialSession = useMemo<BuoiHoc | null>(() => {
+    if (!enabled || !detailQ.data) return null;
+    return mapClassDetailToTrialSession(detailQ.data);
+  }, [enabled, detailQ.data]);
+
+  return {
+    lop,
+    rawDetail: detailQ.data ?? null,
+    trialSession,
+    isLoading: enabled && (searchQ.isLoading || (classId > 0 && detailQ.isLoading)),
+  };
+}
+
+export function useClassForRequest(yeuCauMa: string, yeuCauId?: number) {
+  const mockLop = useLopTheoYeuCau(yeuCauMa);
+  const mockHocThu = useHocThu(yeuCauMa);
+  const enabled = !isMockingEnabled;
+
+  const listQ = useClassesFindAll({ page: 1, pageSize: 100 }, { query: { enabled } });
+  const matchedSummary = useMemo(() => {
+    if (!enabled) return null;
+    const items = listQ.data?.items ?? [];
+    return (
+      items.find(
+        (c) =>
+          (yeuCauId && c.yeuCauId === yeuCauId) ||
+          c.maYeuCau.toUpperCase() === yeuCauMa.toUpperCase(),
+      ) ?? null
+    );
+  }, [enabled, listQ.data, yeuCauId, yeuCauMa]);
+
+  const classId = matchedSummary?.id ?? 0;
+  const detailQ = useClassesFindOne(classId, { query: { enabled: enabled && classId > 0 } });
+
+  const lop = useMemo<LopApiRecord | undefined>(() => {
+    if (!enabled) return mockLop;
+    if (!detailQ.data) return undefined;
+    return mapClassDetailToLop(detailQ.data);
+  }, [enabled, mockLop, detailQ.data]);
+
+  const hocThu = useMemo<HocThuApiRecord | undefined>(() => {
+    if (!enabled) return mockHocThu;
+    if (!detailQ.data) return undefined;
+    return mapClassDetailToHocThu(detailQ.data) ?? undefined;
+  }, [enabled, mockHocThu, detailQ.data]);
+
+  return {
+    lop,
+    hocThu,
+    rawDetail: detailQ.data ?? null,
+    isLoading: enabled && (listQ.isLoading || (classId > 0 && detailQ.isLoading)),
+  };
+}
+
+export function useAcceptedProposalTutors(yeuCauId?: number) {
+  const enabled = !isMockingEnabled && typeof yeuCauId === "number" && yeuCauId > 0;
+  const q = useMatchingFindRequestProposals(yeuCauId ?? 0, { query: { enabled } });
+
+  const tutors = useMemo<AcceptedProposalTutor[]>(() => {
+    if (!enabled || !q.data) return [];
+    const list: AcceptedProposalTutor[] = [];
+    for (const batch of q.data.dotDeXuat) {
+      for (const p of batch.deXuat) {
+        if (p.phanHoiGiaSu === "NHAN") {
+          list.push({
+            giaSuId: p.giaSu.id,
+            maGiaSu: p.giaSu.ma,
+            hoTen: p.giaSu.hoTen,
+            truongDaoTao: p.giaSu.truongDaoTao,
+            kinhNghiem: p.giaSu.kinhNghiem ?? "",
+            thuLaoDeXuat: 250000,
+          });
+        }
+      }
+    }
+    return list;
+  }, [enabled, q.data]);
+
+  return { tutors, isLoading: enabled && q.isLoading };
+}

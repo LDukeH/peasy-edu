@@ -28,13 +28,13 @@ import {
   useActiveSubjectCatalog,
 } from "@/lib/subject-catalog";
 import { cn } from "@/lib/utils";
+import { useHoSoApiList } from "@/lib/yeu-cau/api";
 import { PHONE_ERROR, isValidPhone } from "@/lib/yeu-cau/data";
 import {
   KENH_TIEP_NHAN,
   TAI_KHOAN_GIA_DINH,
   fmtIsoDate,
   timHoSoTheoSdt,
-  useMockState,
   type YeuCauForm,
 } from "@/lib/yeu-cau/store";
 
@@ -57,7 +57,8 @@ interface Props {
   mode: "family" | "dieu-phoi";
   initialCapHoc?: CapHoc;
   initialMon?: string;
-  onSubmit: (v: YeuCauFormValues) => string | void;
+  /** Trả về chuỗi lỗi (hiển thị dưới nút gửi) hoặc không trả gì nếu thành công. */
+  onSubmit: (v: YeuCauFormValues) => string | void | Promise<string | void>;
 }
 
 export function YeuCauFormView({
@@ -69,7 +70,7 @@ export function YeuCauFormView({
   const coordinator = mode === "dieu-phoi";
   const { user } = useAuthSession();
   const isReadOnlyManager = coordinator && user?.vaiTro === VaiTro.QUAN_LY;
-  const { hoSo } = useMockState();
+  const { hoSo } = useHoSoApiList();
   const { subjects } = useActiveSubjectCatalog();
 
   const defaultCapHoc = initialCapHoc ?? CapHoc.THCS;
@@ -83,7 +84,6 @@ export function YeuCauFormView({
     }
     return hoSo.find((h) => h.ma === TAI_KHOAN_GIA_DINH.ma);
   }, [coordinator, hoSo, user]);
-
   const [f, setF] = useState({
     phuHuynhMa: coordinator ? (hoSo[0]?.ma ?? NEW_PARENT) : (familyProfile?.ma ?? TAI_KHOAN_GIA_DINH.ma),
     moiHoTen: "",
@@ -114,6 +114,7 @@ export function YeuCauFormView({
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [errors, setErrors] = useState<Errors>({});
   const [submitError, setSubmitError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const availableSubjects = useMemo(
     () => filterSubjectsByCapHoc(subjects, f.capHoc),
@@ -229,7 +230,7 @@ export function YeuCauFormView({
     setErrors((prev) => ({ ...prev, [field]: nextErrs[field] }));
   };
 
-  const handleSubmit = (ev: React.FormEvent) => {
+  const handleSubmit = async (ev: React.FormEvent) => {
     ev.preventDefault();
     if (isReadOnlyManager) return;
     const nextErrs = validateAll();
@@ -255,26 +256,30 @@ export function YeuCauFormView({
       nganSachMoiBuoi: f.nganSachMoiBuoi,
       diaChi: needsAddress ? f.diaChi.trim() : "",
     };
-
-    const err = onSubmit({
-      hocVien: resolvedStudentName,
-      // ISS-023: Không truyền kenhTiepNhan khi phụ huynh tự gửi
-      ...(coordinator ? { kenh: f.kenh } : {}),
-      form: formPayload,
-      phuHuynhMa: coordinator
-        ? isNewParent
-          ? null
-          : f.phuHuynhMa
-        : (familyProfile?.ma ?? TAI_KHOAN_GIA_DINH.ma),
-      phuHuynhMoi: isNewParent
-        ? {
-            hoTen: f.moiHoTen.trim(),
-            soDienThoai: f.moiSdt.trim(),
-            email: f.moiEmail.trim(),
-          }
-        : undefined,
-    });
-    if (err) setSubmitError(err);
+    setIsSubmitting(true);
+    try {
+      const err = await onSubmit({
+        hocVien: resolvedStudentName,
+        // ISS-023: Không truyền kenhTiepNhan khi phụ huynh tự gửi
+        ...(coordinator ? { kenh: f.kenh } : {}),
+        form: formPayload,
+        phuHuynhMa: coordinator
+          ? isNewParent
+            ? null
+            : f.phuHuynhMa
+          : (familyProfile?.ma ?? TAI_KHOAN_GIA_DINH.ma),
+        phuHuynhMoi: isNewParent
+          ? {
+              hoTen: f.moiHoTen.trim(),
+              soDienThoai: f.moiSdt.trim(),
+              email: f.moiEmail.trim(),
+            }
+          : undefined,
+      });
+      if (err) setSubmitError(err);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const returnHref = coordinator ? "/dieu-phoi/yeu-cau" : "/gia-dinh/yeu-cau";
@@ -764,7 +769,7 @@ export function YeuCauFormView({
             )}
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
-              <Button type="submit" size="lg">
+              <Button type="submit" size="lg" isLoading={isSubmitting}>
                 {coordinator ? "Tạo yêu cầu" : "Gửi yêu cầu tìm gia sư"}
               </Button>
               <Link href={returnHref} className={buttonClasses("secondary", false, "lg")}>
