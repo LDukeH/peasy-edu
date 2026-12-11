@@ -123,11 +123,23 @@ function buildBreadcrumbs(pathname: string): BreadcrumbItem[] {
       { label: "Lịch học" },
     ];
   }
+  if (pathname === "/dieu-phoi/diem-danh" || pathname.startsWith("/dieu-phoi/diem-danh/")) {
+    return [
+      { label: "Điều phối", href: "/dieu-phoi" },
+      { label: "Điểm danh" },
+    ];
+  }
   if (pathname.startsWith("/dieu-phoi")) {
     return [{ label: "Điều phối" }, { label: "Tổng quan" }];
   }
 
   // Family portal
+  if (pathname === "/gia-dinh/bao-nghi" || pathname.startsWith("/gia-dinh/bao-nghi/")) {
+    return [
+      { label: "Gia đình", href: "/gia-dinh/yeu-cau" },
+      { label: "Lịch và báo nghỉ" },
+    ];
+  }
   if (pathname === "/gia-dinh/chon-gia-su" || pathname.startsWith("/gia-dinh/chon-gia-su/")) {
     return [
       { label: "Gia đình", href: "/gia-dinh/yeu-cau" },
@@ -183,6 +195,18 @@ function buildBreadcrumbs(pathname: string): BreadcrumbItem[] {
     return [
       { label: "Cổng gia sư", href: "/gia-su" },
       { label: "Lời mời nhận lớp" },
+    ];
+  }
+  if (pathname.startsWith("/gia-su/buoi-hoc")) {
+    return [
+      { label: "Cổng gia sư", href: "/gia-su" },
+      { label: "Buổi học" },
+    ];
+  }
+  if (pathname.startsWith("/gia-su/bao-nghi")) {
+    return [
+      { label: "Cổng gia sư", href: "/gia-su" },
+      { label: "Báo nghỉ & học bù" },
     ];
   }
   if (pathname.startsWith("/gia-su/ho-so")) {
