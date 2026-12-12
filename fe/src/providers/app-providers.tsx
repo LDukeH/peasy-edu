@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
 import { ReactNode, useEffect, useState } from "react";
 import { getAuthMeQueryKey } from "@/api/generated/peasyApi";
-import { initMocks } from "@/mocks/init";
+import { initMocks, isMockingEnabled } from "@/mocks/init";
 import {
   subscribeCrossTabAuthChange,
   writeCachedUser,
@@ -33,8 +33,10 @@ export function AppProviders({ children }: { children: ReactNode }) {
       }),
   );
 
+  // Chế độ mock: chờ MSW khởi động xong rồi mới render, tránh gọi /api/auth/me trước khi mock sẵn sàng.
+  const [mockReady, setMockReady] = useState(!isMockingEnabled);
   useEffect(() => {
-    initMocks();
+    initMocks().finally(() => setMockReady(true));
   }, []);
 
   useEffect(() => {
@@ -70,6 +72,14 @@ export function AppProviders({ children }: { children: ReactNode }) {
       window.removeEventListener("auth:unauthorized", handleUnauthorized);
     };
   }, [pathname, queryClient, router]);
+
+  if (!mockReady) {
+    return (
+      <div className="flex min-h-screen items-center justify-center text-sm text-[#52677d]">
+        Đang khởi động dữ liệu mock…
+      </div>
+    );
+  }
 
   return (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>

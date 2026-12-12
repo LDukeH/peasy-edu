@@ -134,6 +134,16 @@ function buildBreadcrumbs(pathname: string): BreadcrumbItem[] {
   }
 
   // Family portal
+  if (/^\/gia-dinh\/hoc-phi\/[^/]+$/.test(pathname)) {
+    return [
+      { label: "Gia đình", href: "/gia-dinh/yeu-cau" },
+      { label: "Học phí", href: "/gia-dinh/hoc-phi" },
+      { label: "Chi tiết phiếu học phí" },
+    ];
+  }
+  if (pathname === "/gia-dinh/hoc-phi") {
+    return [{ label: "Gia đình", href: "/gia-dinh/yeu-cau" }, { label: "Học phí" }];
+  }
   if (pathname === "/gia-dinh/bao-nghi" || pathname.startsWith("/gia-dinh/bao-nghi/")) {
     return [
       { label: "Gia đình", href: "/gia-dinh/yeu-cau" },
@@ -167,6 +177,38 @@ function buildBreadcrumbs(pathname: string): BreadcrumbItem[] {
   }
 
   // Admin portal
+  if (/^\/admin\/tai-chinh\/phieu-hoc-phi\/[^/]+$/.test(pathname)) {
+    return [
+      { label: "Tài chính", href: "/admin/tai-chinh/tong-quan" },
+      { label: "Phiếu học phí", href: "/admin/tai-chinh/phieu-hoc-phi" },
+      { label: "Chi tiết phiếu" },
+    ];
+  }
+  if (pathname.startsWith("/admin/tai-chinh/phieu-hoc-phi")) {
+    return [{ label: "Tài chính", href: "/admin/tai-chinh/tong-quan" }, { label: "Phiếu học phí" }];
+  }
+  if (pathname.startsWith("/admin/tai-chinh/tong-quan")) {
+    return [{ label: "Tài chính", href: "/admin/tai-chinh/tong-quan" }, { label: "Tổng quan" }];
+  }
+  if (pathname.startsWith("/admin/tai-chinh/bao-cao")) {
+    return [{ label: "Tài chính", href: "/admin/tai-chinh/tong-quan" }, { label: "Báo cáo" }];
+  }
+  if (pathname.startsWith("/admin/tai-chinh/cong-no")) {
+    return [{ label: "Tài chính", href: "/admin/tai-chinh/tong-quan" }, { label: "Công nợ phụ huynh" }];
+  }
+  if (pathname.startsWith("/admin/tai-chinh/tinh-hoc-phi")) {
+    return [{ label: "Tài chính", href: "/admin/tai-chinh/tong-quan" }, { label: "Học phí" }];
+  }
+  if (/^\/admin\/tai-chinh\/thu-lao\/[^/]+$/.test(pathname)) {
+    return [
+      { label: "Tài chính", href: "/admin/tai-chinh/tong-quan" },
+      { label: "Thù lao gia sư", href: "/admin/tai-chinh/thu-lao" },
+      { label: "Chi tiết bảng" },
+    ];
+  }
+  if (pathname.startsWith("/admin/tai-chinh/thu-lao")) {
+    return [{ label: "Tài chính", href: "/admin/tai-chinh/tong-quan" }, { label: "Thù lao gia sư" }];
+  }
   if (pathname.startsWith("/admin/accounts")) {
     return [{ label: "Quản trị hệ thống" }, { label: "Tài khoản" }];
   }
@@ -184,6 +226,19 @@ function buildBreadcrumbs(pathname: string): BreadcrumbItem[] {
   }
 
   // Tutor portal
+  if (pathname.startsWith("/gia-su/nhan-thu-lao")) {
+    return [{ label: "Cổng gia sư", href: "/gia-su" }, { label: "Nhận thù lao" }];
+  }
+  if (/^\/gia-su\/thu-lao\/[^/]+$/.test(pathname)) {
+    return [
+      { label: "Cổng gia sư", href: "/gia-su" },
+      { label: "Thù lao", href: "/gia-su/thu-lao" },
+      { label: "Bảng kê thù lao" },
+    ];
+  }
+  if (pathname.startsWith("/gia-su/thu-lao")) {
+    return [{ label: "Cổng gia sư", href: "/gia-su" }, { label: "Thù lao" }];
+  }
   if (pathname.startsWith("/gia-su/loi-moi/chi-tiet")) {
     return [
       { label: "Cổng gia sư", href: "/gia-su" },
@@ -257,7 +312,7 @@ export function AppHeader({
   }, [notifOpen]);
 
   return (
-    <header className="sticky top-0 z-30 flex h-[64px] lg:h-[72px] shrink-0 items-center justify-between gap-3 border-b border-[#dce4eb] bg-white px-4 sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-30 flex print:hidden h-[64px] lg:h-[72px] shrink-0 items-center justify-between gap-3 border-b border-[#dce4eb] bg-white px-4 sm:px-6 lg:px-8">
       <div className="flex min-w-0 items-center gap-3">
         <button
           type="button"

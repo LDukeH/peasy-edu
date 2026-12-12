@@ -5,20 +5,26 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   ArrowLeft,
+  BarChart3,
   BookOpen,
   Briefcase,
   CalendarClock,
   CalendarDays,
+  CircleDollarSign,
   ClipboardCheck,
   FolderKanban,
   GraduationCap,
+  HandCoins,
   Inbox,
+  Landmark,
   LayoutDashboard,
   LogOut,
+  Receipt,
   SlidersHorizontal,
   User,
   UserCog,
   Users,
+  Wallet,
   X,
 } from "lucide-react";
 import { VaiTro } from "@/api/generated/model";
@@ -35,6 +41,8 @@ interface NavItem {
   href: string;
   icon: React.ComponentType<{ className?: string }>;
   exact?: boolean;
+  /** Các tiền tố đường dẫn khác cũng làm mục này active (mục gộp nhiều tab). */
+  match?: string[];
 }
 
 interface NavGroup {
@@ -69,6 +77,7 @@ const PORTAL_NAV: Record<PortalVariant, { ariaLabel: string; groups: NavGroup[] 
           { label: "Yêu cầu tìm gia sư", href: "/gia-dinh/yeu-cau", icon: Inbox },
           { label: "Chọn gia sư", href: "/gia-dinh/chon-gia-su", icon: Users },
           { label: "Lịch & báo nghỉ", href: "/gia-dinh/bao-nghi", icon: CalendarDays },
+          { label: "Học phí", href: "/gia-dinh/hoc-phi", icon: Receipt },
         ],
       },
     ],
@@ -82,6 +91,17 @@ const PORTAL_NAV: Record<PortalVariant, { ariaLabel: string; groups: NavGroup[] 
           { label: "Tài khoản", href: "/admin/accounts", icon: UserCog },
           { label: "Danh mục dùng chung", href: "/admin/categories", icon: FolderKanban },
           { label: "Cài đặt & phân quyền", href: "/admin/settings", icon: SlidersHorizontal },
+        ],
+      },
+      {
+        title: "TÀI CHÍNH",
+        items: [
+          { label: "Tổng quan", href: "/admin/tai-chinh/tong-quan", icon: LayoutDashboard },
+          { label: "Phiếu học phí", href: "/admin/tai-chinh/phieu-hoc-phi", icon: Receipt },
+          { label: "Học phí", href: "/admin/tai-chinh/tinh-hoc-phi", icon: CircleDollarSign },
+          { label: "Thù lao gia sư", href: "/admin/tai-chinh/thu-lao", icon: Wallet },
+          { label: "Báo cáo", href: "/admin/tai-chinh/bao-cao", icon: BarChart3 },
+          { label: "Công nợ", href: "/admin/tai-chinh/cong-no", icon: HandCoins },
         ],
       },
       {
@@ -108,6 +128,8 @@ const PORTAL_NAV: Record<PortalVariant, { ariaLabel: string; groups: NavGroup[] 
           { label: "Lời mời nhận lớp", href: "/gia-su/loi-moi", icon: Briefcase },
           { label: "Buổi học", href: "/gia-su/buoi-hoc", icon: BookOpen },
           { label: "Báo nghỉ & học bù", href: "/gia-su/bao-nghi", icon: CalendarClock },
+          { label: "Thù lao", href: "/gia-su/thu-lao", icon: Wallet },
+          { label: "Nhận thù lao", href: "/gia-su/nhan-thu-lao", icon: Landmark },
         ],
       },
     ],
@@ -184,10 +206,13 @@ function SidebarContent({
                 </p>
                 <div className="flex flex-col gap-1">
                   {group.items.map((item) => {
+                    const prefixes = item.match ?? [item.href];
                     const active = item.exact
                       ? pathname === item.href
-                      : pathname === item.href ||
-                        pathname.startsWith(`${item.href}/`);
+                      : prefixes.some(
+                          (prefix) =>
+                            pathname === prefix || pathname.startsWith(`${prefix}/`),
+                        );
                     const Icon = item.icon;
                     return (
                       <Link
@@ -246,7 +271,7 @@ function SidebarContent({
 
 export function AppSidebar({ portal }: { portal: PortalVariant }) {
   return (
-    <aside className="sticky top-0 hidden h-screen w-[228px] shrink-0 lg:flex">
+    <aside className="sticky top-0 hidden h-screen w-[228px] shrink-0 lg:flex print:hidden">
       <SidebarContent portal={portal} />
     </aside>
   );
