@@ -75,6 +75,11 @@ export function CongNoPhuHuynh() {
     { page: 1, pageSize: 1 },
     { query: { placeholderData: keepPreviousData } },
   );
+  // Phiếu NHAP chưa phát hành nên không phải công nợ: trừ ra khỏi "Chưa đến hạn".
+  const nhap = useBillingFindAll(
+    { trangThai: TrangThaiPhieuHocPhi.NHAP, page: 1, pageSize: 1 },
+    { query: { placeholderData: keepPreviousData } },
+  );
 
   const dong: Dong[] = useMemo(
     () =>
@@ -90,7 +95,9 @@ export function CongNoPhuHuynh() {
   });
   const tongQuaHan = quaHan.data?.tongHop.conNo ?? 0;
   const chuaDenHan =
-    tatCa.data && quaHan.data ? Math.max(0, tatCa.data.tongHop.conNo - tongQuaHan) : null;
+    tatCa.data && quaHan.data && nhap.data
+      ? Math.max(0, tatCa.data.tongHop.conNo - tongQuaHan - nhap.data.tongHop.conNo)
+      : null;
 
   const tuKhoa = searchInput.trim().toLowerCase();
   const loc = dong.filter(

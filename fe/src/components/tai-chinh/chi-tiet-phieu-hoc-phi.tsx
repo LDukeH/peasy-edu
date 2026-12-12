@@ -671,15 +671,20 @@ function ChecklistPhatHanh({
   onPhatHanh: () => void;
 }) {
   const homNay = useHomNay();
-  const muc = [
+  const muc: { ok: boolean; chan?: boolean; text: string }[] = [
     {
       ok: phieu.chiTiet.length > 0,
       text: `Phiếu có dòng học phí (${phieu.chiTiet.length} lớp – học viên)`,
     },
     { ok: phieu.tongTien > 0, text: `Tổng phải thu lớn hơn 0 ₫ (${formatVND(phieu.tongTien)})` },
     {
+      // Chỉ nhắc: hạn đã qua thì chọn hạn mới trong hộp thoại Phát hành, không chặn nút.
       ok: !homNay || phieu.hanThanhToan >= homNay,
-      text: `Hạn thanh toán ${formatNgay(phieu.hanThanhToan)} chưa qua`,
+      chan: false,
+      text:
+        !homNay || phieu.hanThanhToan >= homNay
+          ? `Hạn thanh toán ${formatNgay(phieu.hanThanhToan)} chưa qua`
+          : `Hạn thanh toán ${formatNgay(phieu.hanThanhToan)} đã qua – chọn hạn mới khi phát hành`,
     },
     {
       ok: !phieu.dieuChinh || Boolean(phieu.lyDoDieuChinh?.trim()),
@@ -687,7 +692,8 @@ function ChecklistPhatHanh({
     },
   ];
   const xong = muc.filter((m) => m.ok).length;
-  const chan = muc.length - xong;
+  const chan = muc.filter((m) => !m.ok && m.chan !== false).length;
+  const canhBaoHan = muc.some((m) => !m.ok && m.chan === false);
 
   return (
     <Card title="Tình trạng đối soát & Phát hành">
@@ -695,7 +701,11 @@ function ChecklistPhatHanh({
         <div className="flex flex-col gap-2 rounded-[8px] bg-[#fff7de] p-3.5 text-xs leading-[18px] text-[#7a440a]">
           <p className="font-semibold">
             Checklist phát hành ({xong}/{muc.length} đã xong
-            {chan > 0 ? ` · Còn ${chan} mục chặn` : " · Sẵn sàng phát hành"}):
+            {chan > 0
+              ? ` · Còn ${chan} mục chặn`
+              : canhBaoHan
+                ? " · Sẵn sàng phát hành, cần chọn hạn mới"
+                : " · Sẵn sàng phát hành"}):
           </p>
           <ul className="flex flex-col gap-1.5">
             {muc.map((m) => (

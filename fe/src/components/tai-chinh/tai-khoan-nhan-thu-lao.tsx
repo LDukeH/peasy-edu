@@ -16,12 +16,14 @@ import { Card } from "./ui";
 export function TaiKhoanNhanThuLao() {
   const daGanKet = useDaGanKet();
   const taiKhoan = useDemoStore((s) => s.taiKhoan);
+  // daLuu nằm ở đây: Form bị khởi tạo lại (đổi key) ngay khi lưu nên không thể giữ state này.
+  const [daLuu, setDaLuu] = useState(false);
   if (!daGanKet) return null;
   // key buộc form khởi tạo lại từ dữ liệu đã lưu.
-  return <Form key={taiKhoan?.at ?? "moi"} />;
+  return <Form key={taiKhoan?.at ?? "moi"} daLuu={daLuu} onSaved={() => setDaLuu(true)} />;
 }
 
-function Form() {
+function Form({ daLuu, onSaved }: { daLuu: boolean; onSaved: () => void }) {
   const { user } = useAuthSession();
   const luu = useDemoStore((s) => s.luuTaiKhoan);
   const taiKhoan = useDemoStore((s) => s.taiKhoan);
@@ -29,7 +31,6 @@ function Form() {
   const [soTk, setSoTk] = useState(taiKhoan?.soTaiKhoan ?? "");
   const [chuTk, setChuTk] = useState(taiKhoan?.chuTaiKhoan ?? user?.hoTen.toUpperCase() ?? "");
   const [loi, setLoi] = useState<Partial<Record<"nganHang" | "soTk" | "chuTk", string>>>({});
-  const [daLuu, setDaLuu] = useState(false);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -40,7 +41,7 @@ function Form() {
     setLoi(next);
     if (Object.keys(next).length) return;
     luu({ nganHang: nganHang.trim(), soTaiKhoan: soTk.replace(/\s/g, ""), chuTaiKhoan: chuTk.trim() });
-    setDaLuu(true);
+    onSaved();
   };
 
   return (

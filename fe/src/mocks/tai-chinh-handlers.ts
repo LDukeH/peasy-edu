@@ -108,7 +108,7 @@ function taoDong(ky: string, s: LineSpec): InvoiceClassLineDto {
       buoiHoc: { id: b.id, ma: b.ma, thoiGianBatDau: b.thoiGianBatDau, thoiGianKetThuc: b.thoiGianKetThuc, loai: b.loai, trangThai: b.trangThai },
       trangThaiDiemDanh: "CO_MAT",
       donGiaSnapshot: s.donGia,
-      heSoTinhPhi: 1,
+      heSoTinhPhi: 100,
       thanhTien: s.donGia,
     };
   });
@@ -275,7 +275,7 @@ const bangChiTiet = (b: Bang): PayrollDetailDto => {
       lopHoc: { id: c[0], ma: c[1], tenMonHoc: c[2] },
       ketQuaHocThu: null,
       thuLaoSnapshot: Math.round(b.tong / b.soBuoi),
-      heSoThuLao: 1,
+      heSoThuLao: 100,
       thanhTien: Math.round(b.tong / b.soBuoi),
     } as PayrollSessionLineDto;
   });

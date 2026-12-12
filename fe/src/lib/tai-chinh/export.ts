@@ -3,7 +3,10 @@
  * Chỉ chạy ở client, gọi từ sự kiện bấm nút.
  */
 function escapeCell(value: string | number | null | undefined): string {
-  const text = value === null || value === undefined ? "" : String(value);
+  const goc = value === null || value === undefined ? "" : String(value);
+  // Chống CSV formula injection: chuỗi người dùng nhập bắt đầu bằng = + - @ tab CR sẽ bị Excel hiểu là công thức.
+  // Chỉ áp dụng cho chuỗi, số (kể cả số âm) giữ nguyên.
+  const text = typeof value === "string" && /^[=+\-@\t\r]/.test(goc) ? `'${goc}` : goc;
   return /[",\n\r;]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 

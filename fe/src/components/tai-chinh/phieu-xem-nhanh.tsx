@@ -60,12 +60,18 @@ export function PhieuXemNhanh({
         ) : (
           <ul className="flex flex-col gap-3 text-sm leading-[22px] text-[#172b4d]">
             {phieu.chiTiet.map((d) => {
-              const soBuoiTinh = d.soBuoiCoMat + d.soBuoiVangKhongPhep;
+              // Buổi vắng không phép chỉ tính 50% nên không gộp vào phép nhân đơn giản.
+              const congThuc =
+                d.soBuoiVangKhongPhep > 0
+                  ? `${d.soBuoiCoMat} buổi (100%) + ${d.soBuoiVangKhongPhep} vắng KP (50%)${
+                      d.donGia !== null ? ` · đơn giá ${formatVND(d.donGia)}` : ""
+                    }`
+                  : `${d.soBuoiCoMat} buổi${d.donGia !== null ? ` × ${formatVND(d.donGia)}` : ""}`;
               return (
                 <li key={`${d.lopHoc.id}-${d.hocVien.id}`} className="flex flex-col gap-1">
                   <p>
                     <b>{d.lopHoc.ma}</b> · {d.lopHoc.tenMonHoc} · {d.hocVien.hoTen}:{" "}
-                    {soBuoiTinh} buổi{d.donGia !== null ? ` × ${formatVND(d.donGia)}` : ""} ={" "}
+                    {congThuc} ={" "}
                     <b className="tabular-nums">{formatVND(d.thanhTien)}</b>
                     {d.soBuoiKhongTinhPhi > 0 && (
                       <span className="text-xs text-[#52677d]">

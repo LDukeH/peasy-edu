@@ -13,7 +13,11 @@ import { useState } from "react";
 import { keepPreviousData } from "@tanstack/react-query";
 import { PhieuXemNhanh } from "./phieu-xem-nhanh";
 import { Calculator, ChevronRight, Download, TriangleAlert } from "lucide-react";
-import { TrangThaiPhieuHocPhi, type MonthlyCalculationResultDto } from "@/api/generated/model";
+import {
+  TrangThaiBangThuLao,
+  TrangThaiPhieuHocPhi,
+  type MonthlyCalculationResultDto,
+} from "@/api/generated/model";
 import {
   useBillingCalculate,
   useBillingFindAll,
@@ -63,6 +67,25 @@ export function TinhHocPhi() {
     { kyThang: ky, page: 1, pageSize: 1 },
     { query: { enabled: ky !== "" } },
   );
+  // Tách phần nháp để số liệu khớp các trang khác (Phiếu học phí, Tổng quan, Công nợ không tính phiếu nháp).
+  const nhapKy = useBillingFindAll(
+    { kyThang: ky, trangThai: TrangThaiPhieuHocPhi.NHAP, page: 1, pageSize: 1 },
+    { query: { enabled: ky !== "" } },
+  );
+  const thuLaoNhapKy = usePayrollsFindAll(
+    { kyThang: ky, trangThai: TrangThaiBangThuLao.NHAP, page: 1, pageSize: 1 },
+    { query: { enabled: ky !== "" } },
+  );
+  const soPhieuPhatHanh = hocPhiKy.data && nhapKy.data ? hocPhiKy.data.total - nhapKy.data.total : null;
+  const phaiThuPhatHanh =
+    hocPhiKy.data && nhapKy.data
+      ? hocPhiKy.data.tongHop.tongTien - nhapKy.data.tongHop.tongTien
+      : null;
+  const soBangChot = thuLaoKy.data && thuLaoNhapKy.data ? thuLaoKy.data.total - thuLaoNhapKy.data.total : null;
+  const thucNhanChot =
+    thuLaoKy.data && thuLaoNhapKy.data
+      ? thuLaoKy.data.tongHop.thucNhan - thuLaoNhapKy.data.tongHop.thucNhan
+      : null;
 
   const doiKy = (next: string) => {
     setKyChon(next);
@@ -135,29 +158,32 @@ export function TinhHocPhi() {
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <KpiCard
             label="Phiếu học phí"
-            value={hocPhiKy.data ? hocPhiKy.data.total : "—"}
+            value={soPhieuPhatHanh !== null ? soPhieuPhatHanh : "—"}
+            hint={nhapKy.data ? `Đã phát hành · ${nhapKy.data.total} phiếu nháp chưa tính` : undefined}
           />
           <KpiCard
             label="Tổng phải thu"
-            value={hocPhiKy.data ? formatVND(hocPhiKy.data.tongHop.tongTien) : "—"}
+            value={phaiThuPhatHanh !== null ? formatVND(phaiThuPhatHanh) : "—"}
             hint={
               hocPhiKy.data
-                ? `Đã thu ${formatVND(hocPhiKy.data.tongHop.daThanhToan)} · không tính phiếu đã hủy`
+                ? `Đã thu ${formatVND(hocPhiKy.data.tongHop.daThanhToan)} · không tính phiếu nháp và phiếu đã hủy`
                 : undefined
             }
           />
           <KpiCard
             label="Bảng thù lao"
-            value={thuLaoKy.data ? thuLaoKy.data.total : "—"}
+            value={soBangChot !== null ? soBangChot : "—"}
+            hint={thuLaoNhapKy.data ? `Đã chốt · ${thuLaoNhapKy.data.total} bảng nháp chưa tính` : undefined}
           />
           <KpiCard
             label="Tổng thực nhận"
-            value={thuLaoKy.data ? formatVND(thuLaoKy.data.tongHop.thucNhan) : "—"}
+            value={thucNhanChot !== null ? formatVND(thucNhanChot) : "—"}
+            hint="Các bảng đã chốt, không tính bảng nháp"
           />
         </div>
       </section>
 
-      <XemTruocPhieuNhap ky={ky} />
+      <XemTruocPhieuNhap key={ky} ky={ky} />
 
       <Card
         title="Quy tắc tính tiền (Bảng 18)"

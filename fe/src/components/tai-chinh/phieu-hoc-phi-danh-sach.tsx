@@ -88,7 +88,27 @@ export function PhieuHocPhiDanhSach() {
     },
     { query: { placeholderData: keepPreviousData } },
   );
-  const tongHop = tongKy.data?.tongHop;
+  // Phiếu NHAP chưa phát hành: không tính vào Tổng phát hành / Chờ thanh toán.
+  const nhapKy = useBillingFindAll(
+    {
+      page: 1,
+      pageSize: 1,
+      kyThang: ky || undefined,
+      search: search || undefined,
+      trangThai: TrangThaiPhieuHocPhi.NHAP,
+    },
+    { query: { placeholderData: keepPreviousData } },
+  );
+  const tongHopGoc = tongKy.data?.tongHop;
+  const tongHop =
+    tongHopGoc && nhapKy.data
+      ? {
+          ...tongHopGoc,
+          tongTien: tongHopGoc.tongTien - nhapKy.data.tongHop.tongTien,
+          conNo: tongHopGoc.conNo - nhapKy.data.tongHop.conNo,
+        }
+      : undefined;
+  const soPhieuPhatHanh = tongKy.data && nhapKy.data ? tongKy.data.total - nhapKy.data.total : undefined;
   const conNoQuaHan = quaHanKy.data?.tongHop.conNo;
   const choThanhToan =
     tongHop && conNoQuaHan !== undefined ? Math.max(0, tongHop.conNo - conNoQuaHan) : null;
@@ -227,8 +247,8 @@ export function PhieuHocPhiDanhSach() {
           label="Tổng phát hành"
           value={tongHop ? formatVND(tongHop.tongTien) : "—"}
           hint={
-            tongKy.data
-              ? `${tongKy.data.total} phiếu${ky ? ` · ${formatKyThang(ky)}` : ""} · không tính phiếu đã hủy`
+            soPhieuPhatHanh !== undefined
+              ? `${soPhieuPhatHanh} phiếu${ky ? ` · ${formatKyThang(ky)}` : ""} · không tính phiếu nháp và phiếu đã hủy`
               : undefined
           }
         />

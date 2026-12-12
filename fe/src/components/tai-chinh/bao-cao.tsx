@@ -65,16 +65,30 @@ export function BaoCaoTaiChinh() {
       getBillingFindAllQueryOptions({ kyThang: k, page: 1, pageSize: 1 }, { query: { staleTime: 30_000 } }),
     ),
   });
-  const duLieuBieuDo = cacKy.map((k, i) => {
+  // Phiếu nháp chưa phát hành nên không phải doanh thu dự kiến: trừ ra khỏi tổng từng kỳ.
+  const nhapTheoKy = useQueries({
+    queries: cacKy.map((k) =>
+      getBillingFindAllQueryOptions(
+        { kyThang: k, trangThai: TrangThaiPhieuHocPhi.NHAP, page: 1, pageSize: 1 },
+        { query: { staleTime: 30_000 } },
+      ),
+    ),
+  });
+  const tongHopKy = (i: number) => {
     const t = theoKy[i]?.data?.tongHop;
+    const n = nhapTheoKy[i]?.data?.tongHop;
+    return t && n ? { tongTien: t.tongTien - n.tongTien, daThanhToan: t.daThanhToan } : undefined;
+  };
+  const duLieuBieuDo = cacKy.map((k, i) => {
+    const t = tongHopKy(i);
     return {
       ky: `T${Number(k.slice(5, 7))}`,
       daGhiNhan: t ? trieu(t.daThanhToan) : 0,
       duKien: t ? trieu(t.tongTien) : 0,
     };
   });
-  const kyHienTai = theoKy[SO_KY - 1]?.data?.tongHop;
-  const kyTruoc = theoKy[SO_KY - 2]?.data?.tongHop;
+  const kyHienTai = tongHopKy(SO_KY - 1);
+  const kyTruoc = tongHopKy(SO_KY - 2);
   const tangTruong =
     kyHienTai && kyTruoc && kyTruoc.tongTien > 0
       ? ((kyHienTai.tongTien - kyTruoc.tongTien) / kyTruoc.tongTien) * 100
@@ -125,15 +139,25 @@ export function BaoCaoTaiChinh() {
     { kyThang: ky, page: 1, pageSize: SO_PHIEU_MON },
     { query: { enabled: san, placeholderData: keepPreviousData } },
   );
+  // Chỉ phiếu đã phát hành mới là doanh thu: bỏ phiếu nháp và phiếu đã hủy.
+  const phieuHopLe = (phieuKy.data?.items ?? []).filter(
+    (p) => p.trangThai !== TrangThaiPhieuHocPhi.DA_HUY && p.trangThai !== TrangThaiPhieuHocPhi.NHAP,
+  );
   const chiTietPhieu = useQueries({
-    queries: (phieuKy.data?.items ?? []).map((p) =>
+    queries: phieuHopLe.map((p) =>
       getBillingFindOneQueryOptions(p.id, { query: { staleTime: 60_000 } }),
     ),
   });
   const theoMon = (() => {
     const map = new Map<string, { lop: Set<number>; buoi: number; tien: number }>();
     for (const q of chiTietPhieu) {
-      for (const d of q.data?.chiTiet ?? []) {
+      if (
+        !q.data ||
+        q.data.trangThai === TrangThaiPhieuHocPhi.DA_HUY ||
+        q.data.trangThai === TrangThaiPhieuHocPhi.NHAP
+      )
+        continue;
+      for (const d of q.data.chiTiet) {
         const m = map.get(d.lopHoc.tenMonHoc) ?? { lop: new Set<number>(), buoi: 0, tien: 0 };
         m.lop.add(d.lopHoc.id);
         m.buoi += d.soBuoiCoMat + d.soBuoiVangKhongPhep;
@@ -153,8 +177,8 @@ export function BaoCaoTaiChinh() {
       ["Kỳ", "Dự kiến (tổng phiếu)", "Đã ghi nhận (đã thu)"],
       cacKy.map((k, i) => [
         formatKyThang(k),
-        theoKy[i]?.data?.tongHop.tongTien ?? "",
-        theoKy[i]?.data?.tongHop.daThanhToan ?? "",
+        tongHopKy(i)?.tongTien ?? "",
+        tongHopKy(i)?.daThanhToan ?? "",
       ]),
     );
 
@@ -169,7 +193,7 @@ export function BaoCaoTaiChinh() {
               <Printer className="h-4 w-4" aria-hidden="true" />
               Tải báo cáo PDF
             </Button>
-            <Button variant="secondary" onClick={xuat} disabled={!theoKy.every((q) => q.data)}>
+            <Button variant="secondary" onClick={xuat} disabled={!theoKy.every((q) => q.data) || !nhapTheoKy.every((q) => q.data)}>
               <Download className="h-4 w-4" aria-hidden="true" />
               Xuất dữ liệu Excel
             </Button>
@@ -180,7 +204,7 @@ export function BaoCaoTaiChinh() {
       <div className="grid gap-3 rounded-[12px] border border-[#dce4eb] bg-white p-4 sm:grid-cols-[220px_1fr] sm:items-end print:hidden">
         <KyThangSelect label="Kỳ báo cáo" value={ky} onChange={setKyChon} homNay={homNay} />
         <p className="text-xs leading-[18px] text-[#52677d]">
-          Biểu đồ hiển thị {SO_KY} kỳ liên tiếp kết thúc ở kỳ đang chọn; không tính phiếu đã hủy.
+          Biểu đồ hiển thị {SO_KY} kỳ liên tiếp kết thúc ở kỳ đang chọn; không tính phiếu nháp và phiếu đã hủy.
         </p>
       </div>
 
@@ -288,7 +312,7 @@ export function BaoCaoTaiChinh() {
 
       <Card
         title={`Theo môn học · ${ky ? formatKyThang(ky) : ""}`}
-        description={`Tổng hợp từ ${chiTietPhieu.length} phiếu đầu tiên của kỳ${
+        description={`Tổng hợp từ ${phieuHopLe.length} phiếu đầu tiên của kỳ${
           phieuKy.data && phieuKy.data.total > SO_PHIEU_MON ? ` (kỳ có ${phieuKy.data.total} phiếu)` : ""
         }`}
         bodyClassName="p-0"
