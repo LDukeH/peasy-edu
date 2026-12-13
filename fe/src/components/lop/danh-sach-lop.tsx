@@ -19,8 +19,10 @@ import {
   type LopTab,
   type TrangThaiLop,
 } from "@/lib/lop/data";
-import { resetLopData, useLopList } from "@/lib/lop/store";
+import { useLopApiList } from "@/lib/lop/api";
+import { resetLopData } from "@/lib/lop/store";
 import { resetMockData } from "@/lib/yeu-cau/store";
+import { isMockingEnabled } from "@/mocks/init";
 
 const TABS: Array<{ key: LopTab; label: string }> = [
   { key: "ALL", label: "Tất cả" },
@@ -67,8 +69,7 @@ function FilterSelect({
 
 /** Điều phối · Danh sách lớp học. */
 export function DanhSachLop() {
-  // → BE: GET /classes (lọc theo trạng thái, môn, gia sư, từ khoá + phân trang)
-  const all = useLopList();
+  const { lop: all } = useLopApiList();
   const [tab, setTab] = useState<LopTab>("ALL");
   const [q, setQ] = useState("");
   const [mon, setMon] = useState("");
@@ -101,11 +102,16 @@ export function DanhSachLop() {
 
   const moiNhat = sorted.find((l) => l.nguonYeuCau);
 
+  const countTab = (t: LopTab) => {
+    if (isMockingEnabled) return demLopTheoTab(all, t);
+    return all.filter((l) => khopTab(l.trangThai, t)).length;
+  };
+
   const kpi = [
-    { label: "Đang hoạt động", value: demLopTheoTab(all, "DANG_HOC"), note: "32 lớp mới trong tháng", accent: true },
-    { label: "Học thử", value: demLopTheoTab(all, "HOC_THU"), note: "Chờ kết quả học thử" },
-    { label: "Tạm dừng", value: demLopTheoTab(all, "TAM_DUNG"), note: "4 lớp có ngày học lại" },
-    { label: "Đã kết thúc / hủy", value: demLopTheoTab(all, "KET_THUC"), note: "Trong năm học 2026–2027", accent: true },
+    { label: "Đang hoạt động", value: countTab("DANG_HOC"), note: "32 lớp mới trong tháng", accent: true },
+    { label: "Học thử", value: countTab("HOC_THU"), note: "Chờ kết quả học thử" },
+    { label: "Tạm dừng", value: countTab("TAM_DUNG"), note: "4 lớp có ngày học lại" },
+    { label: "Đã kết thúc / hủy", value: countTab("KET_THUC"), note: "Trong năm học 2026–2027", accent: true },
   ];
 
   return (

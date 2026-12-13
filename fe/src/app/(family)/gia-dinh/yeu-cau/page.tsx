@@ -8,24 +8,25 @@ import { Badge, RequestStatusBadge } from "@/components/ui/badge";
 import { buttonClasses } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { useAuthSession } from "@/hooks/use-auth-session";
+import { useRequestsApiList } from "@/lib/yeu-cau/api";
 import {
   formatBudgetPerSession,
   formatKhungGioFromSlotsOrStrings,
 } from "@/lib/yeu-cau/data";
-import {
-  TAI_KHOAN_GIA_DINH,
-  useStoreReady,
-  useYeuCauList,
-} from "@/lib/yeu-cau/store";
+import { TAI_KHOAN_GIA_DINH, useStoreReady } from "@/lib/yeu-cau/store";
+import { isMockingEnabled } from "@/mocks/init";
 
 export default function GiaDinhDanhSachYeuCauPage() {
   const ready = useStoreReady();
   const { user } = useAuthSession();
   const parentCode = user?.maDoiTuong ?? TAI_KHOAN_GIA_DINH.ma;
+  const { yeuCau, isLoading } = useRequestsApiList({ isStaff: false });
 
-  const list = useYeuCauList().filter((r) => r.phuHuynhMa === parentCode);
+  const list = isMockingEnabled
+    ? yeuCau.filter((r) => r.phuHuynhMa === parentCode)
+    : yeuCau;
 
-  if (!ready) {
+  if (isMockingEnabled ? !ready : isLoading) {
     return <LoadingSkeleton variant="table-row" count={3} />;
   }
 

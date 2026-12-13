@@ -4,13 +4,20 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Ban, CheckCircle2, X } from "lucide-react";
-import { CapHoc } from "@/api/generated/model";
+import { useQueryClient } from "@tanstack/react-query";
+import { CapHoc, TrangThaiCapNhatYeuCau } from "@/api/generated/model";
+import {
+  getRequestsFindAllQueryKey,
+  getRequestsFindOneQueryKey,
+  useRequestsUpdateStatus,
+} from "@/api/generated/peasyApi";
 import { LoadingSkeleton } from "@/components/common/loading-skeleton";
 import { RequestStatusBadge } from "@/components/ui/badge";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/modal";
 import { PageHeader } from "@/components/ui/page-header";
-import { useHocThu } from "@/lib/lop/store";
+import { extractApiError } from "@/lib/api-error";
+import { useClassForRequest } from "@/lib/lop/api";
 import { QuyTrinhStepper } from "@/components/yeu-cau/quy-trinh-stepper";
 import { useAuthSession } from "@/hooks/use-auth-session";
 import { cn } from "@/lib/utils";
@@ -22,15 +29,16 @@ import {
   tenDieuPhoiVien,
   type TrangThaiYeuCau,
 } from "@/lib/yeu-cau/data";
+import { useRequestDetailByMa, type YeuCauApiRecord } from "@/lib/yeu-cau/api";
 import {
   TAI_KHOAN_GIA_DINH,
   fmtIsoDate,
   huyYeuCau,
   useStoreReady,
-  useYeuCau,
   type YeuCauForm,
   type YeuCauRecord,
 } from "@/lib/yeu-cau/store";
+import { isMockingEnabled } from "@/mocks/init";
 
 function Fact({ label, value }: { label: string; value: React.ReactNode }) {
   return (
@@ -116,8 +124,10 @@ function snapshotForm(r: YeuCauRecord): YeuCauForm {
   };
 }
 
-export function DaGuiYeuCau({ record }: { record: YeuCauRecord }) {
+export function DaGuiYeuCau({ record }: { record: YeuCauApiRecord }) {
   const searchParams = useSearchParams();
+  const queryClient = useQueryClient();
+  const updateStatus = useRequestsUpdateStatus();
   const { user } = useAuthSession();
   const [bannerDismissed, setBannerDismissed] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
@@ -129,17 +139,35 @@ export function DaGuiYeuCau({ record }: { record: YeuCauRecord }) {
   const d = layChiTietYeuCau(record);
   const taiNha = y.hinhThuc === "TAI_NHA";
   const canCancel = choPhepTacDongYeuCau(record.trangThai);
-  const hocThu = useHocThu(record.ma);
+  const { hocThu } = useClassForRequest(record.ma, record.apiId);
   const guiLuc = record.guiLucText ?? record.ngayTiepNhan;
   const scheduleDisplay =
     y.khungGioSlots.length > 0 || y.khungGio.length > 0
       ? formatKhungGioFromSlotsOrStrings(y.khungGioSlots, y.khungGio)
       : d.lichMongMuon;
 
-  const handleConfirmCancel = () => {
+  const handleConfirmCancel = async () => {
     const clean = lyDoHuy.trim();
     if (!clean) {
       setLyDoError("Vui lòng nhập lý do hủy yêu cầu");
+      return;
+    }
+    if (!isMockingEnabled && record.apiId) {
+      try {
+        await updateStatus.mutateAsync({
+          id: record.apiId,
+          data: { trangThai: TrangThaiCapNhatYeuCau.HUY, lyDoHuy: clean },
+        });
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: getRequestsFindAllQueryKey() }),
+          queryClient.invalidateQueries({ queryKey: getRequestsFindOneQueryKey(record.apiId) }),
+        ]);
+        setCancelOpen(false);
+        setLyDoHuy("");
+        setLyDoError("");
+      } catch (error) {
+        setLyDoError(extractApiError(error, "Không hủy được yêu cầu. Vui lòng thử lại.").message);
+      }
       return;
     }
     huyYeuCau(record.ma, clean, user?.hoTen ?? record.phuHuynh);
@@ -343,7 +371,7 @@ export function DaGuiYeuCau({ record }: { record: YeuCauRecord }) {
             error: lyDoError,
             maxLength: 500,
           }}
-          onConfirm={handleConfirmCancel}
+          onConfirm={() => void handleConfirmCancel()}
           onClose={() => setCancelOpen(false)}
         />
       )}
@@ -373,10 +401,14 @@ function KhongTimThay({ ma }: { ma: string }) {
 export function DaGuiYeuCauTheoMa({ ma }: { ma: string }) {
   const ready = useStoreReady();
   const { user } = useAuthSession();
-  const record = useYeuCau(ma);
+  const { record, isLoading } = useRequestDetailByMa(ma, { isStaff: false });
   const parentCode = user?.maDoiTuong ?? TAI_KHOAN_GIA_DINH.ma;
 
-  if (!ready) return <LoadingSkeleton variant="detail" />;
-  if (!record || record.phuHuynhMa !== parentCode) return <KhongTimThay ma={ma} />;
+  if (isMockingEnabled ? !ready : isLoading) {
+    return <LoadingSkeleton variant="detail" />;
+  }
+  if (!record || (isMockingEnabled && record.phuHuynhMa !== parentCode)) {
+    return <KhongTimThay ma={ma} />;
+  }
   return <DaGuiYeuCau record={record} />;
 }
