@@ -968,7 +968,10 @@ describe('RequestsService', () => {
         data: { trangThai: 'HUY', lyDoTamDungHoacHuy: 'Phụ huynh đổi ý' },
       });
       expect(buoiHocTx.updateMany).toHaveBeenCalledWith({
-        where: { lopHocId: 12, trangThai: 'CHUA_DIEN_RA' },
+        where: {
+          lopHocId: 12,
+          trangThai: { in: ['CHUA_DIEN_RA', 'CHO_XAC_NHAN'] },
+        },
         data: { trangThai: 'HUY' },
       });
       expect(ghiDanhTx.update).toHaveBeenCalledWith(

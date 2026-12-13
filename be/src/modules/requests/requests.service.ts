@@ -1029,7 +1029,10 @@ export class RequestsService {
               },
             });
             await tx.buoiHoc.updateMany({
-              where: { lopHocId: lop.id, trangThai: 'CHUA_DIEN_RA' },
+              where: {
+                lopHocId: lop.id,
+                trangThai: { in: ['CHUA_DIEN_RA', 'CHO_XAC_NHAN'] },
+              },
               data: { trangThai: 'HUY' },
             });
             const ghiDanhDangHoc = await tx.ghiDanh.findMany({
