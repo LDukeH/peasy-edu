@@ -543,19 +543,16 @@ export class ClassesService {
       const laDat = dto.ketQua === KetQuaHocThu.DAT;
       const tyLeHocPhiApDung = laDat ? 100 : 0;
       const tyLeThuLaoApDung = laDat ? 100 : 50;
-      const thuLaoTinh =
-        phanCong !== null
-          ? laDat
-            ? phanCong.thuLaoMoiBuoi
-            : Math.round(phanCong.thuLaoMoiBuoi * 0.5)
-          : null;
+      // Lưu đơn giá gốc (không nhân hệ số 50%), đồng nhất với billing-calculation.service.ts
+      // nơi thanhTien dùng Math.floor((donGia * heSo) / 100).
+      const thuLaoDonGia = phanCong !== null ? phanCong.thuLaoMoiBuoi : null;
 
       await tx.buoiHoc.update({
         where: { id: buoiHocThu.id },
         data: {
           ketQuaHocThu: dto.ketQua,
-          ...(buoiHocThu.thuLaoSnapshot === null && thuLaoTinh !== null
-            ? { thuLaoSnapshot: thuLaoTinh }
+          ...(buoiHocThu.thuLaoSnapshot === null && thuLaoDonGia !== null
+            ? { thuLaoSnapshot: thuLaoDonGia }
             : {}),
           ...(buoiHocThu.kyThuLao === null
             ? { kyThuLao: kyThangTaiVietNam(buoiHocThu.thoiGianBatDau) }

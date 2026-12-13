@@ -910,5 +910,91 @@ describe('RequestsService', () => {
       ).rejects.toBeInstanceOf(ConflictException);
       expect(tx.nhatKyThayDoi.create).not.toHaveBeenCalled();
     });
+
+    it('hủy yêu cầu ở trạng thái DANG_HOC_THU tự đóng/hủy lớp HOC_THU đang mở đồng bộ', async () => {
+      const dangHocThu = {
+        ...banGhiYc,
+        trangThai: TrangThaiYeuCau.DANG_HOC_THU,
+      };
+      prisma.yeuCau.findUnique.mockResolvedValue(dangHocThu);
+      tx.yeuCau.updateMany.mockResolvedValue({ count: 1 });
+      const lopHocTx = {
+        findMany: vi.fn().mockResolvedValue([{ id: 12, ma: 'LP00012' }]),
+        update: vi.fn().mockResolvedValue({ id: 12 }),
+      };
+      const buoiHocTx = {
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      };
+      const ghiDanhTx = {
+        findMany: vi
+          .fn()
+          .mockResolvedValue([
+            { id: 31, hieuLucTuNgay: new Date('2025-01-01T00:00:00.000Z') },
+          ]),
+        update: vi.fn().mockResolvedValue({ id: 31 }),
+      };
+      const phanCongTx = {
+        findMany: vi
+          .fn()
+          .mockResolvedValue([
+            { id: 21, hieuLucTuNgay: new Date('2025-01-01T00:00:00.000Z') },
+          ]),
+        update: vi.fn().mockResolvedValue({ id: 21 }),
+      };
+      Object.assign(tx, {
+        lopHoc: lopHocTx,
+        buoiHoc: buoiHocTx,
+        ghiDanh: ghiDanhTx,
+        phanCong: phanCongTx,
+      });
+      tx.yeuCau.findUniqueOrThrow.mockResolvedValue({
+        ...dangHocThu,
+        trangThai: TrangThaiYeuCau.HUY,
+        lyDoHuy: 'Phụ huynh đổi ý',
+      });
+
+      const ketQua = await service.updateStatus(
+        1,
+        {
+          trangThai: TrangThaiCapNhatYeuCau.HUY,
+          lyDoHuy: '  Phụ huynh đổi ý  ',
+        },
+        phuHuynhUser,
+      );
+
+      expect(ketQua.trangThai).toBe(TrangThaiYeuCau.HUY);
+      expect(lopHocTx.update).toHaveBeenCalledWith({
+        where: { id: 12 },
+        data: { trangThai: 'HUY', lyDoTamDungHoacHuy: 'Phụ huynh đổi ý' },
+      });
+      expect(buoiHocTx.updateMany).toHaveBeenCalledWith({
+        where: { lopHocId: 12, trangThai: 'CHUA_DIEN_RA' },
+        data: { trangThai: 'HUY' },
+      });
+      expect(ghiDanhTx.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 31 },
+          data: expect.objectContaining({ trangThai: 'DA_ROI' }),
+        }),
+      );
+      expect(phanCongTx.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 21 },
+          data: expect.objectContaining({ lyDoKetThuc: 'Phụ huynh đổi ý' }),
+        }),
+      );
+      expect(tx.nhatKyThayDoi.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            hanhDong: 'HUY_LOP_HOC',
+            loaiDoiTuong: 'LopHoc',
+            maBanGhi: 'LP00012',
+            giaTriCu: 'HOC_THU',
+            giaTriMoi: 'HUY',
+            lyDo: 'Phụ huynh đổi ý',
+          }),
+        }),
+      );
+    });
   });
 });

@@ -191,26 +191,30 @@ export class SessionsController {
 
   @Post(':id/confirm')
   @HttpCode(HttpStatus.OK)
-  @Roles(VaiTro.PHU_HUYNH)
+  @Roles(VaiTro.PHU_HUYNH, VaiTro.DIEU_PHOI)
   @CuaMinh('BUOI_HOC')
   @ApiCookieAuth()
   @ApiParam(ID_BUOI_HOC)
   @ApiOperation({
-    summary: 'Phụ huynh xác nhận hoặc phản đối buổi học',
+    summary: 'Phụ huynh (hoặc điều phối viên xác nhận hộ) xác nhận hoặc phản đối buổi học',
     description:
-      'PHU_HUYNH gửi DA_XAC_NHAN (không kèm noiDungPhanDoi) hoặc PHAN_DOI (bắt buộc noiDungPhanDoi 5–1000 ký tự). Server tự xác định tập bản ghi XacNhanBuoiHoc(CHUA_XAC_NHAN) thuộc tài khoản phụ huynh đang đăng nhập trên buổi :id và cập nhật nguyên tử. Không có mã lỗi 404 vì OwnershipGuard trả 403 cả khi ID không tồn tại.',
+      'PHU_HUYNH hoặc DIEU_PHOI (xác nhận hộ) gửi DA_XAC_NHAN (không kèm noiDungPhanDoi) hoặc PHAN_DOI (bắt buộc noiDungPhanDoi 5–1000 ký tự). Với PHU_HUYNH, server tự xác định tập bản ghi XacNhanBuoiHoc(CHUA_XAC_NHAN) thuộc tài khoản đang đăng nhập (truyền nguoiThanhToanId trả 400; ID không tồn tại trả 403 do OwnershipGuard). Với DIEU_PHOI, có thể truyền nguoiThanhToanId hoặc bỏ trống để cập nhật mọi bản ghi CHUA_XAC_NHAN của buổi :id (ID không tồn tại trả 404).',
   })
   @ApiOkResponse({ type: SessionDetailDto })
   @ApiBadRequestResponse({
     type: ErrorResponseDto,
     description:
-      'ID hoặc dữ liệu không hợp lệ; PHAN_DOI thiếu noiDungPhanDoi hoặc DA_XAC_NHAN gửi kèm noiDungPhanDoi',
+      'ID hoặc dữ liệu không hợp lệ; PHAN_DOI thiếu noiDungPhanDoi, DA_XAC_NHAN gửi kèm noiDungPhanDoi, hoặc PHU_HUYNH truyền nguoiThanhToanId',
   })
   @ApiUnauthorizedResponse(CHUA_DANG_NHAP)
   @ApiForbiddenResponse({
     type: ErrorResponseDto,
     description:
-      'Không phải PHU_HUYNH hoặc buổi học không thuộc quyền sở hữu (kể cả ID không tồn tại)',
+      'Không phải PHU_HUYNH/DIEU_PHOI, hoặc buổi học không thuộc quyền sở hữu của PHU_HUYNH (kể cả ID không tồn tại)',
+  })
+  @ApiNotFoundResponse({
+    type: ErrorResponseDto,
+    description: 'Không tìm thấy buổi học (áp dụng khi DIEU_PHOI thao tác)',
   })
   @ApiConflictResponse({
     type: ErrorResponseDto,

@@ -868,6 +868,15 @@ export class SessionsService {
     dto: ConfirmSessionDto,
     user: AuthUser,
   ): Promise<SessionDetailDto> {
+    if (
+      user.vaiTro === VaiTro.PHU_HUYNH &&
+      dto.nguoiThanhToanId !== undefined
+    ) {
+      throw new BadRequestException(
+        'Phụ huynh không được truyền nguoiThanhToanId',
+      );
+    }
+
     const bayGio = new Date();
     // Commit chuyển đổi quá hạn 48h trước $transaction để không bị rollback khi ném 409.
     await this.tuDongXacNhanQuaHan48Gio(this.prisma, bayGio, id);
@@ -904,7 +913,11 @@ export class SessionsService {
         where: {
           buoiHocId: id,
           trangThai: 'CHUA_XAC_NHAN',
-          nguoiThanhToan: nguoiThanhToanCuaMinh(user.id),
+          ...(user.vaiTro === VaiTro.PHU_HUYNH
+            ? { nguoiThanhToan: nguoiThanhToanCuaMinh(user.id) }
+            : dto.nguoiThanhToanId !== undefined
+              ? { nguoiThanhToanId: dto.nguoiThanhToanId }
+              : {}),
         },
         select: { id: true, nguoiThanhToanId: true },
       });

@@ -26,6 +26,14 @@ export const TRANG_THAI_DUOC_SUA_NHU_CAU: readonly TrangThaiYeuCau[] = [
   TrangThaiYeuCau.DANG_TIM_GS,
 ];
 
+export const TRANG_THAI_DUOC_HUY: readonly TrangThaiYeuCau[] = [
+  TrangThaiYeuCau.MOI,
+  TrangThaiYeuCau.DA_TU_VAN,
+  TrangThaiYeuCau.DANG_TIM_GS,
+  TrangThaiYeuCau.DA_DE_XUAT,
+  TrangThaiYeuCau.DANG_HOC_THU,
+];
+
 /**
  * Kiểm tra môn học đang dùng, áp dụng đúng cấp học, và tuân thủ TT 29/2024:
  * nếu yêu cầu hoặc bất kỳ học viên nào thuộc cấp Tiểu học thì chỉ được chọn nhóm NANG_KHIEU_KY_NANG.
@@ -72,9 +80,10 @@ export function kiemTraDiaChiHoc(
 }
 
 /**
- * Ma trận chuyển trạng thái giai đoạn đầu:
- * - DIEU_PHOI: MOI → DA_TU_VAN, DA_TU_VAN → DANG_TIM_GS, {MOI, DA_TU_VAN, DANG_TIM_GS} → HUY
- * - PHU_HUYNH: chỉ {MOI, DA_TU_VAN, DANG_TIM_GS} → HUY; cố chuyển đích khác → 403
+ * Ma trận chuyển trạng thái yêu cầu:
+ * - DIEU_PHOI: MOI → DA_TU_VAN, DA_TU_VAN → DANG_TIM_GS,
+ *   {MOI, DA_TU_VAN, DANG_TIM_GS, DA_DE_XUAT, DANG_HOC_THU} → HUY
+ * - PHU_HUYNH: chỉ {MOI, DA_TU_VAN, DANG_TIM_GS, DA_DE_XUAT, DANG_HOC_THU} → HUY; cố chuyển đích khác → 403
  */
 export function kiemTraChuyenTrangThai(
   vaiTro: VaiTro,
@@ -88,7 +97,7 @@ export function kiemTraChuyenTrangThai(
   }
 
   if (dich === TrangThaiCapNhatYeuCau.HUY) {
-    if (!TRANG_THAI_DUOC_SUA_NHU_CAU.includes(hienTai)) {
+    if (!TRANG_THAI_DUOC_HUY.includes(hienTai)) {
       throw new ConflictException(
         `Không thể hủy yêu cầu đang ở trạng thái ${hienTai}`,
       );

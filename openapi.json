@@ -2489,7 +2489,7 @@
     },
     "/api/requests/submit": {
       "post": {
-        "description": "Hai nhánh PHU_HUYNH và BAN_THAN (từ đủ 18 tuổi). Tạo nguyên tử hồ sơ, tài khoản quyền PHU_HUYNH và YC MOI; không tự đăng nhập, không trả token/cookie. SĐT là tên đăng nhập. Trùng tài khoản hoặc hồ sơ PH trả 409, yêu cầu đăng nhập hoặc liên hệ trung tâm; không tự ghép theo SĐT. Mỗi YC một môn, 1–4 HV cùng người thanh toán và địa điểm; BAN_THAN chỉ một HV và không tạo PH giả. Kênh WEBSITE, server chọn NV DIEU_PHOI hoạt động có id nhỏ nhất; không có NV trả 409 và không tạo dở dữ liệu. Ghi thời điểm/đồng thuận PH; BAN_THAN ghi sự kiện đồng thuận vào NhatKyThayDoi hiện có.",
+        "description": "Hai nhánh PHU_HUYNH và BAN_THAN (từ đủ 18 tuổi). Tạo nguyên tử hồ sơ, tài khoản quyền PHU_HUYNH và YC MOI; không tự đăng nhập, không trả token/cookie. SĐT là tên đăng nhập. Trùng tài khoản hoặc hồ sơ PH trả 409, yêu cầu đăng nhập hoặc liên hệ trung tâm; không tự ghép theo SĐT. Mỗi YC một môn, 1–4 HV cùng người thanh toán và địa điểm; BAN_THAN chỉ một HV và không tạo PH giả. Kênh WEBSITE, nhanVienPhuTrachId = null (chờ điều phối viên nhận xử lý). Ghi thời điểm/đồng thuận PH; BAN_THAN ghi sự kiện đồng thuận vào NhatKyThayDoi hiện có.",
         "operationId": "requests_submit",
         "parameters": [],
         "requestBody": {
@@ -2552,7 +2552,7 @@
     },
     "/api/requests": {
       "post": {
-        "description": "Người thanh toán trỏ đúng một PH hoặc HV tự đại diện; tất cả 1–4 hocVienIds không trùng, cùng người thanh toán. Tự đại diện chỉ chọn chính mình. PH chỉ dùng hồ sơ sở hữu; gửi NV/kênh tiếp nhận trả 403. PH được server gán kênh WEBSITE và NV DIEU_PHOI hoạt động id nhỏ nhất; không có NV trả 409. NV nhập hộ phải ghi kênh, có thể chọn NV hợp lệ hoặc mặc định chính mình. Server sinh YCxxxxx, ngày tiếp nhận và trạng thái MOI.",
+        "description": "Người thanh toán trỏ đúng một PH hoặc HV tự đại diện; tất cả 1–4 hocVienIds không trùng, cùng người thanh toán. Tự đại diện chỉ chọn chính mình. PH chỉ dùng hồ sơ sở hữu; gửi NV/kênh tiếp nhận trả 403. PH được server gán kênh WEBSITE và nhanVienPhuTrachId = null (chờ điều phối viên nhận xử lý). NV nhập hộ phải ghi kênh, có thể chọn NV hợp lệ hoặc mặc định chính mình. Server sinh YCxxxxx, ngày tiếp nhận và trạng thái MOI.",
         "operationId": "requests_create",
         "parameters": [],
         "requestBody": {
@@ -2957,7 +2957,7 @@
     },
     "/api/requests/{id}/status": {
       "patch": {
-        "description": "DIEU_PHOI: MOI → DA_TU_VAN → DANG_TIM_GS; DIEU_PHOI hoặc PH sở hữu: từ bất kỳ trạng thái nào trong ba trạng thái đầu → HUY, bắt buộc lý do. PH chuyển tiến trả 403. Đích chỉ DA_TU_VAN/DANG_TIM_GS/HUY; enum sai hoặc lý do không hợp lệ trả 400. Nhảy bước, chuyển ngược, lặp chính trạng thái, mở lại HUY hoặc nguồn DA_DE_XUAT/DANG_HOC_THU/THANH_CONG/HUY trả 409. Auth/quyền sở hữu kiểm tra trước chuyển trạng thái; thay đổi được ghi nhật ký.",
+        "description": "DIEU_PHOI: MOI → DA_TU_VAN → DANG_TIM_GS; DIEU_PHOI hoặc PH sở hữu: từ bất kỳ trạng thái đang xử lý nào (MOI, DA_TU_VAN, DANG_TIM_GS, DA_DE_XUAT, DANG_HOC_THU) → HUY, bắt buộc lý do (nếu đang có lớp HOC_THU mở sẽ tự hủy đồng bộ). PH chuyển tiến trả 403. Đích chỉ DA_TU_VAN/DANG_TIM_GS/HUY; enum sai hoặc lý do không hợp lệ trả 400. Nhảy bước, chuyển ngược, lặp chính trạng thái, mở lại HUY hoặc nguồn THANH_CONG/HUY trả 409. Auth/quyền sở hữu kiểm tra trước chuyển trạng thái; thay đổi được ghi nhật ký.",
         "operationId": "requests_updateStatus",
         "parameters": [
           {
@@ -4906,7 +4906,7 @@
     },
     "/api/sessions/{id}/confirm": {
       "post": {
-        "description": "PHU_HUYNH gửi DA_XAC_NHAN (không kèm noiDungPhanDoi) hoặc PHAN_DOI (bắt buộc noiDungPhanDoi 5–1000 ký tự). Server tự xác định tập bản ghi XacNhanBuoiHoc(CHUA_XAC_NHAN) thuộc tài khoản phụ huynh đang đăng nhập trên buổi :id và cập nhật nguyên tử. Không có mã lỗi 404 vì OwnershipGuard trả 403 cả khi ID không tồn tại.",
+        "description": "PHU_HUYNH hoặc DIEU_PHOI (xác nhận hộ) gửi DA_XAC_NHAN (không kèm noiDungPhanDoi) hoặc PHAN_DOI (bắt buộc noiDungPhanDoi 5–1000 ký tự). Với PHU_HUYNH, server tự xác định tập bản ghi XacNhanBuoiHoc(CHUA_XAC_NHAN) thuộc tài khoản đang đăng nhập (truyền nguoiThanhToanId trả 400; ID không tồn tại trả 403 do OwnershipGuard). Với DIEU_PHOI, có thể truyền nguoiThanhToanId hoặc bỏ trống để cập nhật mọi bản ghi CHUA_XAC_NHAN của buổi :id (ID không tồn tại trả 404).",
         "operationId": "sessions_confirm",
         "parameters": [
           {
@@ -4942,7 +4942,7 @@
             }
           },
           "400": {
-            "description": "ID hoặc dữ liệu không hợp lệ; PHAN_DOI thiếu noiDungPhanDoi hoặc DA_XAC_NHAN gửi kèm noiDungPhanDoi",
+            "description": "ID hoặc dữ liệu không hợp lệ; PHAN_DOI thiếu noiDungPhanDoi, DA_XAC_NHAN gửi kèm noiDungPhanDoi, hoặc PHU_HUYNH truyền nguoiThanhToanId",
             "content": {
               "application/json": {
                 "schema": {
@@ -4962,7 +4962,17 @@
             }
           },
           "403": {
-            "description": "Không phải PHU_HUYNH hoặc buổi học không thuộc quyền sở hữu (kể cả ID không tồn tại)",
+            "description": "Không phải PHU_HUYNH/DIEU_PHOI, hoặc buổi học không thuộc quyền sở hữu của PHU_HUYNH (kể cả ID không tồn tại)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy buổi học (áp dụng khi DIEU_PHOI thao tác)",
             "content": {
               "application/json": {
                 "schema": {
@@ -4987,7 +4997,7 @@
             "cookie": []
           }
         ],
-        "summary": "Phụ huynh xác nhận hoặc phản đối buổi học",
+        "summary": "Phụ huynh (hoặc điều phối viên xác nhận hộ) xác nhận hoặc phản đối buổi học",
         "tags": [
           "Sessions"
         ]
@@ -13157,6 +13167,12 @@
             "maxLength": 1000,
             "description": "Bắt buộc 5–1000 ký tự Unicode khi hanhDong = PHAN_DOI; không được gửi (kể cả null hoặc chuỗi rỗng) khi hanhDong = DA_XAC_NHAN",
             "example": "Gia sư kết thúc buổi sớm 30 phút so với lịch"
+          },
+          "nguoiThanhToanId": {
+            "type": "number",
+            "minimum": 1,
+            "description": "Chỉ dành cho DIEU_PHOI xác nhận hộ một người thanh toán cụ thể (bỏ trống để áp dụng cho mọi bản ghi CHUA_XAC_NHAN của buổi). PHU_HUYNH không được truyền trường này (trả 400).",
+            "example": 10
           }
         },
         "required": [

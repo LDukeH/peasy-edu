@@ -29,6 +29,7 @@ import { maTiepTheo, thuLaiKhiTrungMa } from '../../common/ma-nghiep-vu.js';
 import {
   type KhungGio,
   dateSangNgay,
+  homNayTaiVietNam,
   kiemTraKhungGio,
   ngaySangDate,
 } from '../../common/ngay-gio.js';
@@ -1010,6 +1011,69 @@ export class RequestsService {
             lyDo: null,
           }),
         });
+      }
+      if (laHuy && trangThaiHienTai === TrangThaiYeuCau.DANG_HOC_THU) {
+        const cacLopHocThu = await tx.lopHoc.findMany({
+          where: { yeuCauId: id, trangThai: 'HOC_THU' },
+          select: { id: true, ma: true },
+        });
+        if (cacLopHocThu.length > 0) {
+          const homNay = homNayTaiVietNam();
+          const homNayDate = ngaySangDate(homNay);
+          for (const lop of cacLopHocThu) {
+            await tx.lopHoc.update({
+              where: { id: lop.id },
+              data: {
+                trangThai: 'HUY',
+                lyDoTamDungHoacHuy: lyDoHuy,
+              },
+            });
+            await tx.buoiHoc.updateMany({
+              where: { lopHocId: lop.id, trangThai: 'CHUA_DIEN_RA' },
+              data: { trangThai: 'HUY' },
+            });
+            const ghiDanhDangHoc = await tx.ghiDanh.findMany({
+              where: { lopHocId: lop.id, trangThai: 'DANG_HOC' },
+              select: { id: true, hieuLucTuNgay: true },
+            });
+            for (const gd of ghiDanhDangHoc) {
+              const coTheDongNgay = homNay > dateSangNgay(gd.hieuLucTuNgay);
+              await tx.ghiDanh.update({
+                where: { id: gd.id },
+                data: {
+                  trangThai: 'DA_ROI',
+                  ...(coTheDongNgay ? { hieuLucDenNgay: homNayDate } : {}),
+                },
+              });
+            }
+            const phanCongDangMo = await tx.phanCong.findMany({
+              where: { lopHocId: lop.id, hieuLucDenNgay: null },
+              select: { id: true, hieuLucTuNgay: true },
+            });
+            for (const pc of phanCongDangMo) {
+              const coTheDongNgay = homNay > dateSangNgay(pc.hieuLucTuNgay);
+              await tx.phanCong.update({
+                where: { id: pc.id },
+                data: {
+                  lyDoKetThuc: lyDoHuy,
+                  ...(coTheDongNgay ? { hieuLucDenNgay: homNayDate } : {}),
+                },
+              });
+            }
+            await tx.nhatKyThayDoi.create({
+              data: taoBanGhiNhatKy({
+                taiKhoanId: user.id,
+                hanhDong: 'HUY_LOP_HOC',
+                loaiDoiTuong: 'LopHoc',
+                maBanGhi: lop.ma,
+                truong: 'trangThai',
+                giaTriCu: 'HOC_THU',
+                giaTriMoi: 'HUY',
+                lyDo: lyDoHuy,
+              }),
+            });
+          }
+        }
       }
       return tx.yeuCau.findUniqueOrThrow({
         where: { id },

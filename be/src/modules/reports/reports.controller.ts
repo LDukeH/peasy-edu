@@ -1,4 +1,4 @@
-import { Controller, Get, NotImplementedException, Query } from '@nestjs/common';
+import { Controller, Get, Query } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiCookieAuth,
@@ -13,6 +13,7 @@ import { CurrentUser, Roles } from '../../common/auth/auth.decorators.js';
 import { ErrorResponseDto } from '../../common/dto/error-response.dto.js';
 import { VaiTro } from '../../common/enums/tai-khoan.enum.js';
 import { DashboardDto, DashboardQueryDto } from './dto/dashboard.dto.js';
+import { ReportsService } from './reports.service.js';
 
 /**
  * Báo cáo tổng quan (Mục 11 – MVP chỉ 1 dashboard). Logic thuộc W4-NỀN (feat/w4-dashboard).
@@ -21,6 +22,8 @@ import { DashboardDto, DashboardQueryDto } from './dto/dashboard.dto.js';
 @ApiTags('Reports')
 @Controller('reports')
 export class ReportsController {
+  constructor(private readonly reportsService: ReportsService) {}
+
   @Get('dashboard')
   @Roles(VaiTro.QUAN_LY, VaiTro.DIEU_PHOI)
   @ApiCookieAuth()
@@ -44,11 +47,9 @@ export class ReportsController {
     description: 'Không phải vai trò QUAN_LY hoặc DIEU_PHOI',
   })
   getDashboard(
-    @Query() _query: DashboardQueryDto,
-    @CurrentUser() _user: AuthUser,
-  ): DashboardDto {
-    throw new NotImplementedException(
-      'Chưa cài đặt – logic thuộc task W4-NỀN',
-    );
+    @Query() query: DashboardQueryDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<DashboardDto> {
+    return this.reportsService.getDashboard(query, user);
   }
 }
