@@ -61,6 +61,10 @@ function createPrismaMock() {
     yeuCau: {
       count: vi.fn().mockResolvedValue(0),
     },
+    loiMoiKetNoi: {
+      updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+      count: vi.fn().mockResolvedValue(0),
+    },
   };
   return prisma;
 }
@@ -106,6 +110,10 @@ describe('ReportsService', () => {
       order.push('sync:phieuQuaHan');
       return { count: 1 };
     });
+    prisma.loiMoiKetNoi.updateMany.mockImplementation(async () => {
+      order.push('sync:loiMoiKetNoi');
+      return { count: 2 };
+    });
     prisma.hocVien.count.mockImplementation(async () => {
       order.push('count:hocVien');
       return 10;
@@ -146,10 +154,19 @@ describe('ReportsService', () => {
       data: { trangThai: 'QUA_HAN' },
     });
 
+    expect(prisma.loiMoiKetNoi.updateMany).toHaveBeenCalledWith({
+      where: {
+        trangThai: 'DA_GUI',
+        hanPhanHoi: { lte: bayGio },
+      },
+      data: { trangThai: 'HET_HAN' },
+    });
+
     const idxCount = order.indexOf('count:hocVien');
     expect(order.indexOf('sync:buoiHoc')).toBeLessThan(idxCount);
     expect(order.indexOf('sync:xacNhan')).toBeLessThan(idxCount);
     expect(order.indexOf('sync:phieuQuaHan')).toBeLessThan(idxCount);
+    expect(order.indexOf('sync:loiMoiKetNoi')).toBeLessThan(idxCount);
   });
 
   it('DIEU_PHOI nhận đủ nghiepVu và taiChinh = null (không truy vấn tài chính)', async () => {
@@ -164,6 +181,10 @@ describe('ReportsService', () => {
       .mockResolvedValueOnce(1) // CHO_XAC_NHAN
       .mockResolvedValueOnce(5) // DA_DIEN_RA + CHUA_XAC_NHAN
       .mockResolvedValueOnce(2); // PHAN_DOI
+    prisma.loiMoiKetNoi.count
+      .mockResolvedValueOnce(4) // daMoKhoaTrongKy
+      .mockResolvedValueOnce(11) // tongDaMoKhoa
+      .mockResolvedValueOnce(3); // dangChoPhanHoi
 
     const service = new ReportsService(prisma as unknown as PrismaService);
     const bayGio = new Date('2026-12-07T08:30:00.000Z');
@@ -186,8 +207,22 @@ describe('ReportsService', () => {
         soBuoiChoGiaSuCapNhat: 1,
         soBuoiChoPhuHuynhXacNhan: 5,
         soBuoiPhanDoi: 2,
+        ketNoiTrucTiep: {
+          daMoKhoaTrongKy: 4,
+          tongDaMoKhoa: 11,
+          dangChoPhanHoi: 3,
+        },
       },
       taiChinh: null,
+    });
+    expect(prisma.loiMoiKetNoi.count).toHaveBeenNthCalledWith(1, {
+      where: {
+        trangThai: 'DONG_Y',
+        thoiDiemMoKhoa: {
+          gte: dauNgayVietNam('2026-11-01'),
+          lt: dauNgayVietNam('2026-12-01'),
+        },
+      },
     });
     expect(prisma.phieuHocPhi.groupBy).not.toHaveBeenCalled();
     expect(prisma.phieuThu.findMany).not.toHaveBeenCalled();

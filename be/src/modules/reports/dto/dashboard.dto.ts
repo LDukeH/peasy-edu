@@ -34,7 +34,33 @@ export class DashboardQueryDto {
   soThang?: number = SO_THANG_BIEU_DO_MAC_DINH;
 }
 
-/** Số liệu vận hành tại thời điểm xem (không phụ thuộc kyThang). */
+/** Số liệu kết nối trực tiếp (tách riêng khỏi lớp học và tài chính). */
+export class DashboardDirectConnectionsDto {
+  @ApiProperty({
+    type: 'integer',
+    description:
+      'Số lượt kết nối trực tiếp đã mở khóa (DONG_Y) trong kỳ kyThang theo giờ Việt Nam',
+    example: 6,
+  })
+  daMoKhoaTrongKy: number;
+
+  @ApiProperty({
+    type: 'integer',
+    description: 'Tổng số lượt kết nối trực tiếp đã mở khóa lũy kế',
+    example: 14,
+  })
+  tongDaMoKhoa: number;
+
+  @ApiProperty({
+    type: 'integer',
+    description:
+      'Số lời mời kết nối trực tiếp đang ở trạng thái DA_GUI (chưa quá hạn 48h)',
+    example: 3,
+  })
+  dangChoPhanHoi: number;
+}
+
+/** Số liệu vận hành tại thời điểm xem (trừ daMoKhoaTrongKy tính theo kyThang). */
 export class DashboardOperationsDto {
   @ApiProperty({
     type: 'integer',
@@ -94,6 +120,13 @@ export class DashboardOperationsDto {
     example: 1,
   })
   soBuoiPhanDoi: number;
+
+  @ApiProperty({
+    type: DashboardDirectConnectionsDto,
+    description:
+      'Số liệu kết nối trực tiếp ngoài hệ thống lớp học (tách riêng khỏi tài chính)',
+  })
+  ketNoiTrucTiep: DashboardDirectConnectionsDto;
 }
 
 /** Một điểm trên biểu đồ doanh thu phát sinh và thực thu theo tháng. */
