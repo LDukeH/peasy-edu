@@ -20,6 +20,7 @@ import {
 } from "@/api/generated/model";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
+import { extractApiError } from "@/lib/api-error";
 import { formatVND } from "@/lib/utils";
 import {
   DAY_COLUMNS,
@@ -67,6 +68,8 @@ function TutorProfileEditForm({ tutor }: { tutor: TutorDetailDto }) {
   // Form states initialized from tutor
   const [phone, setPhone] = useState(tutor.soDienThoai);
   const [email, setEmail] = useState(tutor.email);
+  const [zalo, setZalo] = useState(tutor.zalo ?? "");
+  const [choPhepTuKetNoi, setChoPhepTuKetNoi] = useState(tutor.choPhepTuKetNoi ?? true);
   const [areasText, setAreasText] = useState(tutor.khuVucNhanDay.join(" · "));
   const [teachingMode, setTeachingMode] = useState<HinhThucDay>(tutor.hinhThucDay);
   const [bio, setBio] = useState(tutor.gioiThieu ?? "");
@@ -169,6 +172,8 @@ function TutorProfileEditForm({ tutor }: { tutor: TutorDetailDto }) {
         data: {
           soDienThoai: phone.replace(/\s+/g, ""),
           email: email.trim(),
+          zalo: zalo.trim() ? zalo.trim() : null,
+          choPhepTuKetNoi,
           hinhThucDay: teachingMode,
           khuVucNhanDay: parsedAreas.length > 0 ? parsedAreas : ["Bình Thạnh"],
           gioiThieu: bio.trim(),
@@ -183,7 +188,14 @@ function TutorProfileEditForm({ tutor }: { tutor: TutorDetailDto }) {
       });
 
       await queryClient.invalidateQueries({ queryKey: getTutorsFindMeQueryKey() });
-    } catch {
+    } catch (err) {
+      if (!isMockingEnabled) {
+        setSaveNotice({
+          tone: "error",
+          message: extractApiError(err, "Không thể lưu thay đổi hồ sơ. Vui lòng thử lại.").message,
+        });
+        return;
+      }
       // Graceful fallback for mock/demo mode
     }
 
@@ -248,6 +260,21 @@ function TutorProfileEditForm({ tutor }: { tutor: TutorDetailDto }) {
               </div>
 
               <div className="space-y-1.5">
+                <label htmlFor="tutor-zalo-input" className="text-xs font-medium text-[#52677d]">
+                  Zalo (tùy chọn)
+                </label>
+                <input
+                  id="tutor-zalo-input"
+                  type="text"
+                  maxLength={50}
+                  value={zalo}
+                  onChange={(e) => setZalo(e.target.value)}
+                  placeholder="Số Zalo hoặc tên hiển thị"
+                  className="w-full h-10 rounded-lg border border-[#dce4eb] bg-white px-3 text-sm text-[#10213a] focus:outline-none focus:ring-2 focus:ring-[#116f7c]/20 focus:border-[#116f7c]"
+                />
+              </div>
+
+              <div className="space-y-1.5 sm:col-span-2">
                 <label className="text-xs font-medium text-[#52677d]">Khu vực nhận lớp</label>
                 <input
                   type="text"
@@ -485,6 +512,61 @@ function TutorProfileEditForm({ tutor }: { tutor: TutorDetailDto }) {
             <p className="text-xs text-[#52677d] leading-relaxed">
               Mức thù lao cụ thể được trung tâm thống nhất trong từng lời mời nhận lớp.
             </p>
+
+            {/* Toggle switch choPhepTuKetNoi */}
+            <div
+              className={cn(
+                "rounded-[10px] border p-3.5 space-y-2.5 transition-colors",
+                choPhepTuKetNoi
+                  ? "border-[#116f7c] bg-[#eef8f9]/60"
+                  : "border-[#dce4eb] bg-[#f5f8fa]",
+              )}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <label
+                  htmlFor="toggle-tu-ket-noi"
+                  className="text-xs font-semibold leading-5 text-[#172b4d] cursor-pointer"
+                >
+                  Cho phép phụ huynh/học viên tự kết nối trực tiếp
+                </label>
+                <button
+                  id="toggle-tu-ket-noi"
+                  type="button"
+                  role="switch"
+                  aria-checked={choPhepTuKetNoi}
+                  onClick={() => setChoPhepTuKetNoi((prev) => !prev)}
+                  className={cn(
+                    "relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#116f7c]/30",
+                    choPhepTuKetNoi ? "bg-[#116f7c]" : "bg-[#cbd5e1]",
+                  )}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "inline-block h-4.5 w-4.5 transform rounded-full bg-white shadow-xs transition-transform",
+                      choPhepTuKetNoi ? "translate-x-5.5" : "translate-x-1",
+                    )}
+                  />
+                </button>
+              </div>
+
+              {choPhepTuKetNoi ? (
+                <p className="flex items-center gap-1.5 text-xs font-semibold text-[#116f7c]">
+                  <span className="h-2 w-2 shrink-0 rounded-full bg-[#116f7c]" aria-hidden="true" />
+                  Đang mở nhận kết nối trực tiếp
+                </p>
+              ) : (
+                <span className="inline-flex items-center rounded-full bg-[#eef2f6] px-2.5 py-0.5 text-xs font-semibold text-[#52677d]">
+                  Đang ẩn khỏi mục Tìm gia sư
+                </span>
+              )}
+
+              <p className="text-[11px] leading-[17px] text-[#52677d]">
+                {choPhepTuKetNoi
+                  ? "Khi bật, hồ sơ cơ bản xuất hiện tại mục Tìm gia sư. SĐT, Zalo & Email luôn ẩn cho đến khi bạn bấm Đồng ý."
+                  : "Hồ sơ ẩn ngay khỏi mục Tìm gia sư; các lời mời đã đồng ý trước đó vẫn giữ nguyên."}
+              </p>
+            </div>
 
             <div className="space-y-2.5 pt-2">
               <Button

@@ -2,9 +2,17 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Briefcase, Clock, MapPin } from "lucide-react";
-import { useProposalsFindMyInvitations } from "@/api/generated/peasyApi";
-import { PhanHoiDeXuatGiaSu, type TutorInvitationDto } from "@/api/generated/model";
+import {
+  useDirectConnectionsListReceived,
+  useProposalsFindMyInvitations,
+} from "@/api/generated/peasyApi";
+import {
+  PhanHoiDeXuatGiaSu,
+  TrangThaiLoiMoiKetNoi,
+  type TutorInvitationDto,
+} from "@/api/generated/model";
 import { isMockingEnabled } from "@/mocks/init";
 import { buttonClasses } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
@@ -19,7 +27,9 @@ import {
 } from "@/lib/matching-helpers";
 import { gopKhungGio } from "@/lib/yeu-cau/data";
 import { useLoiMoiGiaSuList, useStoreReady, type MockLoiMoiItem } from "@/lib/yeu-cau/store";
+import { LoiMoiTrucTiepTab } from "./loi-moi-truc-tiep-tab";
 
+type SourceKey = "TRUNG_TAM" | "TRUC_TIEP";
 type TabKey = "ALL" | "CHUA_PHAN_HOI" | "NHAN" | "DA_DONG";
 
 const TABS: Array<{ key: TabKey; label: string }> = [
@@ -37,12 +47,98 @@ const STATUS_STYLE: Record<string, string> = {
 };
 
 export function LoiMoiListView() {
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const initialSource: SourceKey =
+    searchParams.get("nguon") === "truc-tiep" ? "TRUC_TIEP" : "TRUNG_TAM";
+  const [source, setSource] = useState<SourceKey>(initialSource);
   const [tab, setTab] = useState<TabKey>("ALL");
 
-  if (isMockingEnabled) {
-    return <MockLoiMoiList tab={tab} onTabChange={setTab} />;
-  }
-  return <ApiLoiMoiList tab={tab} onTabChange={setTab} />;
+  const { data: pendingDirectData } = useDirectConnectionsListReceived(
+    { trangThai: TrangThaiLoiMoiKetNoi.DA_GUI, page: 1, pageSize: 1 },
+    { query: { enabled: !isMockingEnabled } },
+  );
+  const pendingDirectCount = pendingDirectData?.total ?? 0;
+
+  const handleSourceChange = (next: SourceKey) => {
+    setSource(next);
+    const params = new URLSearchParams(searchParams.toString());
+    if (next === "TRUC_TIEP") {
+      params.set("nguon", "truc-tiep");
+    } else {
+      params.delete("nguon");
+    }
+    const qs = params.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  };
+
+  return (
+    <div className="mx-auto flex max-w-7xl flex-col gap-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-[#10213a] sm:text-3xl">
+            Lời mời nhận lớp &amp; Kết nối trực tiếp
+          </h1>
+          <p className="mt-1 text-sm text-[#52677d]">
+            Quản lý riêng đề xuất từ Trung tâm và lời mời tự kết nối từ Phụ huynh / Học viên.
+          </p>
+        </div>
+        <Link href="/gia-su" className={buttonClasses("outline")}>
+          ← Về tổng quan
+        </Link>
+      </div>
+
+      {/* Top-level 2-source switcher */}
+      <div
+        role="tablist"
+        aria-label="Nguồn lời mời"
+        className="inline-flex w-full flex-wrap items-center gap-1.5 self-start rounded-[10px] border border-[#dce4eb] bg-white p-1 sm:w-auto"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={source === "TRUNG_TAM"}
+          onClick={() => handleSourceChange("TRUNG_TAM")}
+          className={cn(
+            "flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-[8px] border px-4 py-2 text-sm transition-colors sm:flex-initial",
+            source === "TRUNG_TAM"
+              ? "border-[#116f7c] bg-[#eef8f9] font-semibold text-[#116f7c]"
+              : "border-transparent font-medium text-[#52677d] hover:bg-[#f5f8fa] hover:text-[#172b4d]",
+          )}
+        >
+          <span>Từ Trung tâm</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={source === "TRUC_TIEP"}
+          onClick={() => handleSourceChange("TRUC_TIEP")}
+          className={cn(
+            "flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-[8px] border px-4 py-2 text-sm transition-colors sm:flex-initial",
+            source === "TRUC_TIEP"
+              ? "border-[#116f7c] bg-[#eef8f9] font-semibold text-[#116f7c]"
+              : "border-transparent font-medium text-[#52677d] hover:bg-[#f5f8fa] hover:text-[#172b4d]",
+          )}
+        >
+          <span>Kết nối trực tiếp</span>
+          {pendingDirectCount > 0 && (
+            <span className="rounded-full bg-[#fff7de] px-2 py-0.5 text-xs font-semibold text-[#7a440a] tabular-nums">
+              {pendingDirectCount} chờ phản hồi
+            </span>
+          )}
+        </button>
+      </div>
+
+      {source === "TRUC_TIEP" ? (
+        <LoiMoiTrucTiepTab />
+      ) : isMockingEnabled ? (
+        <MockLoiMoiList tab={tab} onTabChange={setTab} />
+      ) : (
+        <ApiLoiMoiList tab={tab} onTabChange={setTab} />
+      )}
+    </div>
+  );
 }
 
 function ApiLoiMoiList({
@@ -85,19 +181,7 @@ function ApiLoiMoiList({
   }, [data]);
 
   return (
-    <div className="mx-auto flex max-w-7xl flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-[#10213a]">Lời mời nhận lớp</h1>
-          <p className="mt-1 text-sm text-[#52677d]">
-            Xem nhu cầu học tập và phản hồi lời mời dạy học thử trong vòng 24 giờ.
-          </p>
-        </div>
-        <Link href="/gia-su" className={buttonClasses("outline")}>
-          ← Về tổng quan
-        </Link>
-      </div>
-
+    <div className="flex flex-col gap-6">
       {error && <Notice tone="error">{getApiErrorInfo(error).message}</Notice>}
 
       <div className="flex flex-wrap gap-6 border-b border-[#dce4eb]">
@@ -232,19 +316,7 @@ function MockLoiMoiList({
   if (!ready) return null;
 
   return (
-    <div className="mx-auto flex max-w-7xl flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-[#10213a]">Lời mời nhận lớp</h1>
-          <p className="mt-1 text-sm text-[#52677d]">
-            Xem nhu cầu học tập và phản hồi lời mời dạy học thử trong vòng 24 giờ.
-          </p>
-        </div>
-        <Link href="/gia-su" className={buttonClasses("outline")}>
-          ← Về tổng quan
-        </Link>
-      </div>
-
+    <div className="flex flex-col gap-6">
       <div className="flex flex-wrap gap-6 border-b border-[#dce4eb]">
         {TABS.map((t) => {
           const active = tab === t.key;
