@@ -86,6 +86,7 @@ function giaSuChiTiet(ghiDe: Record<string, unknown> = {}) {
     anhCccdMatSau: 'ung-tuyen/a/cccd-sau.jpg',
     soDienThoai: '0903826154',
     email: 'han.vu@example.com',
+    zalo: null,
     diaChi: 'Phường Bình Thạnh, TP.HCM',
     anhChanDung: 'ung-tuyen/a/chan-dung.jpg',
     trinhDo: 'Sinh viên',
@@ -94,6 +95,7 @@ function giaSuChiTiet(ghiDe: Record<string, unknown> = {}) {
     nienKhoa: '2022–2026',
     hinhThucDay: 'CA_HAI',
     trangThai: 'CHO_DUYET',
+    choPhepTuKetNoi: true,
     dongYXuLyDuLieu: true,
     thoiDiemGhiNhanDongY: new Date('2026-11-23T03:15:00.000Z'),
     donViCongTac: null,
@@ -387,6 +389,8 @@ describe('TutorsService', () => {
       expect(chiTiet.lichRanh[0]).toMatchObject({ gioBatDau: '18:00', gioKetThuc: '21:00' });
       expect(chiTiet.hoSoNangLuc[0]).toMatchObject({ ngayCap: '2022-09-01', ngayHetHan: '2099-06-30' });
       expect(chiTiet.lyDoTuChoi).toBeNull();
+      expect(chiTiet.choPhepTuKetNoi).toBe(true);
+      expect(chiTiet.zalo).toBeNull();
     });
 
     it('BI_TU_CHOI: lyDoTuChoi lấy từ nhật ký TU_CHOI mới nhất', async () => {
@@ -443,6 +447,30 @@ describe('TutorsService', () => {
           giaTriMoi: '0911222333',
         }),
         expect.objectContaining({ truong: 'diaChi', giaTriMoi: 'Gò Vấp' }),
+      ]);
+    });
+
+    it('cập nhật choPhepTuKetNoi và zalo ghi nhật ký thay đổi', async () => {
+      const capNhat = await service.update(
+        16,
+        { choPhepTuKetNoi: false, zalo: ' 0903826154 ' },
+        giaSuDangNhap,
+      );
+
+      expect(capNhat.choPhepTuKetNoi).toBe(false);
+      expect(capNhat.zalo).toBe('0903826154');
+      const nhatKy = prisma.nhatKyThayDoi.createMany.mock.calls[0][0].data;
+      expect(nhatKy).toEqual([
+        expect.objectContaining({
+          truong: 'zalo',
+          giaTriCu: undefined,
+          giaTriMoi: '0903826154',
+        }),
+        expect.objectContaining({
+          truong: 'choPhepTuKetNoi',
+          giaTriCu: true,
+          giaTriMoi: false,
+        }),
       ]);
     });
 

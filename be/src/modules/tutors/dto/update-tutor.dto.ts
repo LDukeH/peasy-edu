@@ -9,8 +9,10 @@ import {
   ArrayMaxSize,
   ArrayUnique,
   IsArray,
+  IsBoolean,
   IsNotEmpty,
   IsNotEmptyObject,
+  IsOptional,
   IsString,
   Matches,
   MaxLength,
@@ -83,6 +85,27 @@ export class UpdateTutorDto extends PartialType(
   @IsNotEmpty({ each: true })
   @MaxLength(100, { each: true })
   khuVucNhanDay?: string[];
+
+  @ApiPropertyOptional({
+    description: 'Zalo liên hệ (tùy chọn; gửi null để xóa)',
+    type: String,
+    nullable: true,
+    maxLength: 50,
+    example: '0903826154',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  zalo?: string | null;
+
+  @ApiPropertyOptional({
+    description: 'Bật/tắt cho phép phụ huynh/học viên tự kết nối trực tiếp',
+    type: Boolean,
+    example: true,
+  })
+  @ValidateIf((o: UpdateTutorDto) => o.choPhepTuKetNoi !== undefined)
+  @IsBoolean()
+  choPhepTuKetNoi?: boolean;
 
   @ApiPropertyOptional({
     description: 'Gửi đủ 3 trường để thay tài khoản; không xóa được bằng null',

@@ -143,6 +143,8 @@ export function toTutorDetailDto(
     soCccdDaChe: cheCccd(boSung.soCccd),
     anhCccdMatTruoc: giaSu.anhCccdMatTruoc,
     anhCccdMatSau: giaSu.anhCccdMatSau,
+    zalo: giaSu.zalo,
+    choPhepTuKetNoi: giaSu.choPhepTuKetNoi,
     diaChi: giaSu.diaChi,
     nienKhoa: giaSu.nienKhoa,
     donViCongTac: giaSu.donViCongTac,

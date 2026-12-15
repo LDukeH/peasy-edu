@@ -154,6 +154,19 @@ enum TrangThaiBangThuLao {
   DA_CHI_TRA
 }
 
+enum LoaiNguoiGuiKetNoi {
+  PHU_HUYNH
+  HOC_VIEN
+}
+
+enum TrangThaiLoiMoiKetNoi {
+  DA_GUI
+  DONG_Y
+  TU_CHOI
+  HET_HAN
+  DA_HUY
+}
+
 model VaiTro {
   id   Int     @id @default(autoincrement())
   ma   String  @unique
@@ -175,9 +188,10 @@ model TaiKhoan {
   vaiTro        VaiTro          @relation(fields: [vaiTroId], references: [id], onDelete: Restrict)
   nhanVien      NhanVien?
   phuHuynh      PhuHuynh?
-  hocVien       HocVien?
-  giaSu         GiaSu?
-  nhatKyThayDoi NhatKyThayDoi[]
+  hocVien           HocVien?
+  giaSu             GiaSu?
+  nhatKyThayDoi     NhatKyThayDoi[]
+  loiMoiKetNoiDaGui LoiMoiKetNoi[]
 
   @@index([vaiTroId])
 }
@@ -241,6 +255,7 @@ model PhuHuynh {
   taiKhoan       TaiKhoan?       @relation(fields: [taiKhoanId], references: [id], onDelete: Restrict)
   hocVien        HocVien[]
   nguoiThanhToan NguoiThanhToan?
+  loiMoiKetNoi   LoiMoiKetNoi[]
 
   @@index([nguoiTaoId])
 }
@@ -259,6 +274,7 @@ model HocVien {
   hocLuc                String?
   soDienThoai           String?
   email                 String?
+  zalo                  String?
   diaChi                String?
   taiKhoanId            Int?     @unique
 
@@ -267,6 +283,7 @@ model HocVien {
   nguoiThanhToan NguoiThanhToan?
   yeuCau         YeuCauHocVien[]
   ghiDanh        GhiDanh[]
+  loiMoiKetNoi   LoiMoiKetNoi[]
 
   @@index([phuHuynhId])
 }
@@ -296,6 +313,7 @@ model GiaSu {
   anhCccdMatSau         String
   soDienThoai           String         @unique
   email                 String         @unique
+  zalo                  String?
   diaChi                String
   anhChanDung           String
   trinhDo               String
@@ -304,6 +322,7 @@ model GiaSu {
   nienKhoa              String
   hinhThucDay           HinhThucDay
   trangThai             TrangThaiGiaSu @default(CHO_DUYET)
+  choPhepTuKetNoi       Boolean        @default(true)
   dongYXuLyDuLieu       Boolean?
   thoiDiemGhiNhanDongY  DateTime?      @db.Timestamptz(3)
   donViCongTac          String?
@@ -325,10 +344,12 @@ model GiaSu {
   lichRanh    LichRanh[]
   deXuat      DeXuatGiaSu[]
   phanCong    PhanCong[]
-  buoiThucDay BuoiHoc[]
-  bangThuLao  BangThuLao[]
+  buoiThucDay  BuoiHoc[]
+  bangThuLao   BangThuLao[]
+  loiMoiKetNoi LoiMoiKetNoi[]
 
   @@index([nguoiDuyetId])
+  @@index([trangThai, choPhepTuKetNoi])
 }
 
 model HoSoNangLuc {
@@ -360,9 +381,10 @@ model MonHoc {
   moTa         String?
   dangSuDung   Boolean    @default(true)
 
-  monDay MonDay[]
-  yeuCau YeuCau[]
-  lopHoc LopHoc[]
+  monDay       MonDay[]
+  yeuCau       YeuCau[]
+  lopHoc       LopHoc[]
+  loiMoiKetNoi LoiMoiKetNoi[]
 }
 
 model MonDay {
@@ -758,4 +780,40 @@ model ChiTietBangThuLao {
   buoiHoc    BuoiHoc    @relation(fields: [buoiHocId], references: [id], onDelete: Restrict)
 
   @@index([bangThuLaoId])
+}
+
+model LoiMoiKetNoi {
+  id                 Int                   @id @default(autoincrement())
+  ma                 String                @unique
+  nguoiGuiTaiKhoanId Int
+  loaiNguoiGui       LoaiNguoiGuiKetNoi
+  phuHuynhId         Int?
+  hocVienId          Int?
+  giaSuId            Int
+  monHocId           Int
+  capLop             String
+  hinhThuc           HinhThucHoc
+  khungGioMongMuon   String
+  loiNhan            String?
+  trangThai          TrangThaiLoiMoiKetNoi @default(DA_GUI)
+  thoiDiemGui        DateTime              @default(now()) @db.Timestamptz(3)
+  hanPhanHoi         DateTime              @db.Timestamptz(3)
+  thoiDiemPhanHoi    DateTime?             @db.Timestamptz(3)
+  thoiDiemMoKhoa     DateTime?             @db.Timestamptz(3)
+  lyDoTuChoi         String?
+  phiMoKhoa          Int                   @default(0)
+
+  nguoiGuiTaiKhoan TaiKhoan  @relation(fields: [nguoiGuiTaiKhoanId], references: [id], onDelete: Restrict)
+  phuHuynh         PhuHuynh? @relation(fields: [phuHuynhId], references: [id], onDelete: Restrict)
+  hocVien          HocVien?  @relation(fields: [hocVienId], references: [id], onDelete: Restrict)
+  giaSu            GiaSu     @relation(fields: [giaSuId], references: [id], onDelete: Restrict)
+  monHoc           MonHoc    @relation(fields: [monHocId], references: [id], onDelete: Restrict)
+
+  @@index([nguoiGuiTaiKhoanId, trangThai, thoiDiemGui])
+  @@index([giaSuId, trangThai, thoiDiemGui])
+  @@index([trangThai, hanPhanHoi])
+  @@index([trangThai, thoiDiemMoKhoa])
+  @@index([phuHuynhId])
+  @@index([hocVienId])
+  @@index([monHocId])
 }
