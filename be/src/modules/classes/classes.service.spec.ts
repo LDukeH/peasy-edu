@@ -456,7 +456,7 @@ describe('ClassesService', () => {
       });
     });
 
-    it('KHONG_DAT cùng ngày mở lớp: giữ hieuLucDenNgay = null (tránh vi phạm CHECK), đóng GhiDanh = DA_ROI, 50% thù lao', async () => {
+    it('KHONG_DAT cùng ngày mở lớp: giữ hieuLucDenNgay = null (tránh vi phạm CHECK), đóng GhiDanh = DA_ROI, lưu thuLaoSnapshot theo đơn giá gốc và tyLeThuLaoApDung = 50', async () => {
       const { prisma, tx, schedulesService } = createMocks();
       const service = new ClassesService(prisma, schedulesService);
       const homNay = homNayTaiVietNam();
@@ -480,7 +480,7 @@ describe('ClassesService', () => {
       });
       tx.phanCong.findFirst.mockResolvedValue({
         id: 21,
-        thuLaoMoiBuoi: 180_000,
+        thuLaoMoiBuoi: 185_001,
         hieuLucTuNgay: ngaySangDate(homNay),
       });
       tx.ghiDanh.findMany.mockResolvedValue([
@@ -497,7 +497,7 @@ describe('ClassesService', () => {
         expect.objectContaining({
           data: expect.objectContaining({
             ketQuaHocThu: KetQuaHocThu.KHONG_DAT,
-            thuLaoSnapshot: 90_000,
+            thuLaoSnapshot: 185_001,
           }),
         }),
       );

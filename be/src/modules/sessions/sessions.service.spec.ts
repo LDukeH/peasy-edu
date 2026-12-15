@@ -734,6 +734,63 @@ describe('SessionsService', () => {
       ).rejects.toThrow(ConflictException);
       expect(prisma.xacNhanBuoiHoc.updateMany).toHaveBeenCalledTimes(1);
     });
+
+    it('PHU_HUYNH truyền nguoiThanhToanId → 400', async () => {
+      await expect(
+        service.confirm(
+          201,
+          {
+            hanhDong: PhanHoiXacNhanPhuHuynh.DA_XAC_NHAN,
+            nguoiThanhToanId: 7,
+          },
+          phuHuynh,
+        ),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('DIEU_PHOI xác nhận hộ theo nguoiThanhToanId cụ thể hoặc toàn bộ CHUA_XAC_NHAN thành công', async () => {
+      tx.buoiHoc.findUnique
+        .mockResolvedValueOnce({
+          id: 201,
+          ma: 'BH000201',
+          trangThai: TrangThaiBuoiHoc.DA_DIEN_RA,
+          diemDanh: [],
+        })
+        .mockResolvedValueOnce(taoBuoiDetailRow());
+      tx.xacNhanBuoiHoc.findMany.mockResolvedValueOnce([
+        { id: 91, nguoiThanhToanId: 12 },
+      ]);
+      tx.xacNhanBuoiHoc.updateMany.mockResolvedValueOnce({ count: 1 });
+
+      await service.confirm(
+        201,
+        {
+          hanhDong: PhanHoiXacNhanPhuHuynh.DA_XAC_NHAN,
+          nguoiThanhToanId: 12,
+        },
+        dieuPhoi,
+      );
+
+      expect(tx.xacNhanBuoiHoc.findMany).toHaveBeenCalledWith({
+        where: {
+          buoiHocId: 201,
+          trangThai: 'CHUA_XAC_NHAN',
+          nguoiThanhToanId: 12,
+        },
+        select: { id: true, nguoiThanhToanId: true },
+      });
+      expect(tx.xacNhanBuoiHoc.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: { in: [91] }, trangThai: 'CHUA_XAC_NHAN' },
+          data: expect.objectContaining({ trangThai: 'DA_XAC_NHAN' }),
+        }),
+      );
+      expect(tx.nhatKyThayDoi.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ taiKhoanId: dieuPhoi.id }),
+        }),
+      );
+    });
   });
 
   describe('reportLeave', () => {

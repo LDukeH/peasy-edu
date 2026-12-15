@@ -67,7 +67,7 @@ export class RequestsController {
   @ApiOperation({
     summary: 'Gửi yêu cầu tìm gia sư lần đầu (công khai)',
     description:
-      'Hai nhánh PHU_HUYNH và BAN_THAN (từ đủ 18 tuổi). Tạo nguyên tử hồ sơ, tài khoản quyền PHU_HUYNH và YC MOI; không tự đăng nhập, không trả token/cookie. SĐT là tên đăng nhập. Trùng tài khoản hoặc hồ sơ PH trả 409, yêu cầu đăng nhập hoặc liên hệ trung tâm; không tự ghép theo SĐT. Mỗi YC một môn, 1–4 HV cùng người thanh toán và địa điểm; BAN_THAN chỉ một HV và không tạo PH giả. Kênh WEBSITE, server chọn NV DIEU_PHOI hoạt động có id nhỏ nhất; không có NV trả 409 và không tạo dở dữ liệu. Ghi thời điểm/đồng thuận PH; BAN_THAN ghi sự kiện đồng thuận vào NhatKyThayDoi hiện có.',
+      'Hai nhánh PHU_HUYNH và BAN_THAN (từ đủ 18 tuổi). Tạo nguyên tử hồ sơ, tài khoản quyền PHU_HUYNH và YC MOI; không tự đăng nhập, không trả token/cookie. SĐT là tên đăng nhập. Trùng tài khoản hoặc hồ sơ PH trả 409, yêu cầu đăng nhập hoặc liên hệ trung tâm; không tự ghép theo SĐT. Mỗi YC một môn, 1–4 HV cùng người thanh toán và địa điểm; BAN_THAN chỉ một HV và không tạo PH giả. Kênh WEBSITE, nhanVienPhuTrachId = null (chờ điều phối viên nhận xử lý). Ghi thời điểm/đồng thuận PH; BAN_THAN ghi sự kiện đồng thuận vào NhatKyThayDoi hiện có.',
   })
   @ApiCreatedResponse({ type: SubmitRequestResultDto })
   @ApiBadRequestResponse({
@@ -94,7 +94,7 @@ export class RequestsController {
   @ApiOperation({
     summary: 'Tạo yêu cầu từ hồ sơ có sẵn',
     description:
-      'Người thanh toán trỏ đúng một PH hoặc HV tự đại diện; tất cả 1–4 hocVienIds không trùng, cùng người thanh toán. Tự đại diện chỉ chọn chính mình. PH chỉ dùng hồ sơ sở hữu; gửi NV/kênh tiếp nhận trả 403. PH được server gán kênh WEBSITE và NV DIEU_PHOI hoạt động id nhỏ nhất; không có NV trả 409. NV nhập hộ phải ghi kênh, có thể chọn NV hợp lệ hoặc mặc định chính mình. Server sinh YCxxxxx, ngày tiếp nhận và trạng thái MOI.',
+      'Người thanh toán trỏ đúng một PH hoặc HV tự đại diện; tất cả 1–4 hocVienIds không trùng, cùng người thanh toán. Tự đại diện chỉ chọn chính mình. PH chỉ dùng hồ sơ sở hữu; gửi NV/kênh tiếp nhận trả 403. PH được server gán kênh WEBSITE và nhanVienPhuTrachId = null (chờ điều phối viên nhận xử lý). NV nhập hộ phải ghi kênh, có thể chọn NV hợp lệ hoặc mặc định chính mình. Server sinh YCxxxxx, ngày tiếp nhận và trạng thái MOI.',
   })
   @ApiCreatedResponse({ type: RequestDetailDto })
   @ApiBadRequestResponse({
@@ -255,7 +255,7 @@ export class RequestsController {
   @ApiOperation({
     summary: 'Cập nhật trạng thái yêu cầu giai đoạn đầu',
     description:
-      'DIEU_PHOI: MOI → DA_TU_VAN → DANG_TIM_GS; DIEU_PHOI hoặc PH sở hữu: từ bất kỳ trạng thái nào trong ba trạng thái đầu → HUY, bắt buộc lý do. PH chuyển tiến trả 403. Đích chỉ DA_TU_VAN/DANG_TIM_GS/HUY; enum sai hoặc lý do không hợp lệ trả 400. Nhảy bước, chuyển ngược, lặp chính trạng thái, mở lại HUY hoặc nguồn DA_DE_XUAT/DANG_HOC_THU/THANH_CONG/HUY trả 409. Auth/quyền sở hữu kiểm tra trước chuyển trạng thái; thay đổi được ghi nhật ký.',
+      'DIEU_PHOI: MOI → DA_TU_VAN → DANG_TIM_GS; DIEU_PHOI hoặc PH sở hữu: từ bất kỳ trạng thái đang xử lý nào (MOI, DA_TU_VAN, DANG_TIM_GS, DA_DE_XUAT, DANG_HOC_THU) → HUY, bắt buộc lý do (nếu đang có lớp HOC_THU mở sẽ tự hủy đồng bộ). PH chuyển tiến trả 403. Đích chỉ DA_TU_VAN/DANG_TIM_GS/HUY; enum sai hoặc lý do không hợp lệ trả 400. Nhảy bước, chuyển ngược, lặp chính trạng thái, mở lại HUY hoặc nguồn THANH_CONG/HUY trả 409. Auth/quyền sở hữu kiểm tra trước chuyển trạng thái; thay đổi được ghi nhật ký.',
   })
   @ApiOkResponse({ type: RequestDetailDto })
   @ApiBadRequestResponse({

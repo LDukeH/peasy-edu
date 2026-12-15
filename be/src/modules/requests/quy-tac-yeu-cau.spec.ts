@@ -104,7 +104,7 @@ describe('quy-tac-yeu-cau', () => {
   });
 
   describe('kiemTraChuyenTrangThai', () => {
-    it('DIEU_PHOI chuyển MOI → DA_TU_VAN → DANG_TIM_GS và hủy từ 3 trạng thái đầu → pass', () => {
+    it('DIEU_PHOI chuyển MOI → DA_TU_VAN → DANG_TIM_GS và hủy từ 5 trạng thái đang xử lý → pass', () => {
       expect(() =>
         kiemTraChuyenTrangThai(
           VaiTro.DIEU_PHOI,
@@ -123,6 +123,8 @@ describe('quy-tac-yeu-cau', () => {
         TrangThaiYeuCau.MOI,
         TrangThaiYeuCau.DA_TU_VAN,
         TrangThaiYeuCau.DANG_TIM_GS,
+        TrangThaiYeuCau.DA_DE_XUAT,
+        TrangThaiYeuCau.DANG_HOC_THU,
       ]) {
         expect(() =>
           kiemTraChuyenTrangThai(
@@ -134,7 +136,7 @@ describe('quy-tac-yeu-cau', () => {
       }
     });
 
-    it('PHU_HUYNH chuyển tiến sang DA_TU_VAN/DANG_TIM_GS → 403; hủy từ 3 trạng thái đầu → pass', () => {
+    it('PHU_HUYNH chuyển tiến sang DA_TU_VAN/DANG_TIM_GS → 403; hủy từ các trạng thái đang xử lý (kể cả DA_DE_XUAT, DANG_HOC_THU) → pass', () => {
       expect(() =>
         kiemTraChuyenTrangThai(
           VaiTro.PHU_HUYNH,
@@ -142,22 +144,26 @@ describe('quy-tac-yeu-cau', () => {
           TrangThaiCapNhatYeuCau.DA_TU_VAN,
         ),
       ).toThrow(ForbiddenException);
-      expect(() =>
-        kiemTraChuyenTrangThai(
-          VaiTro.PHU_HUYNH,
-          TrangThaiYeuCau.DANG_TIM_GS,
-          TrangThaiCapNhatYeuCau.HUY,
-        ),
-      ).not.toThrow();
+      for (const nguon of [
+        TrangThaiYeuCau.DANG_TIM_GS,
+        TrangThaiYeuCau.DA_DE_XUAT,
+        TrangThaiYeuCau.DANG_HOC_THU,
+      ]) {
+        expect(() =>
+          kiemTraChuyenTrangThai(
+            VaiTro.PHU_HUYNH,
+            nguon,
+            TrangThaiCapNhatYeuCau.HUY,
+          ),
+        ).not.toThrow();
+      }
     });
 
-    it('nhảy bước, quay ngược, lặp chính trạng thái, nguồn giai đoạn sau/đã hủy → 409', () => {
+    it('nhảy bước, quay ngược, lặp chính trạng thái, nguồn THANH_CONG/HUY → 409', () => {
       const caLoi: [TrangThaiYeuCau, TrangThaiCapNhatYeuCau][] = [
         [TrangThaiYeuCau.MOI, TrangThaiCapNhatYeuCau.DANG_TIM_GS],
         [TrangThaiYeuCau.DANG_TIM_GS, TrangThaiCapNhatYeuCau.DA_TU_VAN],
         [TrangThaiYeuCau.DA_TU_VAN, TrangThaiCapNhatYeuCau.DA_TU_VAN],
-        [TrangThaiYeuCau.DA_DE_XUAT, TrangThaiCapNhatYeuCau.HUY],
-        [TrangThaiYeuCau.DANG_HOC_THU, TrangThaiCapNhatYeuCau.HUY],
         [TrangThaiYeuCau.THANH_CONG, TrangThaiCapNhatYeuCau.HUY],
         [TrangThaiYeuCau.HUY, TrangThaiCapNhatYeuCau.DA_TU_VAN],
         [TrangThaiYeuCau.HUY, TrangThaiCapNhatYeuCau.HUY],

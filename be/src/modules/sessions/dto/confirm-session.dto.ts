@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsEnum, ValidateBy } from 'class-validator';
+import { IsEnum, IsInt, IsOptional, Min, ValidateBy } from 'class-validator';
 import { PhanHoiXacNhanPhuHuynh } from '../../../common/enums/lop-hoc.enum.js';
 
 export const NOI_DUNG_PHAN_DOI_TOI_THIEU = 5;
@@ -51,4 +51,16 @@ export class ConfirmSessionDto {
   )
   @NoiDungPhanDoiTheoHanhDong()
   noiDungPhanDoi?: string;
+
+  @ApiPropertyOptional({
+    type: Number,
+    minimum: 1,
+    description:
+      'Chỉ dành cho DIEU_PHOI xác nhận hộ một người thanh toán cụ thể (bỏ trống để áp dụng cho mọi bản ghi CHUA_XAC_NHAN của buổi). PHU_HUYNH không được truyền trường này (trả 400).',
+    example: 10,
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  nguoiThanhToanId?: number;
 }
