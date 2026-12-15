@@ -173,7 +173,7 @@ function createPrismaMock() {
     nhatKyThayDoi: {
       create: vi.fn().mockResolvedValue({ id: 1 }),
     },
-    $queryRaw: vi.fn().mockResolvedValue([]),
+    $executeRaw: vi.fn().mockResolvedValue(0),
     $transaction: vi.fn(),
   };
   prisma.$transaction.mockImplementation(
@@ -322,9 +322,9 @@ describe('DirectConnectionsService', () => {
           return cb(prisma);
         },
       );
-      prisma.$queryRaw.mockImplementation(async () => {
+      prisma.$executeRaw.mockImplementation(async () => {
         callOrder.push('advisory-lock');
-        return [];
+        return 0;
       });
       prisma.loiMoiKetNoi.findFirst
         .mockResolvedValueOnce(null) // duplicate check

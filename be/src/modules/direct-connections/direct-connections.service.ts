@@ -210,7 +210,7 @@ export class DirectConnectionsService {
       const created = await thuLaiKhiTrungMa(() =>
         this.prisma.$transaction(async (tx) => {
           // Khóa tuần tự các request gửi song song từ cùng một tài khoản.
-          await tx.$queryRaw`SELECT pg_advisory_xact_lock(${user.id})`;
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(${user.id})`;
 
           const trungCap = await tx.loiMoiKetNoi.findFirst({
             where: {

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useRef, useState } from "react";
+import React, { useRef, useState } from "react";
 import Link from "next/link";
 import { Plus, Check, Lock } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -47,16 +47,43 @@ const BUSY_CLASS_SLOTS: Partial<Record<SlotKey, string>> = {
 };
 
 export default function TutorProfileEditPage() {
-  const { data: meData } = useTutorsFindMe({
+  const {
+    data: meData,
+    isLoading,
+    isError,
+    error,
+    refetch,
+  } = useTutorsFindMe({
     query: { enabled: !isMockingEnabled },
   });
 
-  const tutor: TutorDetailDto = useMemo(() => {
-    if (!isMockingEnabled && meData && meData.ma) return meData;
-    return MOCK_TUTOR_DETAILS[18];
-  }, [meData]);
+  if (isMockingEnabled) {
+    const mockTutor = MOCK_TUTOR_DETAILS[18];
+    return <TutorProfileEditForm key={mockTutor.ma} tutor={mockTutor} />;
+  }
 
-  return <TutorProfileEditForm key={tutor.ma} tutor={tutor} />;
+  if (isError) {
+    return (
+      <div className="mx-auto max-w-7xl space-y-4">
+        <Notice tone="error">
+          {extractApiError(error, "Không thể tải hồ sơ gia sư. Vui lòng thử lại.").message}
+        </Notice>
+        <Button type="button" variant="secondary" onClick={() => refetch()}>
+          Thử lại
+        </Button>
+      </div>
+    );
+  }
+
+  if (isLoading || !meData?.ma) {
+    return (
+      <div className="mx-auto max-w-7xl rounded-xl border border-[#dce4eb] bg-white p-8 text-sm text-[#52677d]">
+        Đang tải hồ sơ gia sư...
+      </div>
+    );
+  }
+
+  return <TutorProfileEditForm key={meData.ma} tutor={meData} />;
 }
 
 function TutorProfileEditForm({ tutor }: { tutor: TutorDetailDto }) {
