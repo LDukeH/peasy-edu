@@ -134,6 +134,18 @@ function buildBreadcrumbs(pathname: string): BreadcrumbItem[] {
   }
 
   // Family portal
+  if (pathname === "/gia-dinh/tim-gia-su" || pathname.startsWith("/gia-dinh/tim-gia-su/")) {
+    return [
+      { label: "Gia đình", href: "/gia-dinh/yeu-cau" },
+      { label: "Tìm gia sư trực tiếp" },
+    ];
+  }
+  if (pathname === "/gia-dinh/ket-noi" || pathname.startsWith("/gia-dinh/ket-noi/")) {
+    return [
+      { label: "Gia đình", href: "/gia-dinh/yeu-cau" },
+      { label: "Kết nối trực tiếp" },
+    ];
+  }
   if (/^\/gia-dinh\/hoc-phi\/[^/]+$/.test(pathname)) {
     return [
       { label: "Gia đình", href: "/gia-dinh/yeu-cau" },

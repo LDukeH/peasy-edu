@@ -12,10 +12,14 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { VaiTro } from "@/api/generated/model";
+import { VaiTro, type DashboardDirectConnectionsDto } from "@/api/generated/model";
+import { useReportsGetDashboard } from "@/api/generated/peasyApi";
 import { Badge } from "@/components/ui/badge";
-import { buttonClasses } from "@/components/ui/button";
+import { Button, buttonClasses } from "@/components/ui/button";
+import { Notice } from "@/components/ui/notice";
 import { useAuthSession } from "@/hooks/use-auth-session";
+import { extractApiError } from "@/lib/api-error";
+import { isMockingEnabled } from "@/mocks/init";
 
 const WEEKLY_DATA = [
   { week: "T34", requests: 6, classes: 2 },
@@ -92,12 +96,32 @@ const RECENT_ACTIVITIES = [
   },
 ];
 
+const MOCK_DIRECT_CONNECTIONS: DashboardDirectConnectionsDto = {
+  daMoKhoaTrongKy: 38,
+  tongDaMoKhoa: 142,
+  dangChoPhanHoi: 9,
+};
+
 export default function DieuPhoiOverviewPage() {
   const { user } = useAuthSession();
   const isReadOnlyManager = user?.vaiTro === VaiTro.QUAN_LY;
   const shortName = user?.hoTen
     ? user.hoTen.trim().split(/\s+/).slice(-2).join(" ")
     : "Ngọc Linh";
+
+  const {
+    data: dashboardData,
+    isLoading: isDashboardLoading,
+    isError: isDashboardError,
+    error: dashboardError,
+    refetch: refetchDashboard,
+  } = useReportsGetDashboard(undefined, {
+    query: { enabled: !isMockingEnabled },
+  });
+
+  const directConnections: DashboardDirectConnectionsDto | null = isMockingEnabled
+    ? MOCK_DIRECT_CONNECTIONS
+    : (dashboardData?.nghiepVu.ketNoiTrucTiep ?? null);
 
   return (
     <div className="flex flex-col gap-6">
@@ -142,6 +166,95 @@ export default function DieuPhoiOverviewPage() {
           </div>
         ))}
       </div>
+
+      {/* 3. Separate KPI card: Lượt kết nối trực tiếp (Ngoài hệ thống lớp học) */}
+      <section aria-label="Lượt kết nối trực tiếp" className="flex flex-col gap-2">
+        <p className="text-[11px] font-semibold uppercase tracking-wide text-[#116f7c]">
+          Theo dõi tách biệt — Kết nối trực tiếp (không gộp vào lớp học / doanh thu)
+        </p>
+
+        {!isMockingEnabled && isDashboardLoading ? (
+          <div
+            aria-busy="true"
+            aria-label="Đang tải số liệu kết nối trực tiếp"
+            className="flex animate-pulse flex-col justify-between gap-4 rounded-[12px] border-[1.5px] border-[#116f7c]/40 bg-[#eef8f9]/60 p-5 lg:flex-row lg:items-center"
+          >
+            <div className="flex flex-col gap-2">
+              <div className="h-5 w-56 rounded bg-[#dce4eb]" />
+              <div className="h-4 w-80 max-w-full rounded bg-[#dce4eb]" />
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:w-[440px]">
+              {Array.from({ length: 3 }).map((_, idx) => (
+                <div
+                  key={idx}
+                  className="h-[74px] rounded-[10px] border border-[#dce4eb] bg-white p-3.5"
+                />
+              ))}
+            </div>
+          </div>
+        ) : !isMockingEnabled && isDashboardError ? (
+          <Notice tone="error" small title="Không thể tải số liệu kết nối trực tiếp">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <span>{extractApiError(dashboardError).message}</span>
+              <Button variant="secondary" size="sm" onClick={() => void refetchDashboard()}>
+                Thử lại
+              </Button>
+            </div>
+          </Notice>
+        ) : (
+          <div className="flex flex-col justify-between gap-4 rounded-[12px] border-[1.5px] border-[#116f7c] bg-[#eef8f9]/60 p-5 sm:px-6 lg:flex-row lg:items-center">
+            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-base font-semibold leading-6 text-[#172b4d]">
+                  Lượt kết nối trực tiếp
+                </h2>
+                <span className="inline-flex items-center rounded-full bg-[#116f7c] px-2.5 py-0.5 text-xs font-semibold text-white">
+                  Ngoài lớp học
+                </span>
+                <span className="inline-flex items-center rounded-full border border-[#dce4eb] bg-white px-2.5 py-0.5 text-xs font-medium text-[#52677d]">
+                  Ngoài hệ thống lớp học
+                </span>
+              </div>
+              <p className="text-xs leading-[18px] text-[#52677d]">
+                Số lượt mở khóa liên hệ 2 chiều (DONG_Y) giữa Phụ huynh/Học viên và Gia sư. Tách
+                biệt hoàn toàn khỏi doanh thu, công nợ và lớp học.
+              </p>
+              {(directConnections?.daMoKhoaTrongKy ?? 0) === 0 && (
+                <p className="text-xs font-medium text-[#52677d]">
+                  Chưa có lượt mở khóa trong kỳ
+                </p>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:shrink-0">
+              <div className="flex min-w-[132px] flex-col gap-0.5 rounded-[10px] border border-[#dce4eb] bg-white px-4 py-3">
+                <p className="text-2xl font-bold leading-8 text-[#116f7c] tabular-nums">
+                  {(directConnections?.daMoKhoaTrongKy ?? 0).toLocaleString("vi-VN")}
+                </p>
+                <p className="text-xs font-medium leading-[18px] text-[#52677d]">
+                  Mở khóa trong kỳ
+                </p>
+              </div>
+              <div className="flex min-w-[132px] flex-col gap-0.5 rounded-[10px] border border-[#dce4eb] bg-white px-4 py-3">
+                <p className="text-2xl font-bold leading-8 text-[#172b4d] tabular-nums">
+                  {(directConnections?.tongDaMoKhoa ?? 0).toLocaleString("vi-VN")}
+                </p>
+                <p className="text-xs font-medium leading-[18px] text-[#52677d]">
+                  Lũy kế tổng
+                </p>
+              </div>
+              <div className="flex min-w-[132px] flex-col gap-0.5 rounded-[10px] border border-[#dce4eb] bg-white px-4 py-3">
+                <p className="text-2xl font-bold leading-8 text-[#b2730d] tabular-nums">
+                  {(directConnections?.dangChoPhanHoi ?? 0).toLocaleString("vi-VN")}
+                </p>
+                <p className="text-xs font-medium leading-[18px] text-[#52677d]">
+                  Chờ phản hồi (48h)
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+      </section>
 
       {/* 4. Middle row: Chart + Trials (left) | Priority + Monthly Target (right) */}
       <div className="grid grid-cols-1 xl:grid-cols-[1fr_340px] gap-5 items-start">

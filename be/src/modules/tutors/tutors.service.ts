@@ -76,6 +76,8 @@ import {
 const TRUONG_HO_SO_SUA_DUOC = [
   'soDienThoai',
   'email',
+  'zalo',
+  'choPhepTuKetNoi',
   'diaChi',
   'anhChanDung',
   'trinhDo',
@@ -322,6 +324,9 @@ export class TutorsService {
       ...thongTin,
       ...(thongTin.email !== undefined && {
         email: chuanHoaEmail(thongTin.email),
+      }),
+      ...(thongTin.zalo !== undefined && {
+        zalo: thongTin.zalo === null ? null : thongTin.zalo.trim() || null,
       }),
     };
 

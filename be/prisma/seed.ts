@@ -144,6 +144,7 @@ async function seedTaiKhoanMau() {
           ma: 'PH00001',
           hoTen: 'Phụ huynh Mẫu',
           soDienThoai: '0900000003',
+          zalo: '0900000003',
         },
       },
     },
@@ -181,6 +182,7 @@ interface GiaSuMau {
   lichRanh: [number, string, string][];
   giayTo: GiayToMau[];
   trangThai: 'DANG_HOAT_DONG' | 'CHO_DUYET' | 'BI_TU_CHOI';
+  choPhepTuKetNoi?: boolean;
   /** Ngày nộp hồ sơ (thoiDiemGhiNhanDongY), giờ Việt Nam 09:00. */
   ngayNop: string;
   nganHang?: string;
@@ -454,6 +456,7 @@ const giaSuMau: GiaSuMau[] = [
     ],
     giayTo: [bangTotNghiep('Bằng Cử nhân Văn học', DH_KHXH, '2020-08-01')],
     trangThai: 'DANG_HOAT_DONG',
+    choPhepTuKetNoi: false,
     ngayNop: '2026-10-22',
     nganHang: 'Sacombank',
   },
@@ -694,6 +697,7 @@ async function seedGiaSuMau() {
           anhCccdMatSau: `seed/gia-su/${ma}/cccd-mat-sau.jpg`,
           soDienThoai,
           email: `giasu${stt}@peasy.test`,
+          zalo: soDienThoai,
           diaChi: `${mau.khuVucNhanDay[0] ?? 'Phú Nhuận'}, TP.HCM`,
           anhChanDung: `seed/gia-su/${ma}/chan-dung.jpg`,
           trinhDo: mau.trinhDo,
@@ -708,6 +712,7 @@ async function seedGiaSuMau() {
           gioiThieu: mau.gioiThieu,
           kinhNghiem: mau.kinhNghiem,
           trangThai: mau.trangThai,
+          choPhepTuKetNoi: mau.choPhepTuKetNoi ?? true,
           dongYXuLyDuLieu: true,
           thoiDiemGhiNhanDongY: luc9GioSang(mau.ngayNop),
           taiKhoanNganHangMaHoa: mau.nganHang
@@ -1038,6 +1043,7 @@ async function seedYeuCauMau() {
                 ma: maPh,
                 hoTen: mau.phuHuynh,
                 soDienThoai,
+                zalo: soDienThoai,
                 diaChi: mau.diaChi ?? null,
                 kenhTiepNhan: 'WEBSITE',
                 dongYXuLyDuLieu: true,
@@ -1056,6 +1062,7 @@ async function seedYeuCauMau() {
             quanHeVoiNguoiDaiDien: phuHuynh ? 'Con' : QUAN_HE_BAN_THAN,
             phuHuynhId: phuHuynh?.id ?? null,
             soDienThoai: phuHuynh ? null : soDienThoai,
+            zalo: phuHuynh ? null : soDienThoai,
             taiKhoanId: phuHuynh ? null : taiKhoan.id,
           },
         });
@@ -1382,6 +1389,217 @@ async function main() {
   await seedTaiKhoanMau();
   await seedGiaSuMau();
   await seedYeuCauMau();
+  await seedLoiMoiKetNoiMau();
+}
+
+interface LoiMoiKetNoiMau {
+  ma: string;
+  loaiNguoiGui: 'PHU_HUYNH' | 'HOC_VIEN';
+  soDienThoaiNguoiGui: string;
+  soDienThoaiGiaSu: string;
+  maMon: string;
+  capLop: string;
+  hinhThuc: 'TAI_NHA' | 'ONLINE';
+  khungGioMongMuon: string;
+  loiNhan: string;
+  trangThai: 'DA_GUI' | 'DONG_Y' | 'TU_CHOI' | 'HET_HAN' | 'DA_HUY';
+  guiTruocGio: number;
+  phanHoiTruocGio?: number;
+  lyDoTuChoi?: string;
+}
+
+/** 5 lời mời kết nối trực tiếp mẫu phủ đủ 5 trạng thái (KN00001..KN00005). */
+const loiMoiKetNoiMau: LoiMoiKetNoiMau[] = [
+  {
+    ma: 'KN00001',
+    loaiNguoiGui: 'PHU_HUYNH',
+    soDienThoaiNguoiGui: '0912000001',
+    soDienThoaiGiaSu: '0911000001',
+    maMon: 'MH01',
+    capLop: 'Lớp 8',
+    hinhThuc: 'TAI_NHA',
+    khungGioMongMuon: 'Tối Thứ 2, Thứ 4 (18:30–20:00)',
+    loiNhan: 'Mong gia sư kèm củng cố hình học lớp 8 cho cháu.',
+    trangThai: 'DA_GUI',
+    guiTruocGio: 4,
+  },
+  {
+    ma: 'KN00002',
+    loaiNguoiGui: 'PHU_HUYNH',
+    soDienThoaiNguoiGui: '0912000001',
+    soDienThoaiGiaSu: '0911000008',
+    maMon: 'MH03',
+    capLop: 'Lớp 8',
+    hinhThuc: 'TAI_NHA',
+    khungGioMongMuon: 'Tối Thứ 3, Thứ 5 (18:00–19:30)',
+    loiNhan: 'Cần gia sư kèm ngữ pháp và giao tiếp cơ bản.',
+    trangThai: 'DONG_Y',
+    guiTruocGio: 30,
+    phanHoiTruocGio: 24,
+  },
+  {
+    ma: 'KN00003',
+    loaiNguoiGui: 'HOC_VIEN',
+    soDienThoaiNguoiGui: '0912000005',
+    soDienThoaiGiaSu: '0911000003',
+    maMon: 'MH04',
+    capLop: 'IELTS 6.5',
+    hinhThuc: 'ONLINE',
+    khungGioMongMuon: 'Tối Thứ 2, Thứ 4, Thứ 6 (20:00–21:30)',
+    loiNhan: 'Mình muốn luyện Speaking & Writing mục tiêu 6.5.',
+    trangThai: 'TU_CHOI',
+    guiTruocGio: 40,
+    phanHoiTruocGio: 32,
+    lyDoTuChoi: 'Hiện lịch dạy buổi tối đã kín, hẹn bạn dịp khác.',
+  },
+  {
+    ma: 'KN00004',
+    loaiNguoiGui: 'PHU_HUYNH',
+    soDienThoaiNguoiGui: '0912000002',
+    soDienThoaiGiaSu: '0911000002',
+    maMon: 'MH02',
+    capLop: 'Lớp 11',
+    hinhThuc: 'TAI_NHA',
+    khungGioMongMuon: 'Chiều Thứ 7 (14:00–16:00)',
+    loiNhan: 'Rèn kỹ năng viết nghị luận văn học.',
+    trangThai: 'HET_HAN',
+    guiTruocGio: 72,
+  },
+  {
+    ma: 'KN00005',
+    loaiNguoiGui: 'HOC_VIEN',
+    soDienThoaiNguoiGui: '0912000005',
+    soDienThoaiGiaSu: '0911000006',
+    maMon: 'MH03',
+    capLop: 'Người đi làm',
+    hinhThuc: 'ONLINE',
+    khungGioMongMuon: 'Sáng Thứ 7 (09:00–11:00)',
+    loiNhan: 'Luyện tiếng Anh giao tiếp công việc.',
+    trangThai: 'DA_HUY',
+    guiTruocGio: 20,
+    phanHoiTruocGio: 12,
+  },
+];
+
+async function seedLoiMoiKetNoiMau() {
+  const bayGio = Date.now();
+  const gioTruoc = (soGio: number) => new Date(bayGio - soGio * 3_600_000);
+
+  // Backfill zalo cho gia sư/phụ huynh/học viên mẫu đã tồn tại trước khi thêm cột zalo.
+  const giaSuCanCapNhat = await prisma.giaSu.findMany({
+    where: { soDienThoai: { startsWith: '09110000' }, zalo: null },
+    select: { id: true, soDienThoai: true },
+  });
+  for (const gs of giaSuCanCapNhat) {
+    await prisma.giaSu.update({
+      where: { id: gs.id },
+      data: {
+        zalo: gs.soDienThoai,
+        ...(gs.soDienThoai === '0911000009' && { choPhepTuKetNoi: false }),
+      },
+    });
+  }
+  const phuHuynhCanCapNhat = await prisma.phuHuynh.findMany({
+    where: {
+      OR: [
+        { soDienThoai: '0900000003' },
+        { soDienThoai: { startsWith: '09120000' } },
+      ],
+      zalo: null,
+    },
+    select: { id: true, soDienThoai: true },
+  });
+  for (const ph of phuHuynhCanCapNhat) {
+    await prisma.phuHuynh.update({
+      where: { id: ph.id },
+      data: { zalo: ph.soDienThoai },
+    });
+  }
+  const hocVienCanCapNhat = await prisma.hocVien.findMany({
+    where: { soDienThoai: { startsWith: '09120000' }, zalo: null },
+    select: { id: true, soDienThoai: true },
+  });
+  for (const hv of hocVienCanCapNhat) {
+    await prisma.hocVien.update({
+      where: { id: hv.id },
+      data: { zalo: hv.soDienThoai },
+    });
+  }
+
+  let soXuLy = 0;
+  for (const mau of loiMoiKetNoiMau) {
+    const [taiKhoan, giaSu, monHoc] = await Promise.all([
+      prisma.taiKhoan.findUnique({
+        where: { tenDangNhap: mau.soDienThoaiNguoiGui },
+        select: {
+          id: true,
+          phuHuynh: { select: { id: true } },
+          hocVien: { select: { id: true } },
+        },
+      }),
+      prisma.giaSu.findUnique({
+        where: { soDienThoai: mau.soDienThoaiGiaSu },
+        select: { id: true },
+      }),
+      prisma.monHoc.findUnique({
+        where: { ma: mau.maMon },
+        select: { id: true },
+      }),
+    ]);
+
+    const phuHuynhId =
+      mau.loaiNguoiGui === 'PHU_HUYNH' ? (taiKhoan?.phuHuynh?.id ?? null) : null;
+    const hocVienId =
+      mau.loaiNguoiGui === 'HOC_VIEN' ? (taiKhoan?.hocVien?.id ?? null) : null;
+
+    if (
+      !taiKhoan ||
+      !giaSu ||
+      !monHoc ||
+      (mau.loaiNguoiGui === 'PHU_HUYNH' && !phuHuynhId) ||
+      (mau.loaiNguoiGui === 'HOC_VIEN' && !hocVienId)
+    ) {
+      console.log(
+        `Bỏ qua lời mời kết nối mẫu ${mau.ma} vì thiếu tài khoản/hồ sơ/gia sư/môn học mẫu.`,
+      );
+      continue;
+    }
+
+    const thoiDiemGui = gioTruoc(mau.guiTruocGio);
+    const hanPhanHoi = new Date(thoiDiemGui.getTime() + 48 * 3_600_000);
+    const thoiDiemPhanHoi =
+      mau.phanHoiTruocGio !== undefined ? gioTruoc(mau.phanHoiTruocGio) : null;
+    const thoiDiemMoKhoa = mau.trangThai === 'DONG_Y' ? thoiDiemPhanHoi : null;
+
+    await prisma.loiMoiKetNoi.upsert({
+      where: { ma: mau.ma },
+      update: {},
+      create: {
+        ma: mau.ma,
+        nguoiGuiTaiKhoanId: taiKhoan.id,
+        loaiNguoiGui: mau.loaiNguoiGui,
+        phuHuynhId,
+        hocVienId,
+        giaSuId: giaSu.id,
+        monHocId: monHoc.id,
+        capLop: mau.capLop,
+        hinhThuc: mau.hinhThuc,
+        khungGioMongMuon: mau.khungGioMongMuon,
+        loiNhan: mau.loiNhan,
+        trangThai: mau.trangThai,
+        thoiDiemGui,
+        hanPhanHoi,
+        thoiDiemPhanHoi,
+        thoiDiemMoKhoa,
+        lyDoTuChoi: mau.lyDoTuChoi ?? null,
+        phiMoKhoa: 0,
+      },
+    });
+    soXuLy += 1;
+  }
+  console.log(
+    `Đã kiểm tra ${soXuLy}/${loiMoiKetNoiMau.length} lời mời kết nối trực tiếp mẫu.`,
+  );
 }
 
 main()

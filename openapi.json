@@ -6838,6 +6838,677 @@
         ]
       }
     },
+    "/api/direct-connections/tutors": {
+      "get": {
+        "description": "Chỉ trả về gia sư DANG_HOAT_DONG và choPhepTuKetNoi = true. Tuyệt đối không trả SĐT, Email, Zalo hay dữ liệu nhạy cảm.",
+        "operationId": "directConnections_listTutors",
+        "parameters": [
+          {
+            "name": "monHocId",
+            "required": false,
+            "in": "query",
+            "description": "Lọc gia sư dạy môn học này",
+            "schema": {
+              "minimum": 1,
+              "example": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "capLop",
+            "required": false,
+            "in": "query",
+            "description": "Lọc theo cấp học / cấp lớp trong môn dạy (vd. THCS, THPT)",
+            "schema": {
+              "maxLength": 50,
+              "example": "THCS",
+              "type": "string"
+            }
+          },
+          {
+            "name": "hinhThucDay",
+            "required": false,
+            "in": "query",
+            "description": "TAI_NHA hoặc ONLINE cũng khớp gia sư CA_HAI",
+            "schema": {
+              "$ref": "#/components/schemas/HinhThucDay"
+            }
+          },
+          {
+            "name": "khuVuc",
+            "required": false,
+            "in": "query",
+            "description": "Khu vực nhận dạy (khớp phần tử trong khuVucNhanDay)",
+            "schema": {
+              "maxLength": 100,
+              "example": "Bình Thạnh",
+              "type": "string"
+            }
+          },
+          {
+            "name": "daXacMinh",
+            "required": false,
+            "in": "query",
+            "description": "true: chỉ gia sư có ≥ 1 hồ sơ năng lực đã xác minh",
+            "schema": {
+              "example": true,
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "thuLaoToiDa",
+            "required": false,
+            "in": "query",
+            "description": "Mức thù lao mong muốn tối đa (VND/buổi)",
+            "schema": {
+              "minimum": 0,
+              "example": 250000,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "tuKhoa",
+            "required": false,
+            "in": "query",
+            "description": "Tìm không phân biệt hoa thường theo họ tên, trường đào tạo, chuyên ngành",
+            "schema": {
+              "maxLength": 100,
+              "example": "Sư phạm",
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Trang, bắt đầu từ 1",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "example": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "Số gia sư mỗi trang (tối đa 50)",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "default": 12,
+              "example": 12,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectTutorListResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Tham số lọc không hợp lệ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Phiên đăng nhập không hợp lệ hoặc đã hết hạn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bạn không có quyền thực hiện thao tác này",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Danh sách gia sư cho phép tự kết nối trực tiếp",
+        "tags": [
+          "DirectConnections"
+        ]
+      }
+    },
+    "/api/direct-connections/tutors/{id}": {
+      "get": {
+        "description": "Kèm môn dạy, lịch rảnh, trạng thái xác minh hồ sơ và lời mời đang chờ. Tuyệt đối không trả PII hay tệp giấy tờ.",
+        "operationId": "directConnections_getTutorDetail",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectTutorDetailDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Phiên đăng nhập không hợp lệ hoặc đã hết hạn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bạn không có quyền thực hiện thao tác này",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Gia sư hiện không nhận lời mời kết nối trực tiếp",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Chi tiết cơ bản gia sư để tự kết nối",
+        "tags": [
+          "DirectConnections"
+        ]
+      }
+    },
+    "/api/direct-connections": {
+      "post": {
+        "description": "Hạn phản hồi 48 giờ, phiMoKhoa = 0. Mỗi tài khoản giữ tối đa 5 lời mời DA_GUI cùng lúc và tối đa 1 lời mời DA_GUI cho mỗi gia sư.",
+        "operationId": "directConnections_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDirectConnectionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectConnectionSenderItemDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Thiếu kênh liên hệ của người gửi, môn học gia sư không dạy hoặc hình thức học không phù hợp",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Phiên đăng nhập không hợp lệ hoặc đã hết hạn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sai vai trò hoặc tài khoản chưa liên kết hồ sơ phụ huynh/học viên",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Gia sư không nhận kết nối, đã gửi lời mời đang chờ cho gia sư này hoặc đã đạt tối đa 5 lời mời đang chờ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Gửi lời mời kết nối trực tiếp tới gia sư",
+        "tags": [
+          "DirectConnections"
+        ]
+      }
+    },
+    "/api/direct-connections/sent": {
+      "get": {
+        "description": "Tự động chuyển lời mời quá 48 giờ sang HET_HAN trước khi đọc. Chỉ mở khóa lienHeGiaSu và mienTruTrachNhiem khi trạng thái là DONG_Y.",
+        "operationId": "directConnections_listSent",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Trang, bắt đầu từ 1",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "example": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "Số bản ghi mỗi trang",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "example": 20,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "trangThai",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/TrangThaiLoiMoiKetNoi"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectConnectionSenderListDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Tham số lọc không hợp lệ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Phiên đăng nhập không hợp lệ hoặc đã hết hạn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bạn không có quyền thực hiện thao tác này",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Danh sách lời mời kết nối trực tiếp đã gửi",
+        "tags": [
+          "DirectConnections"
+        ]
+      }
+    },
+    "/api/direct-connections/{id}/cancel": {
+      "patch": {
+        "description": "Chuyển DA_GUI → DA_HUY để giải phóng ngay quota 5 lời mời. Trả 409 nếu lời mời đã quá hạn 48 giờ hoặc đã được xử lý.",
+        "operationId": "directConnections_cancel",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectConnectionSenderItemDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Phiên đăng nhập không hợp lệ hoặc đã hết hạn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bạn không có quyền thao tác với lời mời kết nối này",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy lời mời kết nối",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Lời mời đã hết hạn sau 48 giờ hoặc đã được xử lý trước đó",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Hủy lời mời kết nối trực tiếp đang chờ",
+        "tags": [
+          "DirectConnections"
+        ]
+      }
+    },
+    "/api/direct-connections/received": {
+      "get": {
+        "description": "Tự động chuyển lời mời quá 48 giờ sang HET_HAN trước khi đọc. Chỉ mở khóa lienHeNguoiGui và mienTruTrachNhiem khi trạng thái là DONG_Y.",
+        "operationId": "directConnections_listReceived",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Trang, bắt đầu từ 1",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "example": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "Số bản ghi mỗi trang",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "example": 20,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "trangThai",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/TrangThaiLoiMoiKetNoi"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectConnectionTutorListDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Tham số lọc không hợp lệ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Phiên đăng nhập không hợp lệ hoặc đã hết hạn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bạn không có quyền thực hiện thao tác này",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Tài khoản chưa liên kết hồ sơ gia sư",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Danh sách lời mời kết nối trực tiếp gửi tới gia sư",
+        "tags": [
+          "DirectConnections"
+        ]
+      }
+    },
+    "/api/direct-connections/{id}/respond": {
+      "patch": {
+        "description": "DONG_Y sẽ mở khóa thông tin liên hệ hai chiều kèm miễn trừ trách nhiệm. Trả 409 nếu quá hạn 48 giờ hoặc đã được xử lý.",
+        "operationId": "directConnections_respond",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RespondDirectConnectionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectConnectionTutorItemDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu phản hồi không hợp lệ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Phiên đăng nhập không hợp lệ hoặc đã hết hạn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bạn không có quyền thao tác với lời mời kết nối này",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy lời mời kết nối",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Lời mời đã hết hạn sau 48 giờ hoặc đã được xử lý trước đó",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Gia sư đồng ý hoặc từ chối lời mời kết nối trực tiếp",
+        "tags": [
+          "DirectConnections"
+        ]
+      }
+    },
     "/api/reports/dashboard": {
       "get": {
         "description": "nghiepVu: số học viên đang học, gia sư đang hoạt động, lớp đang học / học thử, yêu cầu đang xử lý và các buổi cần xử lý (chờ gia sư cập nhật, chờ phụ huynh xác nhận, đang phản đối) tại thời điểm xem. taiChinh (chỉ QUAN_LY, null với DIEU_PHOI): doanh thu phát sinh vs thực thu của kyThang, công nợ, phiếu quá hạn, thù lao phát sinh / đã chi và biểu đồ doanh thu soThang tháng cho Recharts. Mọi ranh giới tháng theo giờ Asia/Ho_Chi_Minh.",
@@ -8238,6 +8909,17 @@
             "description": "Đường dẫn ảnh CCCD mặt sau trong Storage",
             "example": "ung-tuyen/0903826154/cccd-mat-sau.jpg"
           },
+          "zalo": {
+            "type": "string",
+            "nullable": true,
+            "description": "Zalo liên hệ của gia sư (tùy chọn)",
+            "example": "0903826154"
+          },
+          "choPhepTuKetNoi": {
+            "type": "boolean",
+            "description": "Cho phép phụ huynh/học viên tự kết nối trực tiếp",
+            "example": true
+          },
           "diaChi": {
             "type": "string",
             "example": "Phường Bình Thạnh, TP.HCM"
@@ -8334,6 +9016,8 @@
           "soCccdDaChe",
           "anhCccdMatTruoc",
           "anhCccdMatSau",
+          "zalo",
+          "choPhepTuKetNoi",
           "diaChi",
           "nienKhoa",
           "donViCongTac",
@@ -8474,6 +9158,18 @@
               "type": "string",
               "maxLength": 100
             }
+          },
+          "zalo": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 50,
+            "description": "Zalo liên hệ (tùy chọn; gửi null để xóa)",
+            "example": "0903826154"
+          },
+          "choPhepTuKetNoi": {
+            "type": "boolean",
+            "description": "Bật/tắt cho phép phụ huynh/học viên tự kết nối trực tiếp",
+            "example": true
           },
           "taiKhoanNganHang": {
             "description": "Gửi đủ 3 trường để thay tài khoản; không xóa được bằng null",
@@ -14715,6 +15411,864 @@
           "maGiaoDich"
         ]
       },
+      "TrangThaiLoiMoiKetNoi": {
+        "type": "string",
+        "enum": [
+          "DA_GUI",
+          "DONG_Y",
+          "TU_CHOI",
+          "HET_HAN",
+          "DA_HUY"
+        ],
+        "description": "Trạng thái lời mời gần nhất giữa tài khoản đang đăng nhập và gia sư này; null nếu chưa từng gửi"
+      },
+      "DirectTutorSummaryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 16
+          },
+          "ma": {
+            "type": "string",
+            "example": "GS00016"
+          },
+          "hoTen": {
+            "type": "string",
+            "example": "Vũ Ngọc Hân"
+          },
+          "gioiTinh": {
+            "example": "NU",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GioiTinh"
+              }
+            ]
+          },
+          "anhChanDung": {
+            "type": "string",
+            "example": "ung-tuyen/0903826154/chan-dung.jpg"
+          },
+          "trinhDo": {
+            "type": "string",
+            "example": "Sinh viên"
+          },
+          "truongDaoTao": {
+            "type": "string",
+            "example": "ĐH Sư phạm TP.HCM"
+          },
+          "chuyenNganh": {
+            "type": "string",
+            "example": "Sư phạm Toán"
+          },
+          "hinhThucDay": {
+            "example": "CA_HAI",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HinhThucDay"
+              }
+            ]
+          },
+          "khuVucNhanDay": {
+            "example": [
+              "Bình Thạnh",
+              "Phú Nhuận"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "thuLaoMongMuon": {
+            "type": "integer",
+            "nullable": true,
+            "description": "VND/buổi",
+            "example": 200000
+          },
+          "kinhNghiem": {
+            "type": "string",
+            "nullable": true,
+            "example": "2 năm dạy kèm Toán lớp 6–9"
+          },
+          "monDay": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MonDayDto"
+            }
+          },
+          "daXacMinhHoSo": {
+            "type": "boolean",
+            "description": "true khi gia sư có ≥ 1 hồ sơ năng lực trạng thái DA_XAC_MINH",
+            "example": true
+          },
+          "soHoSoDaXacMinh": {
+            "type": "integer",
+            "example": 2
+          },
+          "trangThaiLoiMoiHienTai": {
+            "nullable": true,
+            "description": "Trạng thái lời mời gần nhất giữa tài khoản đang đăng nhập và gia sư này; null nếu chưa từng gửi",
+            "example": null,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TrangThaiLoiMoiKetNoi"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "ma",
+          "hoTen",
+          "gioiTinh",
+          "anhChanDung",
+          "trinhDo",
+          "truongDaoTao",
+          "chuyenNganh",
+          "hinhThucDay",
+          "khuVucNhanDay",
+          "thuLaoMongMuon",
+          "kinhNghiem",
+          "monDay",
+          "daXacMinhHoSo",
+          "soHoSoDaXacMinh",
+          "trangThaiLoiMoiHienTai"
+        ]
+      },
+      "DirectTutorListResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DirectTutorSummaryDto"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "example": 12
+          },
+          "page": {
+            "type": "integer",
+            "example": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "example": 12
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "pageSize"
+        ]
+      },
+      "DirectTutorDetailDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 16
+          },
+          "ma": {
+            "type": "string",
+            "example": "GS00016"
+          },
+          "hoTen": {
+            "type": "string",
+            "example": "Vũ Ngọc Hân"
+          },
+          "gioiTinh": {
+            "example": "NU",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GioiTinh"
+              }
+            ]
+          },
+          "anhChanDung": {
+            "type": "string",
+            "example": "ung-tuyen/0903826154/chan-dung.jpg"
+          },
+          "trinhDo": {
+            "type": "string",
+            "example": "Sinh viên"
+          },
+          "truongDaoTao": {
+            "type": "string",
+            "example": "ĐH Sư phạm TP.HCM"
+          },
+          "chuyenNganh": {
+            "type": "string",
+            "example": "Sư phạm Toán"
+          },
+          "hinhThucDay": {
+            "example": "CA_HAI",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HinhThucDay"
+              }
+            ]
+          },
+          "khuVucNhanDay": {
+            "example": [
+              "Bình Thạnh",
+              "Phú Nhuận"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "thuLaoMongMuon": {
+            "type": "integer",
+            "nullable": true,
+            "description": "VND/buổi",
+            "example": 200000
+          },
+          "kinhNghiem": {
+            "type": "string",
+            "nullable": true,
+            "example": "2 năm dạy kèm Toán lớp 6–9"
+          },
+          "monDay": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MonDayDto"
+            }
+          },
+          "daXacMinhHoSo": {
+            "type": "boolean",
+            "description": "true khi gia sư có ≥ 1 hồ sơ năng lực trạng thái DA_XAC_MINH",
+            "example": true
+          },
+          "soHoSoDaXacMinh": {
+            "type": "integer",
+            "example": 2
+          },
+          "trangThaiLoiMoiHienTai": {
+            "nullable": true,
+            "description": "Trạng thái lời mời gần nhất giữa tài khoản đang đăng nhập và gia sư này; null nếu chưa từng gửi",
+            "example": null,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TrangThaiLoiMoiKetNoi"
+              }
+            ]
+          },
+          "nienKhoa": {
+            "type": "string",
+            "example": "2022–2026"
+          },
+          "donViCongTac": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "laGiaoVienCongLap": {
+            "type": "boolean",
+            "nullable": true,
+            "example": null
+          },
+          "gioiThieu": {
+            "type": "string",
+            "nullable": true,
+            "example": "Chia nhỏ kiến thức, luyện tập từng bước để học viên hiểu bản chất."
+          },
+          "lichRanh": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LichRanhDto"
+            }
+          },
+          "loiMoiDangChoId": {
+            "type": "integer",
+            "nullable": true,
+            "description": "ID lời mời đang ở trạng thái DA_GUI với gia sư này (nếu có)",
+            "example": null
+          }
+        },
+        "required": [
+          "id",
+          "ma",
+          "hoTen",
+          "gioiTinh",
+          "anhChanDung",
+          "trinhDo",
+          "truongDaoTao",
+          "chuyenNganh",
+          "hinhThucDay",
+          "khuVucNhanDay",
+          "thuLaoMongMuon",
+          "kinhNghiem",
+          "monDay",
+          "daXacMinhHoSo",
+          "soHoSoDaXacMinh",
+          "trangThaiLoiMoiHienTai",
+          "nienKhoa",
+          "donViCongTac",
+          "laGiaoVienCongLap",
+          "gioiThieu",
+          "lichRanh",
+          "loiMoiDangChoId"
+        ]
+      },
+      "CreateDirectConnectionDto": {
+        "type": "object",
+        "properties": {
+          "giaSuId": {
+            "type": "integer",
+            "minimum": 1,
+            "example": 16
+          },
+          "monHocId": {
+            "type": "integer",
+            "minimum": 1,
+            "example": 1
+          },
+          "capLop": {
+            "type": "string",
+            "maxLength": 50,
+            "pattern": "\\S",
+            "description": "Cấp lớp / mục tiêu lớp học (tối đa 50 ký tự)",
+            "example": "Lớp 8"
+          },
+          "hinhThuc": {
+            "example": "TAI_NHA",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HinhThucHoc"
+              }
+            ]
+          },
+          "khungGioMongMuon": {
+            "type": "string",
+            "maxLength": 300,
+            "pattern": "\\S",
+            "description": "Mô tả khung giờ mong muốn (tối đa 300 ký tự)",
+            "example": "Tối Thứ 2, Thứ 4, Thứ 6 (18:30–20:00)"
+          },
+          "loiNhan": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "Lời nhắn gửi tới gia sư (tối đa 1000 ký tự)",
+            "example": "Cháu học khá cơ bản, muốn luyện thêm hình học."
+          }
+        },
+        "required": [
+          "giaSuId",
+          "monHocId",
+          "capLop",
+          "hinhThuc",
+          "khungGioMongMuon"
+        ]
+      },
+      "DirectConnectionSubjectDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 1
+          },
+          "ma": {
+            "type": "string",
+            "example": "MH01"
+          },
+          "ten": {
+            "type": "string",
+            "example": "Toán"
+          }
+        },
+        "required": [
+          "id",
+          "ma",
+          "ten"
+        ]
+      },
+      "DirectConnectionTutorBriefDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 16
+          },
+          "ma": {
+            "type": "string",
+            "example": "GS00016"
+          },
+          "hoTen": {
+            "type": "string",
+            "example": "Vũ Ngọc Hân"
+          },
+          "anhChanDung": {
+            "type": "string",
+            "example": "ung-tuyen/0903826154/chan-dung.jpg"
+          },
+          "trinhDo": {
+            "type": "string",
+            "example": "Sinh viên"
+          },
+          "truongDaoTao": {
+            "type": "string",
+            "example": "ĐH Sư phạm TP.HCM"
+          },
+          "daXacMinhHoSo": {
+            "type": "boolean",
+            "example": true
+          }
+        },
+        "required": [
+          "id",
+          "ma",
+          "hoTen",
+          "anhChanDung",
+          "trinhDo",
+          "truongDaoTao",
+          "daXacMinhHoSo"
+        ]
+      },
+      "UnlockedContactDto": {
+        "type": "object",
+        "properties": {
+          "hoTen": {
+            "type": "string",
+            "example": "Vũ Ngọc Hân"
+          },
+          "soDienThoai": {
+            "type": "string",
+            "nullable": true,
+            "example": "0903826154"
+          },
+          "zalo": {
+            "type": "string",
+            "nullable": true,
+            "example": "0903826154"
+          },
+          "email": {
+            "type": "string",
+            "nullable": true,
+            "example": "han.vu@example.com"
+          }
+        },
+        "required": [
+          "hoTen",
+          "soDienThoai",
+          "zalo",
+          "email"
+        ]
+      },
+      "DirectConnectionSenderItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 1
+          },
+          "ma": {
+            "type": "string",
+            "example": "KN00001"
+          },
+          "trangThai": {
+            "example": "DA_GUI",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TrangThaiLoiMoiKetNoi"
+              }
+            ]
+          },
+          "capLop": {
+            "type": "string",
+            "example": "Lớp 8"
+          },
+          "hinhThuc": {
+            "example": "TAI_NHA",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HinhThucHoc"
+              }
+            ]
+          },
+          "khungGioMongMuon": {
+            "type": "string",
+            "example": "Tối Thứ 2, Thứ 4, Thứ 6 (18:30–20:00)"
+          },
+          "loiNhan": {
+            "type": "string",
+            "nullable": true,
+            "example": "Cháu học khá cơ bản, muốn luyện thêm hình học."
+          },
+          "thoiDiemGui": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "hanPhanHoi": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "thoiDiemPhanHoi": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "thoiDiemMoKhoa": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "lyDoTuChoi": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "phiMoKhoa": {
+            "type": "integer",
+            "example": 0
+          },
+          "monHoc": {
+            "$ref": "#/components/schemas/DirectConnectionSubjectDto"
+          },
+          "mienTruTrachNhiem": {
+            "type": "string",
+            "nullable": true,
+            "description": "Chỉ trả về khi trạng thái là DONG_Y; ngược lại là null",
+            "example": null
+          },
+          "giaSu": {
+            "$ref": "#/components/schemas/DirectConnectionTutorBriefDto"
+          },
+          "lienHeGiaSu": {
+            "nullable": true,
+            "description": "Chỉ mở khóa khi trạng thái là DONG_Y; ngược lại là null",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UnlockedContactDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "ma",
+          "trangThai",
+          "capLop",
+          "hinhThuc",
+          "khungGioMongMuon",
+          "loiNhan",
+          "thoiDiemGui",
+          "hanPhanHoi",
+          "thoiDiemPhanHoi",
+          "thoiDiemMoKhoa",
+          "lyDoTuChoi",
+          "phiMoKhoa",
+          "monHoc",
+          "mienTruTrachNhiem",
+          "giaSu",
+          "lienHeGiaSu"
+        ]
+      },
+      "DirectConnectionSenderListDto": {
+        "type": "object",
+        "properties": {
+          "soDangCho": {
+            "type": "integer",
+            "description": "Số lời mời đang chờ phản hồi (DA_GUI) hiện tại (0..5)",
+            "example": 2
+          },
+          "gioiHanDangCho": {
+            "type": "integer",
+            "description": "Giới hạn số lời mời DA_GUI đồng thời",
+            "example": 5
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DirectConnectionSenderItemDto"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "example": 4
+          },
+          "page": {
+            "type": "integer",
+            "example": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "example": 20
+          }
+        },
+        "required": [
+          "soDangCho",
+          "gioiHanDangCho",
+          "items",
+          "total",
+          "page",
+          "pageSize"
+        ]
+      },
+      "LoaiNguoiGuiKetNoi": {
+        "type": "string",
+        "enum": [
+          "PHU_HUYNH",
+          "HOC_VIEN"
+        ]
+      },
+      "DirectConnectionSenderBriefDto": {
+        "type": "object",
+        "properties": {
+          "loaiNguoiGui": {
+            "example": "PHU_HUYNH",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LoaiNguoiGuiKetNoi"
+              }
+            ]
+          },
+          "hoTen": {
+            "type": "string",
+            "example": "Nguyễn Văn An"
+          }
+        },
+        "required": [
+          "loaiNguoiGui",
+          "hoTen"
+        ]
+      },
+      "UnlockedSenderContactDto": {
+        "type": "object",
+        "properties": {
+          "hoTen": {
+            "type": "string",
+            "example": "Vũ Ngọc Hân"
+          },
+          "soDienThoai": {
+            "type": "string",
+            "nullable": true,
+            "example": "0903826154"
+          },
+          "zalo": {
+            "type": "string",
+            "nullable": true,
+            "example": "0903826154"
+          },
+          "email": {
+            "type": "string",
+            "nullable": true,
+            "example": "han.vu@example.com"
+          },
+          "loaiNguoiGui": {
+            "example": "PHU_HUYNH",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LoaiNguoiGuiKetNoi"
+              }
+            ]
+          }
+        },
+        "required": [
+          "hoTen",
+          "soDienThoai",
+          "zalo",
+          "email",
+          "loaiNguoiGui"
+        ]
+      },
+      "DirectConnectionTutorItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 1
+          },
+          "ma": {
+            "type": "string",
+            "example": "KN00001"
+          },
+          "trangThai": {
+            "example": "DA_GUI",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TrangThaiLoiMoiKetNoi"
+              }
+            ]
+          },
+          "capLop": {
+            "type": "string",
+            "example": "Lớp 8"
+          },
+          "hinhThuc": {
+            "example": "TAI_NHA",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HinhThucHoc"
+              }
+            ]
+          },
+          "khungGioMongMuon": {
+            "type": "string",
+            "example": "Tối Thứ 2, Thứ 4, Thứ 6 (18:30–20:00)"
+          },
+          "loiNhan": {
+            "type": "string",
+            "nullable": true,
+            "example": "Cháu học khá cơ bản, muốn luyện thêm hình học."
+          },
+          "thoiDiemGui": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "hanPhanHoi": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "thoiDiemPhanHoi": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "thoiDiemMoKhoa": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "lyDoTuChoi": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "phiMoKhoa": {
+            "type": "integer",
+            "example": 0
+          },
+          "monHoc": {
+            "$ref": "#/components/schemas/DirectConnectionSubjectDto"
+          },
+          "mienTruTrachNhiem": {
+            "type": "string",
+            "nullable": true,
+            "description": "Chỉ trả về khi trạng thái là DONG_Y; ngược lại là null",
+            "example": null
+          },
+          "nguoiGui": {
+            "$ref": "#/components/schemas/DirectConnectionSenderBriefDto"
+          },
+          "lienHeNguoiGui": {
+            "nullable": true,
+            "description": "Chỉ mở khóa khi trạng thái là DONG_Y; ngược lại là null",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UnlockedSenderContactDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "ma",
+          "trangThai",
+          "capLop",
+          "hinhThuc",
+          "khungGioMongMuon",
+          "loiNhan",
+          "thoiDiemGui",
+          "hanPhanHoi",
+          "thoiDiemPhanHoi",
+          "thoiDiemMoKhoa",
+          "lyDoTuChoi",
+          "phiMoKhoa",
+          "monHoc",
+          "mienTruTrachNhiem",
+          "nguoiGui",
+          "lienHeNguoiGui"
+        ]
+      },
+      "DirectConnectionTutorListDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DirectConnectionTutorItemDto"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "example": 4
+          },
+          "page": {
+            "type": "integer",
+            "example": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "example": 20
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "pageSize"
+        ]
+      },
+      "HanhDongPhanHoiKetNoi": {
+        "type": "string",
+        "enum": [
+          "DONG_Y",
+          "TU_CHOI"
+        ]
+      },
+      "RespondDirectConnectionDto": {
+        "type": "object",
+        "properties": {
+          "hanhDong": {
+            "example": "DONG_Y",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HanhDongPhanHoiKetNoi"
+              }
+            ]
+          },
+          "lyDoTuChoi": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Lý do từ chối (tùy chọn khi TU_CHOI)",
+            "example": "Lịch tối Thứ 2 và Thứ 4 hiện đã kín"
+          }
+        },
+        "required": [
+          "hanhDong"
+        ]
+      },
+      "DashboardDirectConnectionsDto": {
+        "type": "object",
+        "properties": {
+          "daMoKhoaTrongKy": {
+            "type": "integer",
+            "description": "Số lượt kết nối trực tiếp đã mở khóa (DONG_Y) trong kỳ kyThang theo giờ Việt Nam",
+            "example": 6
+          },
+          "tongDaMoKhoa": {
+            "type": "integer",
+            "description": "Tổng số lượt kết nối trực tiếp đã mở khóa lũy kế",
+            "example": 14
+          },
+          "dangChoPhanHoi": {
+            "type": "integer",
+            "description": "Số lời mời kết nối trực tiếp đang ở trạng thái DA_GUI (chưa quá hạn 48h)",
+            "example": 3
+          }
+        },
+        "required": [
+          "daMoKhoaTrongKy",
+          "tongDaMoKhoa",
+          "dangChoPhanHoi"
+        ]
+      },
       "DashboardOperationsDto": {
         "type": "object",
         "properties": {
@@ -14757,6 +16311,14 @@
             "type": "integer",
             "description": "Số buổi có xác nhận PHAN_DOI chưa được nhân viên xử lý",
             "example": 1
+          },
+          "ketNoiTrucTiep": {
+            "description": "Số liệu kết nối trực tiếp ngoài hệ thống lớp học (tách riêng khỏi tài chính)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DashboardDirectConnectionsDto"
+              }
+            ]
           }
         },
         "required": [
@@ -14767,7 +16329,8 @@
           "soYeuCauDangXuLy",
           "soBuoiChoGiaSuCapNhat",
           "soBuoiChoPhuHuynhXacNhan",
-          "soBuoiPhanDoi"
+          "soBuoiPhanDoi",
+          "ketNoiTrucTiep"
         ]
       },
       "DashboardRevenuePointDto": {

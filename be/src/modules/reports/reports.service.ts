@@ -18,6 +18,7 @@ import {
   TRANG_THAI_PHIEU_THU_DUOC,
 } from '../billing/quy-tac-tinh-tien.js';
 import { capNhatPhieuQuaHan } from '../billing/tai-chinh.common.js';
+import { capNhatLoiMoiKetNoiHetHan } from '../direct-connections/direct-connections.constants.js';
 import {
   type DashboardDto,
   type DashboardFinanceDto,
@@ -79,10 +80,10 @@ export class ReportsService {
     const soThang = query.soThang ?? SO_THANG_BIEU_DO_MAC_DINH;
     const homNay = homNayTaiVietNam(bayGio);
 
-    // Lazy sync trạng thái buổi và phiếu học phí trước khi đếm.
+    // Lazy sync trạng thái buổi, phiếu học phí và lời mời kết nối trực tiếp trước khi đếm.
     await this.dongBoTrangThaiTruocKhiDem(bayGio, homNay);
 
-    const nghiepVu = await this.tinhSoLieuNghiepVu();
+    const nghiepVu = await this.tinhSoLieuNghiepVu(kyThang);
     const taiChinh =
       user.vaiTro === VaiTro.QUAN_LY
         ? await this.tinhSoLieuTaiChinh(kyThang, soThang)
@@ -136,10 +137,16 @@ export class ReportsService {
         data: { trangThai: 'TU_DONG_XAC_NHAN', thoiDiemPhanHoi: bayGio },
       }),
       capNhatPhieuQuaHan(this.prisma, homNay),
+      capNhatLoiMoiKetNoiHetHan(this.prisma, {}, bayGio),
     ]);
   }
 
-  private async tinhSoLieuNghiepVu(): Promise<DashboardOperationsDto> {
+  private async tinhSoLieuNghiepVu(
+    kyThang: string,
+  ): Promise<DashboardOperationsDto> {
+    const dauKy = dauNgayVietNam(`${kyThang}-01`);
+    const cuoiKy = dauNgayVietNam(`${congKyThang(kyThang, 1)}-01`);
+
     const [
       soHocVienDangHoc,
       soGiaSuDangHoatDong,
@@ -149,6 +156,9 @@ export class ReportsService {
       soBuoiChoGiaSuCapNhat,
       soBuoiChoPhuHuynhXacNhan,
       soBuoiPhanDoi,
+      daMoKhoaTrongKy,
+      tongDaMoKhoa,
+      dangChoPhanHoi,
     ] = await Promise.all([
       this.prisma.hocVien.count({
         where: {
@@ -186,6 +196,18 @@ export class ReportsService {
           xacNhan: { some: { trangThai: 'PHAN_DOI' } },
         },
       }),
+      this.prisma.loiMoiKetNoi.count({
+        where: {
+          trangThai: 'DONG_Y',
+          thoiDiemMoKhoa: { gte: dauKy, lt: cuoiKy },
+        },
+      }),
+      this.prisma.loiMoiKetNoi.count({
+        where: { trangThai: 'DONG_Y' },
+      }),
+      this.prisma.loiMoiKetNoi.count({
+        where: { trangThai: 'DA_GUI' },
+      }),
     ]);
 
     return {
@@ -197,6 +219,11 @@ export class ReportsService {
       soBuoiChoGiaSuCapNhat,
       soBuoiChoPhuHuynhXacNhan,
       soBuoiPhanDoi,
+      ketNoiTrucTiep: {
+        daMoKhoaTrongKy,
+        tongDaMoKhoa,
+        dangChoPhanHoi,
+      },
     };
   }
 

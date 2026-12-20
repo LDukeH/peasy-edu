@@ -126,6 +126,20 @@ export class TutorDetailDto extends TutorDto {
   })
   anhCccdMatSau: string;
 
+  @ApiProperty({
+    description: 'Zalo liên hệ của gia sư (tùy chọn)',
+    type: String,
+    nullable: true,
+    example: '0903826154',
+  })
+  zalo: string | null;
+
+  @ApiProperty({
+    description: 'Cho phép phụ huynh/học viên tự kết nối trực tiếp',
+    example: true,
+  })
+  choPhepTuKetNoi: boolean;
+
   @ApiProperty({ example: 'Phường Bình Thạnh, TP.HCM' })
   diaChi: string;
 

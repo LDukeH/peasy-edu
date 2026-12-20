@@ -52,6 +52,16 @@ export const GIOI_TINH_LABEL: Record<GioiTinh, string> = {
   NU: "Nữ",
 };
 
+export const KHU_VUC_SUGGESTIONS = [
+  "Bình Thạnh",
+  "Phú Nhuận",
+  "Gò Vấp",
+  "Quận 1",
+  "Quận 3",
+  "Tân Bình",
+  "Thủ Đức",
+] as const;
+
 export const DAY_COLUMNS = [
   { thu: 1, label: "T2", fullLabel: "Thứ 2" },
   { thu: 2, label: "T3", fullLabel: "Thứ 3" },
@@ -239,6 +249,8 @@ export const MOCK_TUTOR_DETAILS: Record<number, TutorDetailDto> = {
   36: {
     ...MOCK_TUTORS_LIST[0],
     soCccdDaChe: "079******042",
+    zalo: null,
+    choPhepTuKetNoi: true,
     anhCccdMatTruoc: "tutors/uv-036/cccd-truoc.pdf",
     anhCccdMatSau: "tutors/uv-036/cccd-sau.pdf",
     diaChi: "Phường 25, Bình Thạnh, TP.HCM",
@@ -284,6 +296,8 @@ export const MOCK_TUTOR_DETAILS: Record<number, TutorDetailDto> = {
   18: {
     ...MOCK_TUTORS_LIST[3],
     soCccdDaChe: "079******128",
+    zalo: "0902345678",
+    choPhepTuKetNoi: true,
     anhCccdMatTruoc: "tutors/gs00018/cccd-truoc.pdf",
     anhCccdMatSau: "tutors/gs00018/cccd-sau.pdf",
     diaChi: "Phường 14, Bình Thạnh, TP.HCM",
@@ -335,6 +349,8 @@ export function getMockTutorDetail(id: number): TutorDetailDto {
   return {
     ...base,
     soCccdDaChe: "079******999",
+    zalo: null,
+    choPhepTuKetNoi: true,
     anhCccdMatTruoc: `tutors/${base.ma.toLowerCase()}/cccd-truoc.pdf`,
     anhCccdMatSau: `tutors/${base.ma.toLowerCase()}/cccd-sau.pdf`,
     diaChi: `${base.khuVucNhanDay[0] ?? "Bình Thạnh"}, TP.HCM`,

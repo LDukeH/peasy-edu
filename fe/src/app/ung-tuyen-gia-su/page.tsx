@@ -28,18 +28,9 @@ import {
 } from "@/components/ui/field";
 import { ALL_CAP_HOC, CAP_HOC_LABEL, isValidEmail } from "@/lib/auth-labels";
 import { useActiveSubjectCatalog } from "@/lib/subject-catalog";
+import { KHU_VUC_SUGGESTIONS } from "@/lib/tutor-helpers";
 import { cn } from "@/lib/utils";
 import { PHONE_ERROR, isValidPhone, normalizePhone } from "@/lib/yeu-cau/data";
-
-const KHU_VUC_SUGGESTIONS = [
-  "Bình Thạnh",
-  "Phú Nhuận",
-  "Gò Vấp",
-  "Quận 1",
-  "Quận 3",
-  "Tân Bình",
-  "Thủ Đức",
-];
 
 type Errors = Partial<Record<string, string>>;
 
