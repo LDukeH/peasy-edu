@@ -52,6 +52,16 @@ export const GIOI_TINH_LABEL: Record<GioiTinh, string> = {
   NU: "Nữ",
 };
 
+export const KHU_VUC_SUGGESTIONS = [
+  "Bình Thạnh",
+  "Phú Nhuận",
+  "Gò Vấp",
+  "Quận 1",
+  "Quận 3",
+  "Tân Bình",
+  "Thủ Đức",
+] as const;
+
 export const DAY_COLUMNS = [
   { thu: 1, label: "T2", fullLabel: "Thứ 2" },
   { thu: 2, label: "T3", fullLabel: "Thứ 3" },

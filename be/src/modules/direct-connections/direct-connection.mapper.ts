@@ -37,6 +37,7 @@ export const DIRECT_TUTOR_SUMMARY_SELECT = {
   thuLaoMongMuon: true,
   kinhNghiem: true,
   monDay: {
+    where: { monHoc: { dangSuDung: true } },
     select: {
       id: true,
       monHocId: true,

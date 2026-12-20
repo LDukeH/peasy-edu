@@ -8,7 +8,7 @@ import { Prisma } from '@prisma/client';
 import { vi } from 'vitest';
 import type { AuthUser } from '../../common/auth/auth-user.js';
 import { HinhThucDay } from '../../common/enums/gia-su.enum.js';
-import { VaiTro } from '../../common/enums/tai-khoan.enum.js';
+import { TrangThaiTaiKhoan, VaiTro } from '../../common/enums/tai-khoan.enum.js';
 import { HinhThucHoc } from '../../common/enums/yeu-cau.enum.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import {
@@ -217,16 +217,27 @@ describe('DirectConnectionsService', () => {
         },
         data: { trangThai: 'HET_HAN' },
       });
+      expect(DIRECT_TUTOR_SUMMARY_SELECT.monDay.where).toEqual({
+        monHoc: { dangSuDung: true },
+      });
       expect(prisma.giaSu.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           select: DIRECT_TUTOR_SUMMARY_SELECT,
           where: expect.objectContaining({
             trangThai: 'DANG_HOAT_DONG',
             choPhepTuKetNoi: true,
+            taiKhoan: { trangThai: TrangThaiTaiKhoan.HOAT_DONG },
             hinhThucDay: { in: [HinhThucDay.TAI_NHA, HinhThucDay.CA_HAI] },
             khuVucNhanDay: { has: 'Bình Thạnh' },
             hoSoNangLuc: { some: { trangThai: 'DA_XAC_MINH' } },
             thuLaoMongMuon: { lte: 250000 },
+            monDay: {
+              some: {
+                monHoc: { dangSuDung: true },
+                monHocId: 1,
+                capLop: { has: 'THCS' },
+              },
+            },
           }),
         }),
       );
@@ -272,6 +283,13 @@ describe('DirectConnectionsService', () => {
       const detail = await service.getTutorDetail(16, PHU_HUYNH_USER, BAY_GIO);
       expect(prisma.giaSu.findFirst).toHaveBeenCalledWith(
         expect.objectContaining({
+          where: expect.objectContaining({
+            id: 16,
+            trangThai: 'DANG_HOAT_DONG',
+            choPhepTuKetNoi: true,
+            taiKhoan: { trangThai: TrangThaiTaiKhoan.HOAT_DONG },
+            monDay: { some: { monHoc: { dangSuDung: true } } },
+          }),
           select: DIRECT_TUTOR_DETAIL_SELECT,
         }),
       );
@@ -337,6 +355,16 @@ describe('DirectConnectionsService', () => {
       );
       const res = await service.create(validDto, PHU_HUYNH_USER, BAY_GIO);
 
+      expect(prisma.giaSu.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            id: 16,
+            trangThai: 'DANG_HOAT_DONG',
+            choPhepTuKetNoi: true,
+            taiKhoan: { trangThai: TrangThaiTaiKhoan.HOAT_DONG },
+          }),
+        }),
+      );
       expect(callOrder.slice(0, 3)).toEqual([
         'lazy-expire',
         'tx-start',
@@ -638,7 +666,10 @@ describe('DirectConnectionsService', () => {
           trangThai: TrangThaiLoiMoiKetNoi.DA_GUI,
           hanPhanHoi: { gt: BAY_GIO },
         },
-        data: { trangThai: TrangThaiLoiMoiKetNoi.DA_HUY },
+        data: {
+          trangThai: TrangThaiLoiMoiKetNoi.DA_HUY,
+          thoiDiemPhanHoi: BAY_GIO,
+        },
       });
     });
 

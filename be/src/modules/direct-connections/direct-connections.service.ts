@@ -8,6 +8,7 @@ import {
 import type { Prisma } from '@prisma/client';
 import type { AuthUser } from '../../common/auth/auth-user.js';
 import { HinhThucDay, TrangThaiGiaSu } from '../../common/enums/gia-su.enum.js';
+import { TrangThaiTaiKhoan } from '../../common/enums/tai-khoan.enum.js';
 import { maTiepTheo, thuLaiKhiTrungMa } from '../../common/ma-nghiep-vu.js';
 import { taoBanGhiNhatKy } from '../../common/nhat-ky.js';
 import { maLoiPrisma, truongBiTrung } from '../../common/prisma-errors.js';
@@ -133,6 +134,8 @@ export class DirectConnectionsService {
         id,
         trangThai: TrangThaiGiaSu.DANG_HOAT_DONG,
         choPhepTuKetNoi: true,
+        taiKhoan: { trangThai: TrangThaiTaiKhoan.HOAT_DONG },
+        monDay: { some: { monHoc: { dangSuDung: true } } },
       },
       select: DIRECT_TUTOR_DETAIL_SELECT,
     });
@@ -169,6 +172,7 @@ export class DirectConnectionsService {
         id: dto.giaSuId,
         trangThai: TrangThaiGiaSu.DANG_HOAT_DONG,
         choPhepTuKetNoi: true,
+        taiKhoan: { trangThai: TrangThaiTaiKhoan.HOAT_DONG },
       },
       select: {
         id: true,
@@ -373,7 +377,10 @@ export class DirectConnectionsService {
           trangThai: TrangThaiLoiMoiKetNoi.DA_GUI,
           hanPhanHoi: { gt: bayGio },
         },
-        data: { trangThai: TrangThaiLoiMoiKetNoi.DA_HUY },
+        data: {
+          trangThai: TrangThaiLoiMoiKetNoi.DA_HUY,
+          thoiDiemPhanHoi: bayGio,
+        },
       });
       if (count !== 1) {
         if (hienTai.hanPhanHoi <= bayGio) {
@@ -542,11 +549,11 @@ export class DirectConnectionsService {
     const khop = { contains: tuKhoa, mode: 'insensitive' } as const;
     const khuVuc = query.khuVuc?.trim();
     const capLop = query.capLop?.trim();
-    const locMon = query.monHocId !== undefined || Boolean(capLop);
 
     return {
       trangThai: TrangThaiGiaSu.DANG_HOAT_DONG,
       choPhepTuKetNoi: true,
+      taiKhoan: { trangThai: TrangThaiTaiKhoan.HOAT_DONG },
       ...(query.hinhThucDay && {
         hinhThucDay:
           query.hinhThucDay === HinhThucDay.CA_HAI
@@ -563,14 +570,13 @@ export class DirectConnectionsService {
       ...(query.thuLaoToiDa !== undefined && {
         thuLaoMongMuon: { lte: query.thuLaoToiDa },
       }),
-      ...(locMon && {
-        monDay: {
-          some: {
-            ...(query.monHocId !== undefined && { monHocId: query.monHocId }),
-            ...(capLop && { capLop: { has: capLop } }),
-          },
+      monDay: {
+        some: {
+          monHoc: { dangSuDung: true },
+          ...(query.monHocId !== undefined && { monHocId: query.monHocId }),
+          ...(capLop && { capLop: { has: capLop } }),
         },
-      }),
+      },
       ...(tuKhoa && {
         OR: [
           { hoTen: khop },

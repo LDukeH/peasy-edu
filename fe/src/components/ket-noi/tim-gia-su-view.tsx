@@ -19,6 +19,7 @@ import { Notice } from "@/components/ui/notice";
 import { PageHeader } from "@/components/ui/page-header";
 import { extractApiError } from "@/lib/api-error";
 import { useActiveSubjectCatalog } from "@/lib/subject-catalog";
+import { KHU_VUC_SUGGESTIONS } from "@/lib/tutor-helpers";
 import { cn } from "@/lib/utils";
 import { DirectTutorCard } from "./direct-tutor-card";
 import { DirectTutorDetailModal } from "./direct-tutor-detail-modal";
@@ -197,14 +198,19 @@ export function TimGiaSuView() {
             <option value={HinhThucDay.CA_HAI}>Tại nhà & Online</option>
           </select>
 
-          <input
-            type="text"
+          <select
             aria-label="Lọc theo khu vực"
-            placeholder="Khu vực (vd. Bình Thạnh, Q.1)..."
             value={draft.khuVuc}
             onChange={(e) => setDraft((prev) => ({ ...prev, khuVuc: e.target.value }))}
             className={controlCls("dialog")}
-          />
+          >
+            <option value="">Khu vực: Tất cả</option>
+            {KHU_VUC_SUGGESTIONS.map((kv) => (
+              <option key={kv} value={kv}>
+                {kv}
+              </option>
+            ))}
+          </select>
 
           <select
             aria-label="Lọc theo trạng thái xác minh hồ sơ"
