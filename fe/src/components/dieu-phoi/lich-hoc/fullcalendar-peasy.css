@@ -1,0 +1,164 @@
+/* Custom FullCalendar v7 theme overrides scoped to PeasyEdu schedule board */
+.peasy-fc {
+  --fc-border-color: var(--color-line, #dce4eb);
+  --fc-page-bg-color: var(--color-surface, #ffffff);
+  --fc-neutral-bg-color: var(--color-table-head, #f1f5f9);
+  --fc-today-bg-color: #f4fafb;
+  --fc-now-indicator-color: var(--color-brand, #116f7c);
+  --fc-event-border-color: transparent;
+  --fc-event-bg-color: transparent;
+  --fc-event-text-color: var(--color-ink, #172b4d);
+  font-family: var(--font-sans);
+  color: var(--color-ink, #172b4d);
+}
+
+.peasy-fc .fc {
+  font-size: 13px;
+}
+
+.peasy-fc .fc-theme-standard .fc-scrollgrid,
+.peasy-fc .fc-scrollgrid {
+  border-color: var(--color-line, #dce4eb);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.peasy-fc .fc-col-header-cell {
+  background-color: var(--color-table-head, #f1f5f9);
+  padding: 10px 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-ink, #172b4d);
+  border-color: var(--color-line, #dce4eb);
+}
+
+.peasy-fc .fc-col-header-cell.fc-day-today {
+  background-color: #eaf7fa;
+  color: var(--color-brand, #116f7c);
+}
+
+.peasy-fc .fc-timegrid-slot {
+  height: 36px;
+  border-color: var(--color-table-line, #e3e8f0);
+}
+
+.peasy-fc .fc-timegrid-slot-label-cushion {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-text-muted, #52677d);
+  padding-right: 10px;
+}
+
+.peasy-fc .fc-timegrid-axis-cushion {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-muted, #52677d);
+}
+
+.peasy-fc .fc-timegrid-now-indicator-line {
+  border-color: var(--color-brand, #116f7c);
+  border-width: 2px 0 0;
+}
+
+.peasy-fc .fc-timegrid-now-indicator-arrow {
+  border-color: var(--color-brand, #116f7c);
+}
+
+/* Event card base */
+.peasy-fc .fc-event {
+  border-radius: 8px;
+  border-width: 1px;
+  border-style: solid;
+  padding: 0;
+  box-shadow: none;
+  cursor: pointer;
+  transition: filter 120ms ease, box-shadow 120ms ease;
+}
+
+.peasy-fc .fc-event:hover {
+  filter: brightness(0.97);
+  box-shadow: 0 2px 6px rgba(23, 43, 77, 0.08);
+}
+
+.peasy-fc .fc-event:focus-visible {
+  outline: 2px solid var(--color-brand, #116f7c);
+  outline-offset: 1px;
+}
+
+.peasy-fc .fc-event-main {
+  padding: 6px 8px;
+  height: 100%;
+  overflow: hidden;
+}
+
+/* Semantic tones matching Figma 2431:12248 & PeasyEdu tokens */
+.peasy-fc .peasy-fc-event--regular {
+  background-color: #ddf2f4 !important;
+  border-color: #b7e2e7 !important;
+  border-left: 3px solid #116f7c !important;
+  color: #172b4d !important;
+}
+
+.peasy-fc .peasy-fc-event--trial {
+  background-color: #fff7de !important;
+  border-color: #f3dfa2 !important;
+  border-left: 3px solid #b2730d !important;
+  color: #172b4d !important;
+}
+
+.peasy-fc .peasy-fc-event--makeup {
+  background-color: #eef2ff !important;
+  border-color: #c7d2fe !important;
+  border-left: 3px solid #4338ca !important;
+  color: #172b4d !important;
+}
+
+.peasy-fc .peasy-fc-event--dispute {
+  background-color: #fdeeee !important;
+  border-color: #c93b3b !important;
+  border-width: 1.5px !important;
+  color: #172b4d !important;
+}
+
+.peasy-fc .peasy-fc-event--leave {
+  background-color: #f8fafc !important;
+  border-color: #94a3b8 !important;
+  border-style: dashed !important;
+  color: #52677d !important;
+}
+
+.peasy-fc .peasy-fc-event--cancelled {
+  background-color: #f1f5f9 !important;
+  border-color: #cbd5e1 !important;
+  color: #52677d !important;
+  opacity: 0.78;
+}
+
+/* Month view compact events */
+.peasy-fc .fc-daygrid-event {
+  margin-top: 2px;
+  border-radius: 6px;
+}
+
+.peasy-fc .fc-daygrid-day-number {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-body, #33465c);
+  padding: 6px 8px;
+}
+
+.peasy-fc .fc-daygrid-more-link {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-brand, #116f7c);
+}
+
+/* Ensure horizontal scrollability on narrow screens */
+.peasy-fc-scroll-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.peasy-fc-scroll-inner {
+  min-width: 780px;
+}
