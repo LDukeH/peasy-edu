@@ -517,4 +517,65 @@ describe('ClassesService', () => {
       });
     });
   });
+
+  describe('findOne (thông tin tạm dừng – BL-01)', () => {
+    function moPrisma(row: ClassDetailRow, giaTriMoi: unknown) {
+      const findFirst = vi
+        .fn()
+        .mockResolvedValue(
+          giaTriMoi === undefined ? null : { giaTriMoi, lyDo: 'Đi xa' },
+        );
+      const prisma = {
+        lopHoc: { findUnique: vi.fn().mockResolvedValue(row) },
+        nhatKyThayDoi: { findFirst },
+      } as unknown as PrismaService;
+      const service = new ClassesService(
+        prisma,
+        {} as unknown as ClassSchedulesService,
+      );
+      return { service, findFirst };
+    }
+
+    it('lớp TAM_DUNG: đọc đợt tạm dừng mới nhất từ nhật ký', async () => {
+      const { service, findFirst } = moPrisma(
+        makeDetailRow({ trangThai: 'TAM_DUNG' }),
+        {
+          nhomLyDo: 'HOC_VIEN_NGHI_DAI_NGAY',
+          tuNgay: homNayTaiVietNam(),
+          ngayHocLaiDuKien: '2099-01-01',
+          soNgayToiDa: 30,
+        },
+      );
+
+      const res = await service.findOne(12, dieuPhoiUser);
+
+      expect(findFirst).toHaveBeenCalledWith({
+        where: {
+          loaiDoiTuong: 'LopHoc',
+          maBanGhi: 'LP00012',
+          hanhDong: 'TAM_DUNG_LOP',
+          truong: 'tamDung',
+        },
+        orderBy: [{ thoiDiem: 'desc' }, { id: 'desc' }],
+        select: { giaTriMoi: true, lyDo: true },
+      });
+      expect(res.tamDung).toMatchObject({
+        nhomLyDo: 'HOC_VIEN_NGHI_DAI_NGAY',
+        lyDo: 'Đi xa',
+        ngayHocLaiDuKien: '2099-01-01',
+        soNgayDaTamDung: 0,
+        quaHanHocLai: false,
+      });
+    });
+
+    it('lớp không TAM_DUNG: tamDung = null, không đọc nhật ký', async () => {
+      const { service, findFirst } = moPrisma(
+        makeDetailRow({ trangThai: 'DANG_HOC' }),
+        undefined,
+      );
+      const res = await service.findOne(12, dieuPhoiUser);
+      expect(res.tamDung).toBeNull();
+      expect(findFirst).not.toHaveBeenCalled();
+    });
+  });
 });

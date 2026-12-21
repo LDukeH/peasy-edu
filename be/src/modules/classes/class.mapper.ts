@@ -310,5 +310,7 @@ export function anhXaChiTietLop(
     })),
     lichCoDinhHienTai: row.lichHocCoDinh.map(anhXaLichCoDinh),
     buoiHocThu: buoiThu ? anhXaTomTatBuoiHoc(buoiThu) : null,
+    // Đợt tạm dừng đọc từ nhật ký, ClassesService.findOne điền khi lớp TAM_DUNG.
+    tamDung: null,
   };
 }

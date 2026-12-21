@@ -4534,6 +4534,507 @@
         ]
       }
     },
+    "/api/classes/{id}/pause-preview": {
+      "get": {
+        "description": "Không ghi dữ liệu. Lớp phải ở DANG_HOC. Kiểm tra tuNgay không trước hôm nay và ngayHocLai − tuNgay trong 1..lop_tam_dung_toi_da_ngay (mặc định 30). buoiSeHuy gồm buổi THUONG/HOC_BU còn CHUA_DIEN_RA, chưa bắt đầu, từ tuNgay trở đi; cờ trongThoiGianTamDung phân biệt buổi trong khoảng tạm dừng với buổi sau ngày học lại đã sinh sẵn.",
+        "operationId": "classLifecycle_previewPause",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "ID lớp học (số nguyên dương)",
+            "schema": {
+              "example": 12,
+              "type": "number"
+            }
+          },
+          {
+            "name": "tuNgay",
+            "required": true,
+            "in": "query",
+            "description": "Ngày bắt đầu tạm dừng (giờ Việt Nam), không trước hôm nay",
+            "schema": {
+              "format": "date",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "example": "2026-12-22",
+              "type": "string"
+            }
+          },
+          {
+            "name": "ngayHocLai",
+            "required": true,
+            "in": "query",
+            "description": "Ngày dự kiến học lại (không tính vào thời gian tạm dừng). Số ngày tạm dừng = ngayHocLai − tuNgay, từ 1 đến lop_tam_dung_toi_da_ngay (mặc định 30)",
+            "schema": {
+              "format": "date",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "example": "2027-01-05",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PausePreviewDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Ngày sai định dạng, tuNgay trước hôm nay, ngayHocLai không sau tuNgay hoặc vượt số ngày tối đa",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc access token không hợp lệ/hết hạn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Không phải vai trò QUAN_LY hoặc DIEU_PHOI",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy lớp học",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Lớp không ở trạng thái DANG_HOC",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Xem trước tạm dừng lớp: số ngày và các buổi sẽ bị hủy",
+        "tags": [
+          "Classes"
+        ]
+      }
+    },
+    "/api/classes/{id}/pause": {
+      "post": {
+        "description": "Quy tắc như pause-preview. Trong một giao dịch: chuyển các buổi trong buoiSeHuy sang HUY (không tính học phí, không thù lao), LopHoc → TAM_DUNG, lưu lyDoTamDungHoacHuy, ghi nhật ký kèm nhomLyDo/tuNgay/ngayHocLaiDuKien. Buổi trước tuNgay giữ nguyên, gia sư vẫn điểm danh được. Thông tin đợt tạm dừng hiện ở GET /classes/:id (trường tamDung).",
+        "operationId": "classLifecycle_pause",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "ID lớp học (số nguyên dương)",
+            "schema": {
+              "example": 12,
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PauseClassDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PauseClassResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu không hợp lệ: thiếu lyDo/nhomLyDo, tuNgay trước hôm nay, ngayHocLai không sau tuNgay hoặc vượt số ngày tối đa",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc access token không hợp lệ/hết hạn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Không phải vai trò DIEU_PHOI",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy lớp học",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Lớp không ở trạng thái DANG_HOC",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Tạm dừng lớp (DANG_HOC → TAM_DUNG)",
+        "tags": [
+          "Classes"
+        ]
+      }
+    },
+    "/api/classes/{id}/resume": {
+      "post": {
+        "description": "Dùng khi học viên quay lại hoặc phụ huynh đã thanh toán nợ. ngayHocLai không trước hôm nay (bỏ trường = hôm nay). Xóa lyDoTamDungHoacHuy, ghi nhật ký. Không tự sinh buổi: khi coTheSinhBuoi = true, FE gọi tiếp POST /classes/:id/schedules/generate với tuNgay = ngayHocLai (buổi THUONG đã hủy lúc tạm dừng được kích hoạt lại, có kiểm tra trùng lịch S05).",
+        "operationId": "classLifecycle_resume",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "ID lớp học (số nguyên dương)",
+            "schema": {
+              "example": 12,
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResumeClassDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResumeClassResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ngayHocLai sai định dạng hoặc trước hôm nay; ghiChu rỗng/quá 500 ký tự",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc access token không hợp lệ/hết hạn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Không phải vai trò DIEU_PHOI",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy lớp học",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Lớp không ở trạng thái TAM_DUNG",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Học lại sau tạm dừng (TAM_DUNG → DANG_HOC)",
+        "tags": [
+          "Classes"
+        ]
+      }
+    },
+    "/api/classes/{id}/closure-preview": {
+      "get": {
+        "description": "Không ghi dữ liệu, xem được ở mọi trạng thái (loaiDongDuocPhep rỗng nếu không đóng được). Gom buổi bắt đầu trước hết ngayHocCuoi theo 6 nhóm Bảng 18 với học phí tạm tính từ điểm danh chưa vào phiếu đã phát hành (học viên nghỉ không phép chưa có điểm danh: tính mọi ghi danh hiệu lực × 50%). buoiSeHuy: buổi CHUA_DIEN_RA chưa bắt đầu sau ngayHocCuoi. buoiChuaChot và lyDoKhongTheDong nêu điều chặn đóng lớp.",
+        "operationId": "classLifecycle_previewClosure",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "ID lớp học (số nguyên dương)",
+            "schema": {
+              "example": 12,
+              "type": "number"
+            }
+          },
+          {
+            "name": "ngayHocCuoi",
+            "required": false,
+            "in": "query",
+            "description": "Ngày học cuối để quyết toán (không sau hôm nay). Bỏ trường = ngayHocCuoiGoiY, không có thì hôm nay",
+            "schema": {
+              "format": "date",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "example": "2026-12-19",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClosurePreviewDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ngayHocCuoi sai định dạng hoặc sau max(hôm nay, ngayHocCuoiGoiY)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc access token không hợp lệ/hết hạn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Không phải vai trò QUAN_LY hoặc DIEU_PHOI",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy lớp học",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Xem trước kết thúc/hủy lớp: quyết toán đến buổi cuối",
+        "tags": [
+          "Classes"
+        ]
+      }
+    },
+    "/api/classes/{id}/close": {
+      "post": {
+        "description": "Quy tắc như closure-preview; bị chặn 409 khi coTheDong = false. Trong một giao dịch: buổi trong buoiSeHuy → HUY; GhiDanh DANG_HOC → DA_ROI với hieuLucDenNgay = ngayHocCuoi + 1 (khoảng nửa mở, buổi ngày cuối vẫn tính tiền); PhanCong và lịch cố định còn hiệu lực đóng cùng mốc (PhanCong ghi lyDoKetThuc); LopHoc lưu lyDoTamDungHoacHuy; ghi nhật ký kèm nhomLyDo, ngayHocCuoi, tongHocPhi. Không đổi trạng thái YeuCau. Phiếu học phí/bảng thù lao tháng vẫn lập qua POST /billing/calculate.",
+        "operationId": "classLifecycle_close",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "ID lớp học (số nguyên dương)",
+            "schema": {
+              "example": 12,
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloseClassDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloseClassResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu không hợp lệ: nhomLyDo không khớp loai, thiếu lyDo, ngayHocCuoi sai định dạng hoặc quá muộn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc access token không hợp lệ/hết hạn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Không phải vai trò DIEU_PHOI",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy lớp học",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Trạng thái lớp không cho phép loai đã chọn, còn buổi chưa chốt đến ngày học cuối, hoặc có buổi đã tính tiền sau ngày học cuối",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Kết thúc hoặc hủy lớp (DANG_HOC → KET_THUC/HUY, TAM_DUNG → HUY)",
+        "tags": [
+          "Classes"
+        ]
+      }
+    },
     "/api/sessions": {
       "get": {
         "description": "Phân trang và lọc theo lớp học, gia sư, học viên, khoảng ngày (thoiGianBatDau theo múi giờ Asia/Ho_Chi_Minh), loại buổi, trạng thái buổi, trạng thái xác nhận, từ khóa. QUAN_LY và DIEU_PHOI xem tất cả; GIA_SU chỉ xem buổi mình thực dạy (bỏ qua giaSuId); PHU_HUYNH chỉ xem buổi của lớp có học viên thuộc mình (bỏ qua giaSuId; gửi hocVienId không thuộc mình trả 403; soHocVienCoMat, soHocVienVang, trangThaiXacNhanTongHop chỉ tính trên học viên/người thanh toán của tài khoản đó).",
@@ -12203,6 +12704,72 @@
           "ketQuaHocThu"
         ]
       },
+      "NhomLyDoTamDung": {
+        "type": "string",
+        "enum": [
+          "HOC_VIEN_NGHI_DAI_NGAY",
+          "NO_QUA_HAN",
+          "KHAC"
+        ]
+      },
+      "ClassPauseInfoDto": {
+        "type": "object",
+        "properties": {
+          "nhomLyDo": {
+            "example": "HOC_VIEN_NGHI_DAI_NGAY",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NhomLyDoTamDung"
+              }
+            ]
+          },
+          "lyDo": {
+            "type": "string",
+            "nullable": true,
+            "example": "Gia đình đi xa 14 ngày; đã thống nhất ngày dự kiến học lại."
+          },
+          "tuNgay": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-12-22"
+          },
+          "ngayHocLaiDuKien": {
+            "type": "string",
+            "format": "date",
+            "example": "2027-01-05"
+          },
+          "soNgayDuKien": {
+            "type": "integer",
+            "description": "Số ngày tạm dừng dự kiến = ngayHocLaiDuKien − tuNgay",
+            "example": 14
+          },
+          "soNgayDaTamDung": {
+            "type": "integer",
+            "description": "Số ngày đã tạm dừng tính tới hôm nay (0 nếu chưa tới tuNgay)",
+            "example": 3
+          },
+          "quaHanHocLai": {
+            "type": "boolean",
+            "description": "Hôm nay đã qua ngày dự kiến học lại mà lớp vẫn tạm dừng",
+            "example": false
+          },
+          "quaHanToiDa": {
+            "type": "boolean",
+            "description": "Đã tạm dừng quá lop_tam_dung_toi_da_ngay: điều phối liên hệ gia đình, có thể chuyển HUY (Bảng 21)",
+            "example": false
+          }
+        },
+        "required": [
+          "nhomLyDo",
+          "lyDo",
+          "tuNgay",
+          "ngayHocLaiDuKien",
+          "soNgayDuKien",
+          "soNgayDaTamDung",
+          "quaHanHocLai",
+          "quaHanToiDa"
+        ]
+      },
       "ClassDetailDto": {
         "type": "object",
         "properties": {
@@ -12330,6 +12897,16 @@
                 "$ref": "#/components/schemas/ClassSessionSummaryDto"
               }
             ]
+          },
+          "tamDung": {
+            "nullable": true,
+            "description": "Đợt tạm dừng đang áp dụng (ngày bắt đầu, ngày dự kiến học lại, quá hạn); null khi lớp không ở TAM_DUNG",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ClassPauseInfoDto"
+              }
+            ]
           }
         },
         "required": [
@@ -12355,7 +12932,8 @@
           "phanCongHienTai",
           "ghiDanh",
           "lichCoDinhHienTai",
-          "buoiHocThu"
+          "buoiHocThu",
+          "tamDung"
         ]
       },
       "LoaiCanhBaoLich": {
@@ -13090,6 +13668,531 @@
           "soBuoiDaTonTai",
           "buoiMoi",
           "canhBao"
+        ]
+      },
+      "PauseCancelledSessionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 201
+          },
+          "ma": {
+            "type": "string",
+            "example": "BH000201"
+          },
+          "thoiGianBatDau": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-07T11:00:00.000Z"
+          },
+          "thoiGianKetThuc": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-07T12:30:00.000Z"
+          },
+          "loai": {
+            "example": "THUONG",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LoaiBuoiHoc"
+              }
+            ]
+          },
+          "trangThai": {
+            "example": "CHUA_DIEN_RA",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TrangThaiBuoiHoc"
+              }
+            ]
+          },
+          "ketQuaHocThu": {
+            "nullable": true,
+            "description": "Chỉ có giá trị ở buổi HOC_THU sau khi ghi nhận kết quả",
+            "example": null,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/KetQuaHocThu"
+              }
+            ]
+          },
+          "trongThoiGianTamDung": {
+            "type": "boolean",
+            "description": "true: buổi nằm trong [tuNgay, ngayHocLai). false: buổi sau ngày học lại đã sinh sẵn, cũng chuyển HUY và được kích hoạt lại khi gọi POST /classes/:id/schedules/generate sau khi học lại",
+            "example": true
+          }
+        },
+        "required": [
+          "id",
+          "ma",
+          "thoiGianBatDau",
+          "thoiGianKetThuc",
+          "loai",
+          "trangThai",
+          "ketQuaHocThu",
+          "trongThoiGianTamDung"
+        ]
+      },
+      "PausePreviewDto": {
+        "type": "object",
+        "properties": {
+          "lopHocId": {
+            "type": "integer",
+            "example": 12
+          },
+          "maLopHoc": {
+            "type": "string",
+            "example": "LP00012"
+          },
+          "tuNgay": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-12-22"
+          },
+          "ngayHocLai": {
+            "type": "string",
+            "format": "date",
+            "example": "2027-01-05"
+          },
+          "soNgayTamDung": {
+            "type": "integer",
+            "example": 14
+          },
+          "soNgayToiDa": {
+            "type": "integer",
+            "description": "Tham số lop_tam_dung_toi_da_ngay (Bảng 32)",
+            "example": 30
+          },
+          "buoiSeHuy": {
+            "description": "Buổi CHUA_DIEN_RA (THUONG/HOC_BU) chưa bắt đầu, từ tuNgay trở đi, sắp theo giờ bắt đầu",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PauseCancelledSessionDto"
+            }
+          }
+        },
+        "required": [
+          "lopHocId",
+          "maLopHoc",
+          "tuNgay",
+          "ngayHocLai",
+          "soNgayTamDung",
+          "soNgayToiDa",
+          "buoiSeHuy"
+        ]
+      },
+      "PauseClassDto": {
+        "type": "object",
+        "properties": {
+          "tuNgay": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "Ngày bắt đầu tạm dừng (giờ Việt Nam), không trước hôm nay",
+            "example": "2026-12-22"
+          },
+          "ngayHocLai": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "Ngày dự kiến học lại (không tính vào thời gian tạm dừng). Số ngày tạm dừng = ngayHocLai − tuNgay, từ 1 đến lop_tam_dung_toi_da_ngay (mặc định 30)",
+            "example": "2027-01-05"
+          },
+          "nhomLyDo": {
+            "example": "HOC_VIEN_NGHI_DAI_NGAY",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NhomLyDoTamDung"
+              }
+            ]
+          },
+          "lyDo": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "Lý do tạm dừng (lưu LopHoc.lyDoTamDungHoacHuy và nhật ký)",
+            "example": "Gia đình đi xa 14 ngày; đã thống nhất ngày dự kiến học lại."
+          }
+        },
+        "required": [
+          "tuNgay",
+          "ngayHocLai",
+          "nhomLyDo",
+          "lyDo"
+        ]
+      },
+      "PauseClassResponseDto": {
+        "type": "object",
+        "properties": {
+          "lopHocId": {
+            "type": "integer",
+            "example": 12
+          },
+          "maLopHoc": {
+            "type": "string",
+            "example": "LP00012"
+          },
+          "trangThai": {
+            "example": "TAM_DUNG",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TrangThaiLopHoc"
+              }
+            ]
+          },
+          "tamDung": {
+            "$ref": "#/components/schemas/ClassPauseInfoDto"
+          },
+          "soBuoiDaHuy": {
+            "type": "integer",
+            "example": 4
+          }
+        },
+        "required": [
+          "lopHocId",
+          "maLopHoc",
+          "trangThai",
+          "tamDung",
+          "soBuoiDaHuy"
+        ]
+      },
+      "ResumeClassDto": {
+        "type": "object",
+        "properties": {
+          "ngayHocLai": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "Ngày học lại thực tế, không trước hôm nay; bỏ trường = hôm nay",
+            "example": "2027-01-05"
+          },
+          "ghiChu": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "Ghi chú khi học lại (ví dụ: phụ huynh đã thanh toán nợ)",
+            "example": "Phụ huynh đã thanh toán phiếu quá hạn."
+          }
+        }
+      },
+      "ResumeClassResponseDto": {
+        "type": "object",
+        "properties": {
+          "lopHocId": {
+            "type": "integer",
+            "example": 12
+          },
+          "maLopHoc": {
+            "type": "string",
+            "example": "LP00012"
+          },
+          "trangThai": {
+            "example": "DANG_HOC",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TrangThaiLopHoc"
+              }
+            ]
+          },
+          "ngayHocLai": {
+            "type": "string",
+            "format": "date",
+            "example": "2027-01-05"
+          },
+          "coTheSinhBuoi": {
+            "type": "boolean",
+            "description": "Lớp còn lịch cố định đang hiệu lực và phân công chính: FE gọi tiếp POST /classes/:id/schedules/generate với tuNgay = ngayHocLai. false: điều chỉnh lịch cố định (PUT /classes/:id/schedules) trước",
+            "example": true
+          }
+        },
+        "required": [
+          "lopHocId",
+          "maLopHoc",
+          "trangThai",
+          "ngayHocLai",
+          "coTheSinhBuoi"
+        ]
+      },
+      "LoaiDongLop": {
+        "type": "string",
+        "enum": [
+          "KET_THUC",
+          "HUY"
+        ],
+        "description": "DANG_HOC → [KET_THUC, HUY]; TAM_DUNG → [HUY]; trạng thái khác → []"
+      },
+      "NhomBuoiQuyetToan": {
+        "type": "string",
+        "enum": [
+          "DA_DIEN_RA",
+          "HOC_THU_DAT",
+          "HOC_THU_KHONG_DAT",
+          "HOC_VIEN_NGHI_KHONG_PHEP",
+          "GIA_SU_NGHI_KHONG_PHEP",
+          "NGHI_CO_PHEP"
+        ]
+      },
+      "ClosureSettlementGroupDto": {
+        "type": "object",
+        "properties": {
+          "nhom": {
+            "example": "DA_DIEN_RA",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NhomBuoiQuyetToan"
+              }
+            ]
+          },
+          "soBuoi": {
+            "type": "integer",
+            "example": 7
+          },
+          "heSoHocPhi": {
+            "type": "integer",
+            "description": "Hệ số học phí % danh nghĩa của nhóm theo Bảng 18 (điểm danh từng học viên vẫn quyết định số tiền)",
+            "example": 100
+          },
+          "hocPhi": {
+            "type": "integer",
+            "description": "Học phí tạm tính (VND) của các buổi trong nhóm chưa vào phiếu đã phát hành",
+            "example": 2100000
+          }
+        },
+        "required": [
+          "nhom",
+          "soBuoi",
+          "heSoHocPhi",
+          "hocPhi"
+        ]
+      },
+      "ClosurePreviewDto": {
+        "type": "object",
+        "properties": {
+          "lopHocId": {
+            "type": "integer",
+            "example": 12
+          },
+          "maLopHoc": {
+            "type": "string",
+            "example": "LP00012"
+          },
+          "trangThai": {
+            "example": "DANG_HOC",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TrangThaiLopHoc"
+              }
+            ]
+          },
+          "loaiDongDuocPhep": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LoaiDongLop"
+            },
+            "description": "DANG_HOC → [KET_THUC, HUY]; TAM_DUNG → [HUY]; trạng thái khác → []",
+            "example": [
+              "KET_THUC",
+              "HUY"
+            ]
+          },
+          "ngayHocCuoi": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-12-19"
+          },
+          "ngayHocCuoiGoiY": {
+            "type": "string",
+            "nullable": true,
+            "format": "date",
+            "description": "Ngày của buổi DA_DIEN_RA / NGHI_KHONG_PHEP gần nhất (gợi ý điền sẵn)",
+            "example": "2026-12-19"
+          },
+          "ngayXuLy": {
+            "type": "string",
+            "format": "date",
+            "description": "Ngày xử lý = hôm nay (giờ Việt Nam)",
+            "example": "2026-12-21"
+          },
+          "nhomBuoi": {
+            "description": "Luôn đủ 6 nhóm theo thứ tự cố định, kể cả nhóm 0 buổi",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClosureSettlementGroupDto"
+            }
+          },
+          "tongHocPhi": {
+            "type": "integer",
+            "description": "Tổng học phí tạm tính đến buổi cuối (VND); phiếu tháng vẫn theo quy tắc xác nhận 48 giờ",
+            "example": 2100000
+          },
+          "soBuoiDaVaoPhieu": {
+            "type": "integer",
+            "description": "Số buổi đến ngày học cuối đã nằm hết trong phiếu học phí đã phát hành (không tính lại)",
+            "example": 0
+          },
+          "buoiChuaChot": {
+            "description": "Buổi chặn việc đóng lớp: CHO_XAC_NHAN, CHUA_DIEN_RA đã bắt đầu, buổi chưa diễn ra đến hết ngày học cuối, học thử chưa có kết quả, nghỉ không phép chưa rõ bên nghỉ, hoặc buổi đã diễn ra sau ngày học cuối",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClassSessionSummaryDto"
+            }
+          },
+          "buoiSeHuy": {
+            "description": "Buổi CHUA_DIEN_RA chưa bắt đầu sau ngày học cuối, sẽ chuyển HUY",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClassSessionSummaryDto"
+            }
+          },
+          "coTheDong": {
+            "type": "boolean",
+            "example": true
+          },
+          "lyDoKhongTheDong": {
+            "type": "string",
+            "nullable": true,
+            "description": "Lý do chưa đóng được lớp (null khi coTheDong = true)",
+            "example": null
+          }
+        },
+        "required": [
+          "lopHocId",
+          "maLopHoc",
+          "trangThai",
+          "loaiDongDuocPhep",
+          "ngayHocCuoi",
+          "ngayHocCuoiGoiY",
+          "ngayXuLy",
+          "nhomBuoi",
+          "tongHocPhi",
+          "soBuoiDaVaoPhieu",
+          "buoiChuaChot",
+          "buoiSeHuy",
+          "coTheDong",
+          "lyDoKhongTheDong"
+        ]
+      },
+      "NhomLyDoDongLop": {
+        "type": "string",
+        "enum": [
+          "DAT_MUC_TIEU",
+          "HET_KE_HOACH",
+          "PHU_HUYNH_DUNG",
+          "GIA_SU_THOI",
+          "VI_PHAM",
+          "QUA_HAN_TAM_DUNG"
+        ],
+        "description": "KET_THUC: DAT_MUC_TIEU, HET_KE_HOACH. HUY: PHU_HUYNH_DUNG, GIA_SU_THOI, VI_PHAM, QUA_HAN_TAM_DUNG"
+      },
+      "CloseClassDto": {
+        "type": "object",
+        "properties": {
+          "ngayHocCuoi": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "Ngày học cuối để quyết toán (không sau hôm nay). Bỏ trường = ngayHocCuoiGoiY, không có thì hôm nay",
+            "example": "2026-12-19"
+          },
+          "loai": {
+            "description": "KET_THUC chỉ từ DANG_HOC; HUY từ DANG_HOC hoặc TAM_DUNG",
+            "example": "HUY",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LoaiDongLop"
+              }
+            ]
+          },
+          "nhomLyDo": {
+            "description": "KET_THUC: DAT_MUC_TIEU, HET_KE_HOACH. HUY: PHU_HUYNH_DUNG, GIA_SU_THOI, VI_PHAM, QUA_HAN_TAM_DUNG",
+            "example": "PHU_HUYNH_DUNG",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NhomLyDoDongLop"
+              }
+            ]
+          },
+          "lyDo": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "Diễn giải lý do (lưu LopHoc.lyDoTamDungHoacHuy, PhanCong.lyDoKetThuc và nhật ký)",
+            "example": "Phụ huynh đề nghị dừng lớp để điều chỉnh kế hoạch học tập."
+          }
+        },
+        "required": [
+          "loai",
+          "nhomLyDo",
+          "lyDo"
+        ]
+      },
+      "CloseClassResponseDto": {
+        "type": "object",
+        "properties": {
+          "lopHocId": {
+            "type": "integer",
+            "example": 12
+          },
+          "maLopHoc": {
+            "type": "string",
+            "example": "LP00012"
+          },
+          "trangThaiCu": {
+            "example": "DANG_HOC",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TrangThaiLopHoc"
+              }
+            ]
+          },
+          "trangThai": {
+            "description": "KET_THUC hoặc HUY",
+            "example": "HUY",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TrangThaiLopHoc"
+              }
+            ]
+          },
+          "nhomLyDo": {
+            "example": "PHU_HUYNH_DUNG",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NhomLyDoDongLop"
+              }
+            ]
+          },
+          "ngayHocCuoi": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-12-19"
+          },
+          "soBuoiDaHuy": {
+            "type": "integer",
+            "example": 2
+          },
+          "soGhiDanhDaDong": {
+            "type": "integer",
+            "description": "Số ghi danh chuyển DA_ROI",
+            "example": 1
+          },
+          "tongHocPhi": {
+            "type": "integer",
+            "description": "Tổng học phí tạm tính đến buổi cuối tại thời điểm đóng lớp (VND)",
+            "example": 2100000
+          }
+        },
+        "required": [
+          "lopHocId",
+          "maLopHoc",
+          "trangThaiCu",
+          "trangThai",
+          "nhomLyDo",
+          "ngayHocCuoi",
+          "soBuoiDaHuy",
+          "soGhiDanhDaDong",
+          "tongHocPhi"
         ]
       },
       "TrangThaiXacNhanBuoiHoc": {

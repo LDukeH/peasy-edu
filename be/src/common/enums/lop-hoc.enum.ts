@@ -48,6 +48,42 @@ export enum TrangThaiBuoiHoc {
   HUY = 'HUY',
 }
 
+/** Nhóm lý do tạm dừng lớp (màn "Quy trình · Tạm dừng lớp", Mục 6.5, Bảng 25 dòng 4 & 7). */
+export enum NhomLyDoTamDung {
+  HOC_VIEN_NGHI_DAI_NGAY = 'HOC_VIEN_NGHI_DAI_NGAY',
+  NO_QUA_HAN = 'NO_QUA_HAN',
+  KHAC = 'KHAC',
+}
+
+/** Cách đóng lớp trên POST /classes/:id/close (sơ đồ B2). */
+export enum LoaiDongLop {
+  KET_THUC = 'KET_THUC',
+  HUY = 'HUY',
+}
+
+/**
+ * Nhóm lý do đóng lớp (màn "Quy trình · Kết thúc hoặc hủy lớp", Bảng 25 dòng 1, 2, 9).
+ * KET_THUC: DAT_MUC_TIEU, HET_KE_HOACH. HUY: PHU_HUYNH_DUNG, GIA_SU_THOI, VI_PHAM, QUA_HAN_TAM_DUNG.
+ */
+export enum NhomLyDoDongLop {
+  DAT_MUC_TIEU = 'DAT_MUC_TIEU',
+  HET_KE_HOACH = 'HET_KE_HOACH',
+  PHU_HUYNH_DUNG = 'PHU_HUYNH_DUNG',
+  GIA_SU_THOI = 'GIA_SU_THOI',
+  VI_PHAM = 'VI_PHAM',
+  QUA_HAN_TAM_DUNG = 'QUA_HAN_TAM_DUNG',
+}
+
+/** Nhóm buổi trong bảng "Quyết toán đến buổi cuối" (Bảng 18). */
+export enum NhomBuoiQuyetToan {
+  DA_DIEN_RA = 'DA_DIEN_RA',
+  HOC_THU_DAT = 'HOC_THU_DAT',
+  HOC_THU_KHONG_DAT = 'HOC_THU_KHONG_DAT',
+  HOC_VIEN_NGHI_KHONG_PHEP = 'HOC_VIEN_NGHI_KHONG_PHEP',
+  GIA_SU_NGHI_KHONG_PHEP = 'GIA_SU_NGHI_KHONG_PHEP',
+  NGHI_CO_PHEP = 'NGHI_CO_PHEP',
+}
+
 /** Mã lỗi phân biệt nguyên nhân 409 trên các API kiểm tra trùng lịch S05. */
 export enum MaLoiTrungLich {
   LICH_TRUNG = 'LICH_TRUNG',
