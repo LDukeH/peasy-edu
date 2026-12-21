@@ -517,4 +517,180 @@ describe('ClassesService', () => {
       });
     });
   });
+
+  describe('findOne (thông tin tạm dừng – BL-01)', () => {
+    function moPrisma(row: ClassDetailRow, giaTriMoi: unknown) {
+      const findFirst = vi
+        .fn()
+        .mockResolvedValue(
+          giaTriMoi === undefined ? null : { giaTriMoi, lyDo: 'Đi xa' },
+        );
+      const prisma = {
+        lopHoc: { findUnique: vi.fn().mockResolvedValue(row) },
+        nhatKyThayDoi: { findFirst },
+      } as unknown as PrismaService;
+      const service = new ClassesService(
+        prisma,
+        {} as unknown as ClassSchedulesService,
+      );
+      return { service, findFirst };
+    }
+
+    it('lớp TAM_DUNG: đọc đợt tạm dừng mới nhất từ nhật ký', async () => {
+      const { service, findFirst } = moPrisma(
+        makeDetailRow({ trangThai: 'TAM_DUNG' }),
+        {
+          nhomLyDo: 'HOC_VIEN_NGHI_DAI_NGAY',
+          tuNgay: homNayTaiVietNam(),
+          ngayHocLaiDuKien: '2099-01-01',
+          soNgayToiDa: 30,
+        },
+      );
+
+      const res = await service.findOne(12, dieuPhoiUser);
+
+      expect(findFirst).toHaveBeenCalledWith({
+        where: {
+          loaiDoiTuong: 'LopHoc',
+          maBanGhi: 'LP00012',
+          hanhDong: 'TAM_DUNG_LOP',
+          truong: 'tamDung',
+        },
+        orderBy: [{ thoiDiem: 'desc' }, { id: 'desc' }],
+        select: { giaTriMoi: true, lyDo: true },
+      });
+      expect(res.tamDung).toMatchObject({
+        nhomLyDo: 'HOC_VIEN_NGHI_DAI_NGAY',
+        lyDo: 'Đi xa',
+        ngayHocLaiDuKien: '2099-01-01',
+        soNgayDaTamDung: 0,
+        quaHanHocLai: false,
+      });
+    });
+
+    it('pause → resume → pause: lấy đợt mới nhất theo thoiDiem rồi id, bỏ qua bản ghi khác lớp/khác trường', async () => {
+      type BanGhi = {
+        id: number;
+        thoiDiem: Date;
+        loaiDoiTuong: string;
+        maBanGhi: string;
+        hanhDong: string;
+        truong: string;
+        giaTriMoi: unknown;
+        lyDo: string | null;
+      };
+      const dot = (tuNgay: string, ngayHocLaiDuKien: string) => ({
+        nhomLyDo: 'HOC_VIEN_NGHI_DAI_NGAY',
+        tuNgay,
+        ngayHocLaiDuKien,
+        soNgayToiDa: 30,
+      });
+      const ban = (
+        id: number,
+        thoiDiem: string,
+        rieng: Partial<BanGhi>,
+      ): BanGhi => ({
+        id,
+        thoiDiem: new Date(thoiDiem),
+        loaiDoiTuong: 'LopHoc',
+        maBanGhi: 'LP00012',
+        hanhDong: 'TAM_DUNG_LOP',
+        truong: 'tamDung',
+        giaTriMoi: null,
+        lyDo: null,
+        ...rieng,
+      });
+      const bang: BanGhi[] = [
+        ban(105, '2026-12-28T02:00:00Z', {
+          giaTriMoi: dot('2026-12-28', '2027-01-04'),
+          lyDo: 'Đợt 2',
+        }),
+        ban(101, '2026-12-01T02:00:00Z', {
+          giaTriMoi: dot('2026-12-01', '2026-12-15'),
+          lyDo: 'Đợt 1',
+        }),
+        ban(102, '2026-12-01T02:00:00Z', {
+          truong: 'trangThai',
+          giaTriMoi: 'TAM_DUNG',
+        }),
+        ban(103, '2026-12-15T02:00:00Z', {
+          hanhDong: 'HOC_LAI_LOP',
+          truong: 'trangThai',
+          giaTriMoi: 'DANG_HOC',
+        }),
+        ban(110, '2027-01-10T02:00:00Z', {
+          maBanGhi: 'LP00099',
+          giaTriMoi: dot('2027-01-10', '2027-01-20'),
+          lyDo: 'Lớp khác',
+        }),
+      ];
+      const findFirst = vi.fn(
+        (args: {
+          where: Partial<BanGhi>;
+          orderBy: Partial<Record<keyof BanGhi, 'asc' | 'desc'>>[];
+        }) => {
+          const khop = bang.filter((b) =>
+            Object.entries(args.where).every(
+              ([k, v]) => b[k as keyof BanGhi] === v,
+            ),
+          );
+          khop.sort((a, b) => {
+            for (const tieuChi of args.orderBy) {
+              const [truong, chieu] = Object.entries(tieuChi)[0] as [
+                keyof BanGhi,
+                'asc' | 'desc',
+              ];
+              const x = Number(a[truong]);
+              const y = Number(b[truong]);
+              if (x !== y) return chieu === 'desc' ? y - x : x - y;
+            }
+            return 0;
+          });
+          return Promise.resolve(khop[0] ?? null);
+        },
+      );
+      const prisma = {
+        lopHoc: {
+          findUnique: vi
+            .fn()
+            .mockResolvedValue(makeDetailRow({ trangThai: 'TAM_DUNG' })),
+        },
+        nhatKyThayDoi: { findFirst },
+      } as unknown as PrismaService;
+      const service = new ClassesService(
+        prisma,
+        {} as unknown as ClassSchedulesService,
+      );
+
+      const res = await service.findOne(12, dieuPhoiUser);
+      expect(res.tamDung).toMatchObject({
+        lyDo: 'Đợt 2',
+        tuNgay: '2026-12-28',
+        ngayHocLaiDuKien: '2027-01-04',
+      });
+
+      // Hai đợt cùng thoiDiem (cùng giao dịch / cùng giây): id lớn hơn là đợt ghi sau.
+      bang.push(
+        ban(107, '2026-12-28T02:00:00Z', {
+          giaTriMoi: dot('2026-12-29', '2027-01-05'),
+          lyDo: 'Đợt 2 (sửa)',
+        }),
+      );
+      const res2 = await service.findOne(12, dieuPhoiUser);
+      expect(res2.tamDung).toMatchObject({
+        lyDo: 'Đợt 2 (sửa)',
+        tuNgay: '2026-12-29',
+      });
+    });
+
+    it('lớp không TAM_DUNG: tamDung = null, không đọc nhật ký', async () => {
+      const { service, findFirst } = moPrisma(
+        makeDetailRow({ trangThai: 'DANG_HOC' }),
+        undefined,
+      );
+      const res = await service.findOne(12, dieuPhoiUser);
+      expect(res.tamDung).toBeNull();
+      expect(findFirst).not.toHaveBeenCalled();
+    });
+  });
 });

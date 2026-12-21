@@ -330,4 +330,54 @@ describe('ClassSchedulesService', () => {
       }
     });
   });
+
+  describe('findSchedules', () => {
+    const lichMo = {
+      id: 52,
+      ma: 'LP00012-LC03',
+      thu: 2,
+      gioBatDau: chuoiSangTime('18:00'),
+      gioKetThuc: chuoiSangTime('19:30'),
+      hieuLucTuNgay: ngaySangDate('2027-01-04'),
+      hieuLucDenNgay: null,
+    };
+    function moLop(trangThai: string) {
+      const { prisma, tx } = createTxMock();
+      tx.lopHoc.findUnique.mockResolvedValue({
+        id: 12,
+        ma: 'LP00012',
+        soBuoiMoiTuan: 1,
+        thoiLuongPhut: 90,
+        trangThai,
+      });
+      tx.lichHocCoDinh.findMany.mockResolvedValue([lichMo]);
+      return { service: new ClassSchedulesService(prisma), tx };
+    }
+
+    it('lớp đang mở trả lịch hieuLucDenNgay = null', async () => {
+      const { service, tx } = moLop('DANG_HOC');
+      const res = await service.findSchedules(12, {});
+      expect(tx.lichHocCoDinh.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { lopHocId: 12, hieuLucDenNgay: null },
+        }),
+      );
+      expect(res.lichCoDinh.map((l) => l.id)).toEqual([52]);
+    });
+
+    it('lớp KET_THUC/HUY trả rỗng; baoGomLichSu=true vẫn xem được mọi dòng', async () => {
+      for (const trangThai of ['KET_THUC', 'HUY']) {
+        const { service, tx } = moLop(trangThai);
+        const res = await service.findSchedules(12, {});
+        expect(res.lichCoDinh).toEqual([]);
+        expect(tx.lichHocCoDinh.findMany).not.toHaveBeenCalled();
+
+        const lichSu = await service.findSchedules(12, { baoGomLichSu: true });
+        expect(tx.lichHocCoDinh.findMany).toHaveBeenCalledWith(
+          expect.objectContaining({ where: { lopHocId: 12 } }),
+        );
+        expect(lichSu.lichCoDinh.map((l) => l.id)).toEqual([52]);
+      }
+    });
+  });
 });

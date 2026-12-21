@@ -63,6 +63,12 @@ import {
   TRANG_THAI_LOP_DANG_MO,
   kiemTraThongSoTaoLop,
 } from './quy-tac-lop-hoc.js';
+import {
+  HanhDongVongDoiLop,
+  LOAI_DOI_TUONG_LOP_HOC,
+  TRUONG_NHAT_KY_TAM_DUNG,
+  docThongTinTamDung,
+} from './quy-tac-vong-doi-lop.js';
 
 @Injectable()
 export class ClassesService {
@@ -468,7 +474,23 @@ export class ClassesService {
     if (!row) {
       throw new NotFoundException('Không tìm thấy lớp học');
     }
-    return anhXaChiTietLop(row, user.vaiTro);
+    const chiTiet = anhXaChiTietLop(row, user.vaiTro);
+    if (row.trangThai === TrangThaiLopHoc.TAM_DUNG) {
+      const nhatKy = await this.prisma.nhatKyThayDoi.findFirst({
+        where: {
+          loaiDoiTuong: LOAI_DOI_TUONG_LOP_HOC,
+          maBanGhi: row.ma,
+          hanhDong: HanhDongVongDoiLop.TAM_DUNG,
+          truong: TRUONG_NHAT_KY_TAM_DUNG,
+        },
+        orderBy: [{ thoiDiem: 'desc' }, { id: 'desc' }],
+        select: { giaTriMoi: true, lyDo: true },
+      });
+      chiTiet.tamDung = nhatKy
+        ? docThongTinTamDung(nhatKy.giaTriMoi, nhatKy.lyDo, homNayTaiVietNam())
+        : null;
+    }
+    return chiTiet;
   }
 
   async recordTrialResult(
