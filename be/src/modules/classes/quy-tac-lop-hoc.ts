@@ -26,6 +26,16 @@ export const TRANG_THAI_BUOI_KHONG_CHIEM_LICH = [
 
 export const TRANG_THAI_LOP_DANG_MO = ['HOC_THU', 'DANG_HOC'] as const;
 
+/**
+ * Lớp đã đóng (B2) không còn phân công / lịch cố định hiện hành. Dòng có hieuLucTuNgay sau
+ * ngày đóng không đặt được hieuLucDenNgay (CHECK den > tu) nên vẫn null, không dựa vào cột đó.
+ */
+export const TRANG_THAI_LOP_DA_DONG = ['KET_THUC', 'HUY'] as const;
+
+export function laLopDaDong(trangThai: string): boolean {
+  return (TRANG_THAI_LOP_DA_DONG as readonly string[]).includes(trangThai);
+}
+
 const PHUT_MOT_NGAY = 24 * 60;
 
 export function chuanHoaDiaDiem(diaDiem: string | null | undefined): string {

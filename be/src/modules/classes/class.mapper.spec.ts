@@ -113,6 +113,36 @@ describe('class.mapper', () => {
     expect(phDetail.ghiDanh[0].hocPhiMoiBuoi).toBe(250_000);
   });
 
+  it('lớp KET_THUC/HUY không còn phân công / lịch cố định hiện hành dù dòng chưa đóng hiệu lực', () => {
+    // Dòng có hiệu lực từ sau ngày đóng giữ hieuLucDenNgay = null (CHECK den > tu).
+    for (const trangThai of ['KET_THUC', 'HUY'] as const) {
+      const list = anhXaTomTatLop({ ...summaryRow, trangThai }, VaiTro.QUAN_LY);
+      expect(list.giaSuHienTai).toBeNull();
+      expect(list.thuLaoMoiBuoi).toBeNull();
+
+      const detail = anhXaChiTietLop(
+        { ...detailRow, trangThai },
+        VaiTro.QUAN_LY,
+      );
+      expect(detail.phanCongHienTai).toBeNull();
+      expect(detail.lichCoDinhHienTai).toEqual([]);
+      expect(detail.ghiDanh).toHaveLength(1);
+    }
+
+    for (const trangThai of ['HOC_THU', 'DANG_HOC', 'TAM_DUNG'] as const) {
+      expect(
+        anhXaTomTatLop({ ...summaryRow, trangThai }, VaiTro.QUAN_LY)
+          .giaSuHienTai,
+      ).toMatchObject({ id: 16 });
+      const detail = anhXaChiTietLop(
+        { ...detailRow, trangThai },
+        VaiTro.QUAN_LY,
+      );
+      expect(detail.phanCongHienTai).toMatchObject({ id: 21 });
+      expect(detail.lichCoDinhHienTai).toHaveLength(1);
+    }
+  });
+
   it('taoLoiTrungLich dựng đúng payload ScheduleConflictErrorDto 409', () => {
     const err = taoLoiTrungLich(
       MaLoiTrungLich.LICH_TRUNG_DB,

@@ -16,6 +16,7 @@ import {
 } from '../../../common/enums/lop-hoc.enum.js';
 import { CapHoc } from '../../../common/enums/mon-hoc.enum.js';
 import { HinhThucHoc } from '../../../common/enums/yeu-cau.enum.js';
+import { ClassPauseInfoDto } from './class-lifecycle.dto.js';
 import { ClassSessionSummaryDto } from './class-session-summary.dto.js';
 import { FixedScheduleDto } from './fixed-schedule.dto.js';
 
@@ -384,4 +385,12 @@ export class ClassDetailDto {
     description: 'Buổi học thử của lớp (null nếu mở thẳng lớp chính thức)',
   })
   buoiHocThu: ClassSessionSummaryDto | null;
+
+  @ApiProperty({
+    type: ClassPauseInfoDto,
+    nullable: true,
+    description:
+      'Đợt tạm dừng đang áp dụng (ngày bắt đầu, ngày dự kiến học lại, quá hạn); null khi lớp không ở TAM_DUNG',
+  })
+  tamDung: ClassPauseInfoDto | null;
 }
