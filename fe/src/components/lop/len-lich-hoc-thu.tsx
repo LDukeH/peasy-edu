@@ -148,6 +148,7 @@ function NoiDung({
   const [mucPhuHop, setMucPhuHop] = useState(hocThu?.ketQua?.mucPhuHop ?? "");
   const [nhanXet, setNhanXet] = useState(hocThu?.ketQua?.nhanXet ?? "");
   const [xacNhanPH, setXacNhanPH] = useState(hocThu?.ketQua?.xacNhanPhuHuynh ?? "");
+  const [ngayBatDauChinhThuc, setNgayBatDauChinhThuc] = useState("");
   const [loiKq, setLoiKq] = useState<Record<string, string>>({});
   const [daLuuKq, setDaLuuKq] = useState(false);
   const [moKhongPhuHop, setMoKhongPhuHop] = useState(false);
@@ -191,6 +192,13 @@ function NoiDung({
     if (phi.trim() === "" || !Number.isInteger(phiSo) || phiSo < 1000) e.phi = "Phí là số nguyên >= 1.000 (₫).";
 
     if (!isMockingEnabled) {
+      if (hocThu?.classApiId) {
+        setLoi({
+          gio: "Lớp học thử đã được tạo — API hiện tại chưa hỗ trợ sửa lịch buổi học thử đang mở.",
+        });
+        setDaLuu(false);
+        return;
+      }
       setLoi(e);
       setDaLuu(false);
       if (Object.keys(e).length) return;
@@ -262,9 +270,18 @@ function NoiDung({
 
   const luuKetQua = async (): Promise<boolean> => {
     const e: Record<string, string> = {};
-    if (!mucPhuHop.trim()) e.muc = "Nhập mức độ phù hợp.";
-    if (!nhanXet.trim()) e.nhanXet = "Nhập nhận xét của gia sư.";
-    if (kq === "DAT" && !xacNhanPH.trim()) e.xacNhan = "Ghi nhận xác nhận của phụ huynh để mở lớp.";
+    if (!isMockingEnabled) {
+      if (kq === "KHONG_DAT" && !nhanXet.trim()) {
+        e.nhanXet = "Nhập lý do học thử không đạt (1–500 ký tự).";
+      }
+      if (kq === "DAT" && ngayBatDauChinhThuc && !laNgayHopLe(ngayBatDauChinhThuc)) {
+        e.ngayBatDau = "Ngày bắt đầu chính thức không hợp lệ.";
+      }
+    } else {
+      if (!mucPhuHop.trim()) e.muc = "Nhập mức độ phù hợp.";
+      if (!nhanXet.trim()) e.nhanXet = "Nhập nhận xét của gia sư.";
+      if (kq === "DAT" && !xacNhanPH.trim()) e.xacNhan = "Ghi nhận xác nhận của phụ huynh để mở lớp.";
+    }
     setLoiKq(e);
     setDaLuuKq(false);
     if (Object.keys(e).length) return false;
@@ -275,7 +292,10 @@ function NoiDung({
           id: hocThu.classApiId,
           data:
             kq === "DAT"
-              ? { ketQua: KetQuaHocThu.DAT }
+              ? {
+                  ketQua: KetQuaHocThu.DAT,
+                  ...(ngayBatDauChinhThuc ? { ngayBatDauChinhThuc } : {}),
+                }
               : { ketQua: KetQuaHocThu.KHONG_DAT, lyDo: nhanXet.trim() },
         });
         await invalidateAfterClassChange(hocThu.classApiId);
@@ -295,6 +315,8 @@ function NoiDung({
   const maBH = hocThu?.ma ?? "Buổi học thử mới";
   const daMoLop = isMockingEnabled ? !!lopDaTao : lopDaTao?.trangThai === "DANG_HOC";
   const dangKhoa = isManagerReadOnly || daMoLop;
+  const trialLockedInApi = !isMockingEnabled && !!hocThu?.classApiId;
+  const planLocked = dangKhoa || trialLockedInApi;
 
   return (
     <div className="mx-auto flex max-w-[1180px] flex-col gap-6">
@@ -324,7 +346,7 @@ function NoiDung({
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[1fr_330px]">
         <div ref={formRef} className="flex min-w-0 flex-col gap-5">
           <Card title="Gia sư gia đình đã chọn">
-            <SelectField variant="auth" label="Gia sư *" value={giaSuId} disabled={dangKhoa} error={loi.giaSu} onChange={(e) => doiGiaSu(e.target.value)}>
+            <SelectField variant="auth" label="Gia sư *" value={giaSuId} disabled={planLocked} error={loi.giaSu} onChange={(e) => doiGiaSu(e.target.value)}>
               {!isMockingEnabled && apiTutors.length > 0
                 ? apiTutors.map((t) => (
                     <option key={t.giaSuId} value={String(t.giaSuId)}>{t.maGiaSu} · {t.hoTen}</option>
@@ -351,7 +373,12 @@ function NoiDung({
           </Card>
 
           <Card title="Kế hoạch buổi học thử">
-            <fieldset disabled={dangKhoa} className="flex flex-col gap-4">
+            {trialLockedInApi && !daMoLop && (
+              <Notice tone="info" small title={`Đã tạo lớp học thử ${hocThu?.classMa ?? maBH}`}>
+                Lịch học thử đã được ghi nhận trên hệ thống và không thể sửa trực tiếp qua biểu mẫu này. Nếu cần đổi lịch học thử mới, ghi nhận kết quả Không đạt để đưa yêu cầu về bước ghép gia sư.
+              </Notice>
+            )}
+            <fieldset disabled={planLocked} className="flex flex-col gap-4">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <Field label="Ngày học thử *" type="date" value={ngay} error={loi.ngay} hint={laNgayHopLe(ngay) ? thuNgayVN(ngay) : undefined} onChange={(e) => { setNgay(e.target.value); setDaLuu(false); }} />
                 <Field label="Giờ bắt đầu *" type="time" value={gioBd} onChange={(e) => { setGioBd(e.target.value); setDaLuu(false); }} />
@@ -361,22 +388,56 @@ function NoiDung({
               <Field label="Phí buổi học thử (₫) *" inputMode="numeric" value={phi} error={loi.phi} hint={Number(phi) > 0 ? `${formatTien(Number(phi))} · đã thống nhất với gia đình` : undefined} onChange={(e) => { setPhi(e.target.value.replace(/[^\d]/g, "")); setDaLuu(false); }} />
               <TextareaField variant="auth" label="Nội dung buổi học thử" rows={3} value={noiDung} onChange={(e) => { setNoiDung(e.target.value); setDaLuu(false); }} />
             </fieldset>
-            <div className="flex flex-wrap items-center gap-3">
-              <Button onClick={luuLich} disabled={dangKhoa}>{hocThu ? "Cập nhật lịch học thử" : "Lưu lịch học thử"}</Button>
-              {daLuu && <span role="status" className="flex items-center gap-1 text-xs text-[#166534]"><Check className="h-3.5 w-3.5" aria-hidden /> Đã lưu lịch học thử</span>}
-            </div>
+            {!trialLockedInApi && (
+              <div className="flex flex-wrap items-center gap-3">
+                <Button onClick={luuLich} disabled={planLocked}>{hocThu ? "Cập nhật lịch học thử" : "Lưu lịch học thử"}</Button>
+                {daLuu && <span role="status" className="flex items-center gap-1 text-xs text-[#166534]"><Check className="h-3.5 w-3.5" aria-hidden /> Đã lưu lịch học thử</span>}
+              </div>
+            )}
           </Card>
 
           {hocThu && (
             <Card title="Kết quả sau buổi học thử">
               <fieldset disabled={dangKhoa} className="flex flex-col gap-4">
-                <SelectField variant="auth" label="Kết quả *" value={kq} onChange={(e) => { setKq(e.target.value as "DAT" | "KHONG_DAT"); setDaLuuKq(false); }}>
+                <SelectField variant="auth" label="Kết quả *" value={kq} onChange={(e) => { setKq(e.target.value as "DAT" | "KHONG_DAT"); setLoiKq({}); setDaLuuKq(false); }}>
                   <option value="DAT">Đạt · Gia đình đồng ý học tiếp</option>
                   <option value="KHONG_DAT">Không đạt · Cần đổi gia sư hoặc điều chỉnh</option>
                 </SelectField>
-                <Field label="Mức độ phù hợp *" value={mucPhuHop} error={loiKq.muc} onChange={(e) => { setMucPhuHop(e.target.value); setDaLuuKq(false); }} />
-                <TextareaField variant="auth" label="Nhận xét của gia sư *" rows={3} value={nhanXet} error={loiKq.nhanXet} onChange={(e) => { setNhanXet(e.target.value); setDaLuuKq(false); }} />
-                <Field label={`Xác nhận của phụ huynh${kq === "DAT" ? " *" : ""}`} value={xacNhanPH} error={loiKq.xacNhan} onChange={(e) => { setXacNhanPH(e.target.value); setDaLuuKq(false); }} />
+                {!isMockingEnabled ? (
+                  kq === "DAT" ? (
+                    <Field
+                      label="Ngày bắt đầu học chính thức (không bắt buộc)"
+                      type="date"
+                      value={ngayBatDauChinhThuc}
+                      error={loiKq.ngayBatDau ?? loiKq.nhanXet}
+                      hint="Để trống để giữ nguyên ngày bắt đầu của lớp."
+                      onChange={(e) => {
+                        setNgayBatDauChinhThuc(e.target.value);
+                        setDaLuuKq(false);
+                      }}
+                    />
+                  ) : (
+                    <TextareaField
+                      variant="auth"
+                      label="Lý do không đạt *"
+                      rows={3}
+                      maxLength={500}
+                      placeholder="Ví dụ: Học viên chưa hợp phong cách giảng dạy"
+                      value={nhanXet}
+                      error={loiKq.nhanXet}
+                      onChange={(e) => {
+                        setNhanXet(e.target.value);
+                        setDaLuuKq(false);
+                      }}
+                    />
+                  )
+                ) : (
+                  <>
+                    <Field label="Mức độ phù hợp *" value={mucPhuHop} error={loiKq.muc} onChange={(e) => { setMucPhuHop(e.target.value); setDaLuuKq(false); }} />
+                    <TextareaField variant="auth" label="Nhận xét của gia sư *" rows={3} value={nhanXet} error={loiKq.nhanXet} onChange={(e) => { setNhanXet(e.target.value); setDaLuuKq(false); }} />
+                    <Field label={`Xác nhận của phụ huynh${kq === "DAT" ? " *" : ""}`} value={xacNhanPH} error={loiKq.xacNhan} onChange={(e) => { setXacNhanPH(e.target.value); setDaLuuKq(false); }} />
+                  </>
+                )}
               </fieldset>
               <div className="flex flex-wrap items-center gap-3">
                 <Button variant="outline" onClick={luuKetQua} disabled={dangKhoa}>Lưu kết quả</Button>
@@ -410,7 +471,7 @@ function NoiDung({
               <Moc xong={!!hocThu?.giaSuNhanLuc} nhan="Gia sư nhận lịch học thử" luc={hocThu?.giaSuNhanLuc} />
               <Moc xong={!!hocThu?.giaDinhXacNhanLuc} nhan="Gia đình xác nhận lịch" luc={hocThu?.giaDinhXacNhanLuc} />
             </ul>
-            {hocThu && !hocThu.giaSuNhanLuc && !dangKhoa && (
+            {isMockingEnabled && hocThu && !hocThu.giaSuNhanLuc && !dangKhoa && (
               <Button size="sm" variant="outline" className="self-start" onClick={() => ghiNhanGiaSuNhanLich(yc.ma)}>Ghi nhận gia sư đã nhận lịch</Button>
             )}
             {hocThu && (
@@ -428,13 +489,15 @@ function NoiDung({
               <p className="text-xs text-[#52677d]">Chưa có lịch học thử. Điền kế hoạch bên trái và lưu để gửi cho gia đình.</p>
             )}
             <div className="flex flex-col gap-3">
-              <Button
-                variant="outline"
-                disabled={!hocThu || dangKhoa}
-                onClick={() => formRef.current?.querySelector<HTMLInputElement>('input[type="date"]')?.focus()}
-              >
-                Điều chỉnh lịch
-              </Button>
+              {!trialLockedInApi && (
+                <Button
+                  variant="outline"
+                  disabled={!hocThu || planLocked}
+                  onClick={() => formRef.current?.querySelector<HTMLInputElement>('input[type="date"]')?.focus()}
+                >
+                  Điều chỉnh lịch
+                </Button>
+              )}
               <Button variant="outline" disabled={!hocThu || dangKhoa} onClick={() => setMoKhongPhuHop(true)}>Ghi nhận không phù hợp</Button>
             </div>
             {hocThu?.trangThai === "KHONG_PHU_HOP" && (

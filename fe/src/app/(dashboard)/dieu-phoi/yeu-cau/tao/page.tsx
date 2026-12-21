@@ -71,10 +71,9 @@ export default function DieuPhoiTaoYeuCauPage() {
               parentId = found.parentId;
               const detail = await parentsFindOne(parentId);
               nguoiThanhToanId = detail.nguoiThanhToanId;
-              const normalizeName = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
-              const targetName = normalizeName(v.hocVien);
-              const matchedStudent = found.students?.find((st) => normalizeName(st.hoTen) === targetName);
-              studentId = matchedStudent?.id;
+              studentId = v.hocVienId
+                ? found.students?.find((st) => st.id === v.hocVienId)?.id
+                : undefined;
             }
 
             if (!nguoiThanhToanId) {
@@ -84,10 +83,13 @@ export default function DieuPhoiTaoYeuCauPage() {
             const capHoc = v.form.capHoc ?? inferCapHoc(v.form.lop);
 
             if (!studentId) {
+              if (!v.hocVienNgaySinh) {
+                return "Vui lòng nhập ngày sinh của học viên trước khi tạo hồ sơ.";
+              }
               const st = await createStudent.mutateAsync({
                 data: {
                   hoTen: v.hocVien.trim(),
-                  ngaySinh: "2012-09-01",
+                  ngaySinh: v.hocVienNgaySinh,
                   capHoc,
                   khoiLop: v.form.lop,
                   quanHeVoiNguoiDaiDien: "Con",

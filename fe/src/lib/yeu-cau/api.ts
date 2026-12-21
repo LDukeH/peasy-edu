@@ -308,9 +308,9 @@ export function useSubjectsCatalog() {
   };
 }
 
-export function useHoSoApiList() {
+export function useHoSoApiList(options?: { enabled?: boolean }) {
   const mockList = useHoSoList();
-  const enabled = !isMockingEnabled;
+  const enabled = !isMockingEnabled && (options?.enabled ?? true);
 
   const parentsQ = useParentsFindAll({ page: 1, pageSize: 100 }, { query: { enabled } });
   const studentsQ = useStudentsFindAll({ page: 1, pageSize: 100 }, { query: { enabled } });
@@ -443,8 +443,8 @@ export function useRequestDetailByMa(ma: string, options?: { isStaff?: boolean }
   };
 }
 
-export function useFamilyProfile() {
-  const enabled = !isMockingEnabled;
+export function useFamilyProfile(options?: { enabled?: boolean }) {
+  const enabled = !isMockingEnabled && (options?.enabled ?? true);
   const meQ = useParentsFindMe({ query: { enabled } });
   const studentsQ = useStudentsFindAll({ page: 1, pageSize: 50 }, { query: { enabled } });
   return {
