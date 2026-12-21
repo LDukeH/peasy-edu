@@ -9,17 +9,21 @@ import {
   CreateClassDtoThoiLuongPhut,
   HinhThucHoc,
   LoaiTaoLop,
+  VaiTro,
 } from "@/api/generated/model";
 import {
   getClassesFindAllQueryKey,
   getClassesFindOneQueryKey,
   getClassSchedulesFindSchedulesQueryKey,
+  getReportsGetDashboardQueryKey,
   getRequestsFindAllQueryKey,
   getRequestsFindOneQueryKey,
+  getSessionsFindAllQueryKey,
   useClassesCreate,
   useClassSchedulesGenerateSessions,
   useClassSchedulesReplaceSchedules,
 } from "@/api/generated/peasyApi";
+import { useAuthSession } from "@/hooks/use-auth-session";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Field, SelectField, TextareaField } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
@@ -34,6 +38,7 @@ import { DIEU_PHOI_HIEN_TAI, useStoreReady } from "@/lib/yeu-cau/store";
 import {
   extractScheduleConflict,
   formatScheduleConflictMessage,
+  saveApiConflictContext,
   useAcceptedProposalTutors,
   useClassForRequest,
   type AcceptedProposalTutor,
@@ -107,14 +112,16 @@ function NoiDung({
 }) {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const { user } = useAuthSession();
+  const isManagerReadOnly = user?.vaiTro === VaiTro.QUAN_LY;
   const createClass = useClassesCreate();
   const replaceSchedules = useClassSchedulesReplaceSchedules();
   const generateSessions = useClassSchedulesGenerateSessions();
   const by = DIEU_PHOI_HIEN_TAI.ten;
   const maDuKien = useNextLopMa();
-  const khoa = isMockingEnabled
+  const khoa = isManagerReadOnly || (isMockingEnabled
     ? !!lopDaTao
-    : !!lopDaTao && lopDaTao.trangThai === "DANG_HOC" && lopDaTao.lich.length > 0;
+    : !!lopDaTao && lopDaTao.trangThai === "DANG_HOC" && lopDaTao.lich.length > 0);
   const gs = DANH_SACH_GIA_SU.find((g) => g.id === (lopDaTao?.giaSuId ?? hocThu?.giaSuId));
   const form = yc.form;
   const taiNhaMacDinh = (form?.hinhThuc ?? "TAI_NHA") === "TAI_NHA";
@@ -223,6 +230,8 @@ function NoiDung({
           queryClient.invalidateQueries({ queryKey: getClassesFindAllQueryKey() }),
           queryClient.invalidateQueries({ queryKey: getClassesFindOneQueryKey(classId) }),
           queryClient.invalidateQueries({ queryKey: getClassSchedulesFindSchedulesQueryKey(classId) }),
+          queryClient.invalidateQueries({ queryKey: getSessionsFindAllQueryKey() }),
+          queryClient.invalidateQueries({ queryKey: getReportsGetDashboardQueryKey() }),
           queryClient.invalidateQueries({ queryKey: getRequestsFindAllQueryKey() }),
           queryClient.invalidateQueries({ queryKey: getRequestsFindOneQueryKey(yc.apiId) }),
         ]);
@@ -231,7 +240,16 @@ function NoiDung({
       } catch (error) {
         const conflict = extractScheduleConflict(error);
         if (conflict) {
+          saveApiConflictContext({
+            conflict,
+            sourceLabel: `Tạo lớp & sinh buổi cho yêu cầu ${yc.ma}`,
+            backHref: `/dieu-phoi/yeu-cau/${yc.ma}/tao-lop`,
+            backLabel: `Về màn tạo lớp ${yc.ma}`,
+            lopMa: lopDaTao?.ma,
+            giaSuTen: apiTutors[0]?.hoTen ?? gs?.ten,
+          });
           setLoiChung(`Trùng lịch (S05): ${formatScheduleConflictMessage(conflict)}`);
+          router.push("/dieu-phoi/lich-hoc/trung-lich");
         } else {
           setLoiChung(extractApiError(error, "Không thể tạo lớp hoặc lưu lịch học.").message);
         }

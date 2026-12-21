@@ -3,15 +3,22 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, FolderPlus } from "lucide-react";
+import { CalendarClock, Check, FolderPlus } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
+import { VaiTro } from "@/api/generated/model";
 import {
   getClassesFindOneQueryKey,
   getClassSchedulesFindSchedulesQueryKey,
+  getReportsGetDashboardQueryKey,
+  getSessionsFindAllQueryKey,
   useClassSchedulesGenerateSessions,
+  useClassSchedulesReplaceSchedules,
 } from "@/api/generated/peasyApi";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClasses } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
+import { Modal } from "@/components/ui/modal";
 import { Notice } from "@/components/ui/notice";
+import { useAuthSession } from "@/hooks/use-auth-session";
 import { extractApiError } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
 import { Card, Chip, ChuThich, Dong, Fact, KhongTimThay } from "@/components/lop/ui";
@@ -20,17 +27,22 @@ import {
   formatScheduleConflictMessage,
   formatTravelWarning,
   mapSessionSummaryToBuoiHoc,
+  saveApiConflictContext,
+  useClassSessionsByLopId,
   useLopDetailByMa,
   type LopApiRecord,
 } from "@/lib/lop/api";
 import {
+  THU_LABEL,
   TRANG_THAI_BUOI_LABEL,
   TRANG_THAI_LOP_LABEL,
-  THU_LABEL,
+  congPhut,
   formatTien,
   khungGio,
+  laNgayHopLe,
   ngayNgan,
   ngayVN,
+  phutTuGio,
   type BuoiHoc,
 } from "@/lib/lop/data";
 import { sinhBuoi4Tuan, useLopState } from "@/lib/lop/store";
@@ -62,28 +74,53 @@ export function ChiTietLopTheoMa({ ma }: { ma: string }) {
   return <NoiDung key={lop.ma} lop={lop} trialSession={trialSession} />;
 }
 
-type KetQuaSinh = { tone: "success" | "warning" | "error"; tieuDe: string; noiDung: string; canhBao?: string[] };
+type KetQuaSinh = {
+  tone: "success" | "warning" | "error";
+  tieuDe: string;
+  noiDung: string;
+  canhBao?: string[];
+  hasConflict?: boolean;
+};
+
+const ALL_WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const;
 
 function NoiDung({ lop, trialSession }: { lop: LopApiRecord; trialSession: BuoiHoc | null }) {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const { user } = useAuthSession();
+  const isManagerReadOnly = user?.vaiTro === VaiTro.QUAN_LY;
   const generateSessions = useClassSchedulesGenerateSessions();
+  const replaceSchedules = useClassSchedulesReplaceSchedules();
+  const { sessions: fetchedApiSessions } = useClassSessionsByLopId(lop.apiId, lop.ma);
   const { buoi: tatCaBuoi } = useLopState();
   const [ketQua, setKetQua] = useState<KetQuaSinh | null>(null);
   const [apiSessions, setApiSessions] = useState<BuoiHoc[]>([]);
 
+  // Modal thiết lập / cập nhật lịch định kỳ (PUT /api/classes/:id/schedules)
+  const [moLichModal, setMoLichModal] = useState(false);
+  const [lichThu, setLichThu] = useState<number[]>(() => lop.lich.map((l) => l.thu));
+  const [lichGioBd, setLichGioBd] = useState(() => lop.lich[0]?.gioBd ?? "18:30");
+  const [lichHieuLucTu, setLichHieuLucTu] = useState(() => lop.ngayBatDau || "");
+  const [lichErr, setLichErr] = useState("");
+
   const buoi = useMemo(() => {
     if (!isMockingEnabled) {
-      const merged: BuoiHoc[] = [...apiSessions];
-      if (trialSession && !merged.some((b) => b.ma === trialSession.ma)) {
-        merged.push(trialSession);
+      const map = new Map<string, BuoiHoc>();
+      for (const item of fetchedApiSessions) map.set(item.ma, item);
+      for (const item of apiSessions) {
+        if (!map.has(item.ma)) map.set(item.ma, item);
       }
-      return merged.sort((a, b) => (a.ngay === b.ngay ? b.so - a.so : b.ngay.localeCompare(a.ngay)));
+      if (trialSession && !map.has(trialSession.ma)) {
+        map.set(trialSession.ma, trialSession);
+      }
+      return Array.from(map.values()).sort((a, b) =>
+        a.ngay === b.ngay ? b.so - a.so : b.ngay.localeCompare(a.ngay),
+      );
     }
     return tatCaBuoi
       .filter((b) => b.lopMa === lop.ma)
       .sort((a, b) => (a.ngay === b.ngay ? b.so - a.so : b.ngay.localeCompare(a.ngay)));
-  }, [tatCaBuoi, lop.ma, apiSessions, trialSession]);
+  }, [tatCaBuoi, lop.ma, fetchedApiSessions, apiSessions, trialSession]);
 
   const daHoc = buoi.filter((b) => b.trangThai === "DA_HOC");
   const sapToi = buoi.filter((b) => b.trangThai === "SAP_TOI").sort((a, b) => a.ngay.localeCompare(b.ngay));
@@ -114,6 +151,8 @@ function NoiDung({ lop, trialSession }: { lop: LopApiRecord; trialSession: BuoiH
         await Promise.all([
           queryClient.invalidateQueries({ queryKey: getClassesFindOneQueryKey(lop.apiId) }),
           queryClient.invalidateQueries({ queryKey: getClassSchedulesFindSchedulesQueryKey(lop.apiId) }),
+          queryClient.invalidateQueries({ queryKey: getSessionsFindAllQueryKey() }),
+          queryClient.invalidateQueries({ queryKey: getReportsGetDashboardQueryKey() }),
         ]);
         setKetQua({
           tone: res.canhBao.length > 0 ? "warning" : "success",
@@ -124,10 +163,19 @@ function NoiDung({ lop, trialSession }: { lop: LopApiRecord; trialSession: BuoiH
       } catch (error) {
         const conflict = extractScheduleConflict(error);
         if (conflict) {
+          saveApiConflictContext({
+            conflict,
+            sourceLabel: `Sinh buổi 4 tuần cho lớp ${lop.ma}`,
+            backHref: `/dieu-phoi/lop/${lop.ma}`,
+            backLabel: `Về chi tiết lớp ${lop.ma}`,
+            lopMa: lop.ma,
+            giaSuTen: lop.giaSuTen,
+          });
           setKetQua({
             tone: "error",
             tieuDe: "Phát hiện trùng lịch (S05)",
             noiDung: formatScheduleConflictMessage(conflict),
+            hasConflict: true,
           });
         } else {
           setKetQua({
@@ -152,6 +200,55 @@ function NoiDung({ lop, trialSession }: { lop: LopApiRecord; trialSession: BuoiH
       router.push("/dieu-phoi/lich-hoc/trung-lich");
     } else {
       setKetQua({ tone: "error", tieuDe: "Không sinh được buổi", noiDung: "Lớp chưa có lịch định kỳ. Hãy thiết lập lịch định kỳ trước." });
+    }
+  };
+
+  const moModalLich = () => {
+    setLichThu(lop.lich.length > 0 ? lop.lich.map((l) => l.thu) : [1, 3]);
+    setLichGioBd(lop.lich[0]?.gioBd ?? "18:30");
+    setLichHieuLucTu(lop.ngayBatDau || "");
+    setLichErr("");
+    setMoLichModal(true);
+  };
+
+  const luuLichCoDinh = async (ev: React.FormEvent) => {
+    ev.preventDefault();
+    if (!lop.apiId) return;
+    if (lichThu.length === 0) {
+      setLichErr("Chọn ít nhất một ngày trong tuần.");
+      return;
+    }
+    if (Number.isNaN(phutTuGio(lichGioBd))) {
+      setLichErr("Giờ bắt đầu không hợp lệ (HH:mm).");
+      return;
+    }
+    if (!laNgayHopLe(lichHieuLucTu)) {
+      setLichErr("Chọn ngày hiệu lực hợp lệ (YYYY-MM-DD).");
+      return;
+    }
+    const gioKt = congPhut(lichGioBd, lop.thoiLuongPhut || 90);
+    setLichErr("");
+    try {
+      await replaceSchedules.mutateAsync({
+        id: lop.apiId,
+        data: {
+          hieuLucTuNgay: lichHieuLucTu,
+          lichHoc: lichThu.map((t) => ({ thu: t, gioBatDau: lichGioBd, gioKetThuc: gioKt })),
+        },
+      });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: getClassesFindOneQueryKey(lop.apiId) }),
+        queryClient.invalidateQueries({ queryKey: getClassSchedulesFindSchedulesQueryKey(lop.apiId) }),
+        queryClient.invalidateQueries({ queryKey: getSessionsFindAllQueryKey() }),
+      ]);
+      setMoLichModal(false);
+      setKetQua({
+        tone: "success",
+        tieuDe: "Đã cập nhật lịch định kỳ",
+        noiDung: `Áp dụng từ ${ngayVN(lichHieuLucTu)} (${lichThu.map((t) => THU_LABEL[t]).join(", ")} · ${khungGio(lichGioBd, gioKt)}). Bạn có thể bấm “Sinh buổi 4 tuần” ngay bây giờ.`,
+      });
+    } catch (error) {
+      setLichErr(extractApiError(error, "Không lưu được lịch định kỳ.").message);
     }
   };
 
@@ -221,7 +318,17 @@ function NoiDung({ lop, trialSession }: { lop: LopApiRecord; trialSession: BuoiH
             </dl>
           </Card>
 
-          <Card title="Lịch định kỳ">
+          <Card
+            title="Lịch định kỳ"
+            actions={
+              !isMockingEnabled && !isManagerReadOnly && choPhepSinh ? (
+                <Button size="sm" variant="outline" onClick={moModalLich}>
+                  <CalendarClock className="mr-1.5 h-4 w-4" aria-hidden />
+                  {lop.lich.length === 0 ? "Thiết lập lịch" : "Cập nhật lịch"}
+                </Button>
+              ) : undefined
+            }
+          >
             <div className="overflow-x-auto rounded-[8px] border border-[#dce4eb]">
               <table className="w-full min-w-[520px] border-collapse text-[13px]">
                 <thead>
@@ -261,17 +368,33 @@ function NoiDung({ lop, trialSession }: { lop: LopApiRecord; trialSession: BuoiH
           <Card
             title={`Danh sách buổi học (${buoi.length})`}
             actions={
-              <ChuThich title={choPhepSinh ? undefined : "Chỉ sinh buổi cho lớp đang học"}>
-                <Button size="sm" onClick={sinh} disabled={!choPhepSinh}>
-                  <FolderPlus className="mr-1.5 h-4 w-4" aria-hidden />
-                  Sinh buổi 4 tuần
-                </Button>
-              </ChuThich>
+              !isManagerReadOnly ? (
+                <ChuThich title={choPhepSinh ? undefined : "Chỉ sinh buổi cho lớp đang học"}>
+                  <Button
+                    size="sm"
+                    onClick={sinh}
+                    disabled={!choPhepSinh || generateSessions.isPending}
+                  >
+                    <FolderPlus className="mr-1.5 h-4 w-4" aria-hidden />
+                    {generateSessions.isPending ? "Đang sinh buổi..." : "Sinh buổi 4 tuần"}
+                  </Button>
+                </ChuThich>
+              ) : undefined
             }
           >
             {ketQua && (
               <Notice tone={ketQua.tone} small title={ketQua.tieuDe}>
                 <p>{ketQua.noiDung}</p>
+                {ketQua.hasConflict && (
+                  <div className="mt-2">
+                    <Link
+                      href="/dieu-phoi/lich-hoc/trung-lich"
+                      className={buttonClasses("secondary")}
+                    >
+                      Mở màn xử lý trùng lịch (S05)
+                    </Link>
+                  </div>
+                )}
                 {ketQua.canhBao && ketQua.canhBao.length > 0 && (
                   <div className="mt-2 rounded-[6px] bg-[#fff7de] px-3 py-2 text-[#7a440a]">
                     <p className="font-semibold">Cảnh báo di chuyển (không chặn lưu)</p>
@@ -385,7 +508,18 @@ function NoiDung({ lop, trialSession }: { lop: LopApiRecord; trialSession: BuoiH
 
           <Card title="Thao tác lớp học">
             <div className="flex flex-col gap-3">
-              {["Điều chỉnh lịch định kỳ", "Tạm dừng", "Đổi gia sư"].map((t) => (
+              {!isMockingEnabled && !isManagerReadOnly && choPhepSinh ? (
+                <Button variant="outline" className="w-full" onClick={moModalLich}>
+                  Điều chỉnh lịch định kỳ
+                </Button>
+              ) : (
+                <ChuThich title={isManagerReadOnly ? "Quản lý chỉ xem" : "Chỉ điều chỉnh cho lớp đang học"}>
+                  <Button variant="outline" disabled className="w-full">
+                    Điều chỉnh lịch định kỳ
+                  </Button>
+                </ChuThich>
+              )}
+              {["Tạm dừng", "Đổi gia sư"].map((t) => (
                 <ChuThich key={t} title="Thuộc task khác — sắp có"><Button variant="outline" disabled className="w-full">{t}</Button></ChuThich>
               ))}
               <ChuThich title="Thuộc task khác — sắp có"><Button variant="outline" disabled className="w-full border-[#e4b4b4] text-[#b33232]">Kết thúc / Hủy lớp</Button></ChuThich>
@@ -393,6 +527,83 @@ function NoiDung({ lop, trialSession }: { lop: LopApiRecord; trialSession: BuoiH
           </Card>
         </aside>
       </div>
+
+      {moLichModal && (
+        <Modal
+          title={`Thiết lập lịch định kỳ · ${lop.ma}`}
+          onClose={() => setMoLichModal(false)}
+        >
+          <form id="form-lich-co-dinh" onSubmit={luuLichCoDinh} className="flex flex-col gap-4">
+            {lichErr && (
+              <Notice tone="error" small>
+                {lichErr}
+              </Notice>
+            )}
+            <div className="flex flex-col gap-2">
+              <p className="text-xs font-semibold text-[#172b4d]">Ngày học trong tuần</p>
+              <div className="flex flex-wrap gap-2">
+                {ALL_WEEKDAYS.map((t) => {
+                  const active = lichThu.includes(t);
+                  return (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() =>
+                        setLichThu((prev) =>
+                          prev.includes(t)
+                            ? prev.filter((x) => x !== t)
+                            : [...prev, t].sort((a, b) => a - b),
+                        )
+                      }
+                      className={cn(
+                        "rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
+                        active
+                          ? "border-[#116f7c] bg-[#ddf2f4] text-[#116f7c]"
+                          : "border-[#dce4eb] bg-white text-[#52677d] hover:bg-[#f5f8fa]",
+                      )}
+                    >
+                      {THU_LABEL[t]}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field
+                label={`Giờ bắt đầu (thời lượng ${lop.thoiLuongPhut || 90} phút)`}
+                type="time"
+                value={lichGioBd}
+                onChange={(e) => setLichGioBd(e.target.value)}
+                required
+              />
+              <Field
+                label="Hiệu lực từ ngày"
+                type="date"
+                value={lichHieuLucTu}
+                onChange={(e) => setLichHieuLucTu(e.target.value)}
+                required
+              />
+            </div>
+            <p className="text-xs text-[#52677d]">
+              Giờ kết thúc dự kiến:{" "}
+              <strong className="text-[#172b4d]">
+                {Number.isNaN(phutTuGio(lichGioBd))
+                  ? "—"
+                  : congPhut(lichGioBd, lop.thoiLuongPhut || 90)}
+              </strong>
+              . Lưu ý: thay đổi lịch định kỳ chỉ áp dụng cho các buổi mới sinh sau ngày hiệu lực.
+            </p>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button type="button" variant="secondary" onClick={() => setMoLichModal(false)}>
+                Hủy
+              </Button>
+              <Button type="submit" disabled={replaceSchedules.isPending}>
+                {replaceSchedules.isPending ? "Đang lưu..." : "Lưu lịch định kỳ"}
+              </Button>
+            </div>
+          </form>
+        </Modal>
+      )}
     </div>
   );
 }

@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import { isAxiosError } from "axios";
 import { ArrowRightLeft, Ban, CheckCircle2, UserCheck } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -10,6 +11,7 @@ import {
   type UserDto,
 } from "@/api/generated/model";
 import {
+  getReportsGetDashboardQueryKey,
   getRequestsFindAllQueryKey,
   getRequestsFindOneQueryKey,
   useRequestsUpdate,
@@ -18,7 +20,7 @@ import {
 import { LoadingSkeleton } from "@/components/common/loading-skeleton";
 import { Badge, RequestStatusBadge } from "@/components/ui/badge";
 import { Button, buttonClasses } from "@/components/ui/button";
-import { SelectField, TextareaField } from "@/components/ui/field";
+import { Field, SelectField, TextareaField } from "@/components/ui/field";
 import { ConfirmDialog, Modal } from "@/components/ui/modal";
 import { PageHeader } from "@/components/ui/page-header";
 import { QuyTrinhStepper } from "@/components/yeu-cau/quy-trinh-stepper";
@@ -127,9 +129,15 @@ function NoiDung({
       ? row.nhanVienPhuTrachId === user.id
       : khopNguoiPhuTrach(user?.hoTen, row.phuTrach);
 
+  const candidateStaffApi = staffList.filter((u) => u.id !== row.nhanVienPhuTrachId);
+
   // OQ-01: Chưa có người phụ trách -> bất kỳ DIEU_PHOI nào cũng được nhận; đã có -> chỉ đúng người đang phụ trách được bàn giao
   const canClaim = !isManagerReadOnly && inMutableWindow && isUnassigned;
-  const canHandOff = !isManagerReadOnly && inMutableWindow && !isUnassigned && isCurrentOwner;
+  const canHandOff =
+    !isManagerReadOnly &&
+    inMutableWindow &&
+    !isUnassigned &&
+    isCurrentOwner;
   const canCancel = !isManagerReadOnly && inMutableWindow;
 
   // ISS-046: Chỉ hiện "Đã xác nhận nhu cầu" khi thực sự đã qua bước xác nhận (DANG_TIM_GS trở đi, không hiện ở MOI / DA_TU_VAN / HUY)
@@ -139,14 +147,14 @@ function NoiDung({
     row.trangThai === "DANG_HOC_THU" ||
     row.trangThai === "THANH_CONG";
 
-  const candidateStaffApi = staffList.filter((u) => u.id !== row.nhanVienPhuTrachId);
   const candidateCoordinators = DIEU_PHOI_VIEN_LIST.filter(
     (c) => c.short !== row.phuTrach,
   );
-  const defaultTargetCoord =
-    !isMockingEnabled && candidateStaffApi.length > 0
+  const defaultTargetCoord = !isMockingEnabled
+    ? candidateStaffApi.length > 0
       ? String(candidateStaffApi[0].id)
-      : (candidateCoordinators[0]?.short ?? DIEU_PHOI_VIEN_LIST[0].short);
+      : ""
+    : (candidateCoordinators[0]?.short ?? DIEU_PHOI_VIEN_LIST[0].short);
 
   const [actionErr, setActionErr] = useState("");
   const [dialog, setDialog] = useState<ActiveDialog>(null);
@@ -157,6 +165,7 @@ function NoiDung({
   const invalidateRequest = async () => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: getRequestsFindAllQueryKey() }),
+      queryClient.invalidateQueries({ queryKey: getReportsGetDashboardQueryKey() }),
       row.apiId
         ? queryClient.invalidateQueries({ queryKey: getRequestsFindOneQueryKey(row.apiId) })
         : Promise.resolve(),
@@ -180,11 +189,14 @@ function NoiDung({
         await invalidateRequest();
         return true;
       } catch (error) {
-        const msg = extractApiError(error, "Không cập nhật được trạng thái yêu cầu.").message;
+        const apiErr = extractApiError(error, "Không cập nhật được trạng thái yêu cầu.");
+        if (isAxiosError(error) && error.response?.status === 409) {
+          void invalidateRequest();
+        }
         if (trangThai === TrangThaiCapNhatYeuCau.HUY) {
-          setLyDoErr(msg);
+          setLyDoErr(apiErr.message);
         } else {
-          setActionErr(msg);
+          setActionErr(apiErr.message);
         }
         return false;
       }
@@ -241,9 +253,13 @@ function NoiDung({
       return;
     }
     if (!isMockingEnabled && row.apiId) {
-      const targetId = Number(targetCoord);
-      if (!targetId) {
-        setLyDoErr("Chọn điều phối viên nhận bàn giao");
+      const targetId = Number(targetCoord.trim());
+      if (!Number.isInteger(targetId) || targetId < 1) {
+        setLyDoErr("Nhập ID điều phối viên nhận bàn giao hợp lệ (số nguyên dương)");
+        return;
+      }
+      if (row.nhanVienPhuTrachId != null && targetId === row.nhanVienPhuTrachId) {
+        setLyDoErr("Chọn điều phối viên khác với người đang phụ trách");
         return;
       }
       try {
@@ -577,24 +593,38 @@ function NoiDung({
               sang điều phối viên khác và lưu nhật ký bàn giao.
             </p>
 
-            <SelectField
-              variant="dialog"
-              label="Điều phối viên nhận bàn giao *"
-              value={targetCoord}
-              onChange={(e) => setTargetCoord(e.target.value)}
-            >
-              {!isMockingEnabled && candidateStaffApi.length > 0
-                ? candidateStaffApi.map((u) => (
-                    <option key={u.id} value={String(u.id)}>
-                      {u.hoTen}
-                    </option>
-                  ))
-                : candidateCoordinators.map((c) => (
-                    <option key={c.short} value={c.short}>
-                      {c.fullName}
-                    </option>
-                  ))}
-            </SelectField>
+            {!isMockingEnabled && candidateStaffApi.length === 0 ? (
+              <Field
+                label="ID điều phối viên nhận bàn giao *"
+                inputMode="numeric"
+                placeholder="Ví dụ: 2"
+                hint="Tài khoản Điều phối không có quyền đọc danh sách /users — nhập trực tiếp ID điều phối viên nhận bàn giao."
+                value={targetCoord}
+                onChange={(e) => {
+                  setTargetCoord(e.target.value.replace(/[^\d]/g, ""));
+                  if (lyDoErr) setLyDoErr("");
+                }}
+              />
+            ) : (
+              <SelectField
+                variant="dialog"
+                label="Điều phối viên nhận bàn giao *"
+                value={targetCoord}
+                onChange={(e) => setTargetCoord(e.target.value)}
+              >
+                {!isMockingEnabled && candidateStaffApi.length > 0
+                  ? candidateStaffApi.map((u) => (
+                      <option key={u.id} value={String(u.id)}>
+                        {u.hoTen}
+                      </option>
+                    ))
+                  : candidateCoordinators.map((c) => (
+                      <option key={c.short} value={c.short}>
+                        {c.fullName}
+                      </option>
+                    ))}
+              </SelectField>
+            )}
 
             <div className="flex flex-col gap-1">
               <TextareaField

@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { HinhThucHoc } from "@/api/generated/model";
 import {
   getRequestsFindAllQueryKey,
+  getStudentsFindAllQueryKey,
   useRequestsCreate,
   useStudentsCreate,
 } from "@/api/generated/peasyApi";
@@ -42,27 +43,26 @@ export default function GiaDinhTaoYeuCauPage() {
           if (!monHocId) return "Không tìm thấy môn học trong danh mục hệ thống.";
           try {
             const capHoc = v.form.capHoc ?? inferCapHoc(v.form.lop);
-            let studentId = students.find(
-              (s) => s.hoTen.trim().toLowerCase() === v.hocVien.trim().toLowerCase(),
-            )?.id;
+            let studentId = v.hocVienId
+              ? students.find((s) => s.id === v.hocVienId)?.id
+              : undefined;
             if (!studentId) {
-              if (students.length > 0) {
-                studentId = students[0].id;
-              } else {
-                const st = await createStudent.mutateAsync({
-                  data: {
-                    hoTen: v.hocVien.trim(),
-                    ngaySinh: "2012-09-01",
-                    capHoc,
-                    khoiLop: v.form.lop,
-                    quanHeVoiNguoiDaiDien: "Con",
-                    phuHuynhId: parent.id,
-                    truong: v.form.truong.trim() || null,
-                    hocLuc: v.form.mucHienTai.trim() || null,
-                  },
-                });
-                studentId = st.id;
+              if (!v.hocVienNgaySinh) {
+                return "Vui lòng nhập ngày sinh của học viên trước khi tạo hồ sơ.";
               }
+              const st = await createStudent.mutateAsync({
+                data: {
+                  hoTen: v.hocVien.trim(),
+                  ngaySinh: v.hocVienNgaySinh,
+                  capHoc,
+                  khoiLop: v.form.lop,
+                  quanHeVoiNguoiDaiDien: "Con",
+                  phuHuynhId: parent.id,
+                  truong: v.form.truong.trim() || null,
+                  hocLuc: v.form.mucHienTai.trim() || null,
+                },
+              });
+              studentId = st.id;
             }
             const hinhThuc = v.form.hinhThuc === "ONLINE" ? HinhThucHoc.ONLINE : HinhThucHoc.TAI_NHA;
             const diaChi =
@@ -95,7 +95,10 @@ export default function GiaDinhTaoYeuCauPage() {
                 },
               },
             });
-            await queryClient.invalidateQueries({ queryKey: getRequestsFindAllQueryKey() });
+            await Promise.all([
+              queryClient.invalidateQueries({ queryKey: getRequestsFindAllQueryKey() }),
+              queryClient.invalidateQueries({ queryKey: getStudentsFindAllQueryKey() }),
+            ]);
             router.push(`/gia-dinh/yeu-cau/${created.ma}?submitted=1`);
             window.scrollTo({ top: 0 });
             return;

@@ -28,8 +28,9 @@ import {
   useActiveSubjectCatalog,
 } from "@/lib/subject-catalog";
 import { cn } from "@/lib/utils";
-import { useHoSoApiList } from "@/lib/yeu-cau/api";
+import { useFamilyProfile, useHoSoApiList } from "@/lib/yeu-cau/api";
 import { PHONE_ERROR, isValidPhone } from "@/lib/yeu-cau/data";
+import { isMockingEnabled } from "@/mocks/init";
 import {
   KENH_TIEP_NHAN,
   TAI_KHOAN_GIA_DINH,
@@ -46,6 +47,10 @@ type Errors = Partial<Record<string, string>>;
 
 export interface YeuCauFormValues {
   hocVien: string;
+  /** ID học viên đã tồn tại trong BE (chỉ có khi chọn từ danh sách học viên có sẵn). */
+  hocVienId?: number;
+  /** Ngày sinh (YYYY-MM-DD) khi tạo hồ sơ học viên mới. */
+  hocVienNgaySinh?: string;
   /** Chỉ có khi mode === "dieu-phoi" (ISS-023: không gửi kenhTiepNhan từ PHU_HUYNH) */
   kenh?: string;
   form: YeuCauForm;
@@ -70,7 +75,10 @@ export function YeuCauFormView({
   const coordinator = mode === "dieu-phoi";
   const { user } = useAuthSession();
   const isReadOnlyManager = coordinator && user?.vaiTro === VaiTro.QUAN_LY;
-  const { hoSo } = useHoSoApiList();
+  const { hoSo } = useHoSoApiList({ enabled: coordinator });
+  const { parent: apiFamilyParent, students: apiFamilyStudents } = useFamilyProfile({
+    enabled: !coordinator,
+  });
   const { subjects } = useActiveSubjectCatalog();
 
   const defaultCapHoc = initialCapHoc ?? CapHoc.THCS;
@@ -78,20 +86,37 @@ export function YeuCauFormView({
 
   const familyProfile = useMemo(() => {
     if (coordinator) return undefined;
+    if (!isMockingEnabled && apiFamilyParent) {
+      return {
+        ma: apiFamilyParent.ma,
+        hoTen: apiFamilyParent.hoTen,
+        soDienThoai: apiFamilyParent.soDienThoai,
+        email: apiFamilyParent.email ?? "",
+        students: apiFamilyStudents,
+        hocVien: apiFamilyStudents[0]
+          ? {
+              ma: apiFamilyStudents[0].ma,
+              ten: apiFamilyStudents[0].hoTen,
+              lop: apiFamilyStudents[0].khoiLop,
+            }
+          : undefined,
+      };
+    }
     if (user?.maDoiTuong) {
       const matched = hoSo.find((h) => h.ma === user.maDoiTuong);
       if (matched) return matched;
     }
     return hoSo.find((h) => h.ma === TAI_KHOAN_GIA_DINH.ma);
-  }, [coordinator, hoSo, user]);
+  }, [coordinator, apiFamilyParent, apiFamilyStudents, hoSo, user]);
   const [f, setF] = useState({
     phuHuynhMa: coordinator ? (hoSo[0]?.ma ?? NEW_PARENT) : (familyProfile?.ma ?? TAI_KHOAN_GIA_DINH.ma),
     moiHoTen: "",
     moiSdt: "",
     moiEmail: "",
     kenh: "Hotline" as string,
-    studentChoice: !coordinator && familyProfile?.hocVien.ten ? "existing" : NEW_STUDENT,
+    studentChoice: "",
     hocVienMoi: "",
+    hocVienNgaySinh: "",
     capHoc: defaultCapHoc,
     lop: defaultKhoi,
     truong: "",
@@ -160,10 +185,50 @@ export function YeuCauFormView({
       : undefined
     : familyProfile;
 
-  const resolvedStudentName =
-    selectedParent && f.studentChoice === "existing"
-      ? selectedParent.hocVien.ten
-      : f.hocVienMoi.trim();
+  const existingStudentOptions = useMemo<
+    Array<{ value: string; id?: number; label: string; name: string }>
+  >(() => {
+    if (!selectedParent || isNewParent) return [];
+    const apiStudents = "students" in selectedParent ? selectedParent.students : undefined;
+    if (!isMockingEnabled && apiStudents) {
+      return apiStudents.map((s) => ({
+        value: String(s.id),
+        id: s.id,
+        label: `${s.hoTen} (${s.ma} — ${s.khoiLop})`,
+        name: s.hoTen,
+      }));
+    }
+    if (selectedParent.hocVien?.ten && selectedParent.hocVien.ma !== "—") {
+      return [
+        {
+          value: "existing",
+          label: `${selectedParent.hocVien.ten} (${selectedParent.hocVien.ma} — ${selectedParent.hocVien.lop})`,
+          name: selectedParent.hocVien.ten,
+        },
+      ];
+    }
+    return [];
+  }, [selectedParent, isNewParent]);
+
+  const effectiveStudentChoice = useMemo(() => {
+    if (existingStudentOptions.length === 0) return NEW_STUDENT;
+    if (f.studentChoice === NEW_STUDENT) return NEW_STUDENT;
+    if (existingStudentOptions.some((o) => o.value === f.studentChoice)) {
+      return f.studentChoice;
+    }
+    return existingStudentOptions[0]!.value;
+  }, [existingStudentOptions, f.studentChoice]);
+
+  const isCreatingNewStudent =
+    isNewParent || existingStudentOptions.length === 0 || effectiveStudentChoice === NEW_STUDENT;
+
+  const selectedExistingStudent = isCreatingNewStudent
+    ? undefined
+    : existingStudentOptions.find((o) => o.value === effectiveStudentChoice);
+
+  const resolvedStudentName = selectedExistingStudent
+    ? selectedExistingStudent.name
+    : f.hocVienMoi.trim();
 
   const needsAddress = f.hinhThuc === "TAI_NHA";
   const selectedSubject = availableSubjects.find(
@@ -196,6 +261,13 @@ export function YeuCauFormView({
     }
     if (!resolvedStudentName) {
       e.hocVienMoi = "Nhập họ và tên học viên";
+    }
+    if (isCreatingNewStudent) {
+      if (!f.hocVienNgaySinh) {
+        e.hocVienNgaySinh = "Chọn ngày sinh thực tế của học viên";
+      } else if (todayIso && f.hocVienNgaySinh > todayIso) {
+        e.hocVienNgaySinh = "Ngày sinh không được ở tương lai";
+      }
     }
     if (!selectedSubject) {
       e.monId = "Chọn môn cần học";
@@ -260,6 +332,10 @@ export function YeuCauFormView({
     try {
       const err = await onSubmit({
         hocVien: resolvedStudentName,
+        ...(selectedExistingStudent?.id ? { hocVienId: selectedExistingStudent.id } : {}),
+        ...(isCreatingNewStudent && f.hocVienNgaySinh
+          ? { hocVienNgaySinh: f.hocVienNgaySinh }
+          : {}),
         // ISS-023: Không truyền kenhTiepNhan khi phụ huynh tự gửi
         ...(coordinator ? { kenh: f.kenh } : {}),
         form: formPayload,
@@ -336,10 +412,7 @@ export function YeuCauFormView({
                     onChange={(e) => {
                       const val = e.target.value;
                       setField("phuHuynhMa", val);
-                      setField(
-                        "studentChoice",
-                        val === NEW_PARENT ? NEW_STUDENT : "existing",
-                      );
+                      setField("studentChoice", val === NEW_PARENT ? NEW_STUDENT : "");
                     }}
                   >
                     {hoSo.map((h) => (
@@ -425,41 +498,62 @@ export function YeuCauFormView({
             )}
 
             {/* Chọn học viên */}
-            {selectedParent && !isNewParent ? (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {existingStudentOptions.length > 0 && !isNewParent ? (
+              <div className="flex flex-col gap-4">
                 <SelectField
                   variant="auth"
                   label="Chọn học viên *"
-                  value={f.studentChoice}
+                  value={effectiveStudentChoice}
                   onChange={(e) => setField("studentChoice", e.target.value)}
                 >
-                  <option value="existing">
-                    {selectedParent.hocVien.ten} ({selectedParent.hocVien.ma} —{" "}
-                    {selectedParent.hocVien.lop})
-                  </option>
-                  <option value={NEW_STUDENT}>+ Nhập học viên khác</option>
+                  {existingStudentOptions.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                  <option value={NEW_STUDENT}>+ Thêm học viên mới</option>
                 </SelectField>
 
-                {f.studentChoice === NEW_STUDENT && (
-                  <Field
-                    label="Họ và tên học viên mới *"
-                    placeholder="Nhập họ và tên học viên"
-                    value={f.hocVienMoi}
-                    onChange={(e) => setField("hocVienMoi", e.target.value)}
-                    onBlur={() => markTouched("hocVienMoi")}
-                    error={errors.hocVienMoi}
-                  />
+                {isCreatingNewStudent && (
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <Field
+                      label="Họ và tên học viên mới *"
+                      placeholder="Nhập họ và tên học viên"
+                      value={f.hocVienMoi}
+                      onChange={(e) => setField("hocVienMoi", e.target.value)}
+                      onBlur={() => markTouched("hocVienMoi")}
+                      error={errors.hocVienMoi}
+                    />
+                    <DateField
+                      label="Ngày sinh học viên *"
+                      max={todayIso}
+                      value={f.hocVienNgaySinh}
+                      onChange={(e) => setField("hocVienNgaySinh", e.target.value)}
+                      onBlur={() => markTouched("hocVienNgaySinh")}
+                      error={errors.hocVienNgaySinh}
+                    />
+                  </div>
                 )}
               </div>
             ) : (
-              <Field
-                label="Họ và tên học viên *"
-                placeholder="Nhập họ và tên học viên"
-                value={f.hocVienMoi}
-                onChange={(e) => setField("hocVienMoi", e.target.value)}
-                onBlur={() => markTouched("hocVienMoi")}
-                error={errors.hocVienMoi}
-              />
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Field
+                  label="Họ và tên học viên *"
+                  placeholder="Nhập họ và tên học viên"
+                  value={f.hocVienMoi}
+                  onChange={(e) => setField("hocVienMoi", e.target.value)}
+                  onBlur={() => markTouched("hocVienMoi")}
+                  error={errors.hocVienMoi}
+                />
+                <DateField
+                  label="Ngày sinh học viên *"
+                  max={todayIso}
+                  value={f.hocVienNgaySinh}
+                  onChange={(e) => setField("hocVienNgaySinh", e.target.value)}
+                  onBlur={() => markTouched("hocVienNgaySinh")}
+                  error={errors.hocVienNgaySinh}
+                />
+              </div>
             )}
           </section>
 
