@@ -313,7 +313,7 @@ export class ClosurePreviewQueryDto {
     format: 'date',
     pattern: NGAY_YYYY_MM_DD.source,
     description:
-      'Ngày học cuối để quyết toán (không sau hôm nay). Bỏ trường = ngayHocCuoiGoiY, không có thì hôm nay',
+      'Ngày học cuối để quyết toán, không sau max(hôm nay, ngayHocCuoiGoiY): gợi ý có thể là buổi tương lai đã ghi nghỉ không phép. Bỏ trường = ngayHocCuoiGoiY, không có thì hôm nay',
     example: '2026-12-19',
   })
   @NgayTuyChon('ngayHocCuoi')

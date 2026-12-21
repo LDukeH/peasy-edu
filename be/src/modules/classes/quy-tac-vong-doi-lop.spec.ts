@@ -526,3 +526,76 @@ describe('tinhQuyetToanDongLop (Bảng 18, Bảng 25 dòng 1 & 9)', () => {
     expect(kq.lyDoKhongTheDong).toMatch(/HOC_THU/);
   });
 });
+
+describe('mốc cuối ngày theo giờ Việt Nam (UTC+7)', () => {
+  // 23:30 VN ngày 22/12 = 16:30 UTC; 00:00 VN ngày 23/12 = 17:00 UTC: cả hai vẫn cùng ngày UTC 22/12.
+  const truocNuaDem = (overrides: Partial<BuoiQuyetToan> = {}) => {
+    const b = buoi('2026-12-22', '23:30', overrides);
+    return {
+      ...b,
+      thoiGianKetThuc: new Date(b.thoiGianBatDau.getTime() + 25 * 60_000),
+    };
+  };
+
+  it('tinhQuyetToanDongLop: buổi 23:30 VN ngày học cuối được tính, buổi 00:00 VN hôm sau là sau ngày học cuối', () => {
+    const cuoiNgay = truocNuaDem();
+    const nuaDem = buoi('2026-12-23', '00:00');
+    expect(cuoiNgay.thoiGianBatDau.toISOString()).toBe(
+      '2026-12-22T16:30:00.000Z',
+    );
+    expect(nuaDem.thoiGianBatDau.toISOString()).toBe(
+      '2026-12-22T17:00:00.000Z',
+    );
+    const dauVao = {
+      trangThaiLop: 'DANG_HOC',
+      ghiDanh: GHI_DANH,
+      tyLe: TY_LE,
+      ngayHocCuoi: '2026-12-22',
+    };
+
+    const kq = tinhQuyetToanDongLop({
+      ...dauVao,
+      buoi: [cuoiNgay, nuaDem],
+      bayGio: ngayGioVietNamSangDate('2026-12-23', '09:00'),
+    });
+    expect(kq.nhomBuoi[0]).toMatchObject({
+      nhom: NhomBuoiQuyetToan.DA_DIEN_RA,
+      soBuoi: 1,
+      hocPhi: 300_000,
+    });
+    expect(kq.buoiChuaChot.map((b) => b.id)).toEqual([nuaDem.id]);
+    expect(kq.coTheDong).toBe(false);
+
+    // Cùng mốc nhưng buổi 00:00 VN chưa diễn ra (bây giờ 23:45 VN 22/12) → chuyển HUY.
+    const nuaDemChuaHoc = buoi('2026-12-23', '00:00', {
+      trangThai: 'CHUA_DIEN_RA',
+      diemDanh: [],
+    });
+    const kq2 = tinhQuyetToanDongLop({
+      ...dauVao,
+      buoi: [cuoiNgay, nuaDemChuaHoc],
+      bayGio: ngayGioVietNamSangDate('2026-12-22', '23:45'),
+    });
+    expect(kq2.buoiSeHuy.map((b) => b.id)).toEqual([nuaDemChuaHoc.id]);
+    expect(kq2.coTheDong).toBe(true);
+    expect(kq2.tongHocPhi).toBe(300_000);
+  });
+
+  it('chonBuoiHuyKhiTamDung và ngayHocCuoiGoiY tính theo ngày giờ VN, không theo ngày UTC', () => {
+    const bayGio = ngayGioVietNamSangDate('2026-12-22', '17:00');
+    const conNgay22 = truocNuaDem({ trangThai: 'CHUA_DIEN_RA' });
+    const sangNgay23 = buoi('2026-12-23', '00:00', {
+      trangThai: 'CHUA_DIEN_RA',
+    });
+    const kq = chonBuoiHuyKhiTamDung(
+      [conNgay22, sangNgay23],
+      '2026-12-23',
+      '2027-01-05',
+      bayGio,
+    );
+    expect(kq.map((k) => k.buoi.id)).toEqual([sangNgay23.id]);
+
+    // 00:30 VN ngày 23/12 = 17:30 UTC ngày 22/12 → gợi ý là 23/12.
+    expect(ngayHocCuoiGoiY([buoi('2026-12-23', '00:30')])).toBe('2026-12-23');
+  });
+});

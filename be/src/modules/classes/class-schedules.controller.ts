@@ -76,7 +76,7 @@ export class ClassSchedulesController {
   @ApiOperation({
     summary: 'Xem lịch cố định hằng tuần của lớp',
     description:
-      'Mặc định chỉ trả các dòng lịch cố định đang hiệu lực (hieuLucDenNgay = null); truyền baoGomLichSu=true để xem thêm lịch sử lịch cũ. GIA_SU/PHU_HUYNH chỉ xem lớp của mình (nhận 403 cả khi ID không tồn tại).',
+      'Mặc định chỉ trả các dòng lịch cố định đang hiệu lực (hieuLucDenNgay = null), lớp KET_THUC/HUY trả rỗng; truyền baoGomLichSu=true để xem thêm lịch sử lịch cũ. GIA_SU/PHU_HUYNH chỉ xem lớp của mình (nhận 403 cả khi ID không tồn tại).',
   })
   @ApiOkResponse({ type: ClassSchedulesResponseDto })
   @ApiBadRequestResponse({

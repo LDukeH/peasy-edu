@@ -4250,7 +4250,7 @@
     },
     "/api/classes/{id}/schedules": {
       "get": {
-        "description": "Mặc định chỉ trả các dòng lịch cố định đang hiệu lực (hieuLucDenNgay = null); truyền baoGomLichSu=true để xem thêm lịch sử lịch cũ. GIA_SU/PHU_HUYNH chỉ xem lớp của mình (nhận 403 cả khi ID không tồn tại).",
+        "description": "Mặc định chỉ trả các dòng lịch cố định đang hiệu lực (hieuLucDenNgay = null), lớp KET_THUC/HUY trả rỗng; truyền baoGomLichSu=true để xem thêm lịch sử lịch cũ. GIA_SU/PHU_HUYNH chỉ xem lớp của mình (nhận 403 cả khi ID không tồn tại).",
         "operationId": "classSchedules_findSchedules",
         "parameters": [
           {
@@ -4864,7 +4864,7 @@
             "name": "ngayHocCuoi",
             "required": false,
             "in": "query",
-            "description": "Ngày học cuối để quyết toán (không sau hôm nay). Bỏ trường = ngayHocCuoiGoiY, không có thì hôm nay",
+            "description": "Ngày học cuối để quyết toán, không sau max(hôm nay, ngayHocCuoiGoiY): gợi ý có thể là buổi tương lai đã ghi nghỉ không phép. Bỏ trường = ngayHocCuoiGoiY, không có thì hôm nay",
             "schema": {
               "format": "date",
               "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
@@ -4938,7 +4938,7 @@
     },
     "/api/classes/{id}/close": {
       "post": {
-        "description": "Quy tắc như closure-preview; bị chặn 409 khi coTheDong = false. Trong một giao dịch: buổi trong buoiSeHuy → HUY; GhiDanh DANG_HOC → DA_ROI với hieuLucDenNgay = ngayHocCuoi + 1 (khoảng nửa mở, buổi ngày cuối vẫn tính tiền); PhanCong và lịch cố định còn hiệu lực đóng cùng mốc (PhanCong ghi lyDoKetThuc); LopHoc lưu lyDoTamDungHoacHuy; ghi nhật ký kèm nhomLyDo, ngayHocCuoi, tongHocPhi. Không đổi trạng thái YeuCau. Phiếu học phí/bảng thù lao tháng vẫn lập qua POST /billing/calculate.",
+        "description": "Quy tắc như closure-preview; bị chặn 409 khi coTheDong = false. Trong một giao dịch: buổi trong buoiSeHuy → HUY; GhiDanh DANG_HOC → DA_ROI với hieuLucDenNgay = ngayHocCuoi + 1 (khoảng nửa mở, buổi ngày cuối vẫn tính tiền); PhanCong và lịch cố định còn hiệu lực đóng cùng mốc (PhanCong ghi lyDoKetThuc), lịch cố định có hiệu lực từ sau mốc và chưa phát sinh buổi bị xóa; lớp đã đóng không còn phanCongHienTai/lichCoDinhHienTai; LopHoc lưu lyDoTamDungHoacHuy; ghi nhật ký kèm nhomLyDo, ngayHocCuoi, tongHocPhi. Không đổi trạng thái YeuCau. Phiếu học phí/bảng thù lao tháng vẫn lập qua POST /billing/calculate.",
         "operationId": "classLifecycle_close",
         "parameters": [
           {
@@ -14092,7 +14092,7 @@
             "type": "string",
             "format": "date",
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
-            "description": "Ngày học cuối để quyết toán (không sau hôm nay). Bỏ trường = ngayHocCuoiGoiY, không có thì hôm nay",
+            "description": "Ngày học cuối để quyết toán, không sau max(hôm nay, ngayHocCuoiGoiY): gợi ý có thể là buổi tương lai đã ghi nghỉ không phép. Bỏ trường = ngayHocCuoiGoiY, không có thì hôm nay",
             "example": "2026-12-19"
           },
           "loai": {

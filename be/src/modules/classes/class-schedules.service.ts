@@ -47,6 +47,7 @@ import {
   TRANG_THAI_BUOI_KHONG_CHIEM_LICH,
   kiemTraBoLichCoDinh,
   kiemTraTrungLichVaDem,
+  laLopDaDong,
   sinhSlotBuoiHoc,
 } from './quy-tac-lop-hoc.js';
 
@@ -67,26 +68,32 @@ export class ClassSchedulesService {
         ma: true,
         soBuoiMoiTuan: true,
         thoiLuongPhut: true,
+        trangThai: true,
       },
     });
     if (!lopHoc) {
       throw new NotFoundException('Không tìm thấy lớp học');
     }
 
-    const rows = await this.prisma.lichHocCoDinh.findMany({
-      where: query.baoGomLichSu
-        ? { lopHocId }
-        : { lopHocId, hieuLucDenNgay: null },
-      select: {
-        id: true,
-        ma: true,
-        thu: true,
-        gioBatDau: true,
-        gioKetThuc: true,
-        hieuLucTuNgay: true,
-        hieuLucDenNgay: true,
-      },
-    });
+    // Lớp KET_THUC/HUY không còn lịch hiện hành: lịch có hiệu lực từ sau ngày đóng
+    // vẫn null hieuLucDenNgay (CHECK den > tu), chỉ hiện khi xem cả lịch sử.
+    const rows =
+      !query.baoGomLichSu && laLopDaDong(lopHoc.trangThai)
+        ? []
+        : await this.prisma.lichHocCoDinh.findMany({
+            where: query.baoGomLichSu
+              ? { lopHocId }
+              : { lopHocId, hieuLucDenNgay: null },
+            select: {
+              id: true,
+              ma: true,
+              thu: true,
+              gioBatDau: true,
+              gioKetThuc: true,
+              hieuLucTuNgay: true,
+              hieuLucDenNgay: true,
+            },
+          });
 
     rows.sort((a, b) => {
       const aActive = a.hieuLucDenNgay === null ? 0 : 1;

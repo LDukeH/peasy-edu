@@ -97,6 +97,11 @@ function createMocks(lop: { trangThai: string } | null) {
     lichHocCoDinh: {
       findMany: vi.fn().mockResolvedValue([]),
       update: vi.fn().mockResolvedValue({}),
+      deleteMany: vi
+        .fn()
+        .mockImplementation(({ where }: { where: { id: { in: number[] } } }) =>
+          Promise.resolve({ count: where.id.in.length }),
+        ),
       count: vi.fn().mockResolvedValue(2),
     },
     thamSoNghiepVu: { findMany: vi.fn().mockResolvedValue(THAM_SO) },
@@ -405,8 +410,17 @@ describe('ClassLifecycleService', () => {
         { id: 21, hieuLucTuNgay: ngaySangDate('2026-11-01') },
       ]);
       tx.lichHocCoDinh.findMany.mockResolvedValue([
-        { id: 41, hieuLucTuNgay: ngaySangDate('2026-11-01') },
-        { id: 42, hieuLucTuNgay: ngaySangDate('2026-12-28') },
+        {
+          id: 41,
+          hieuLucTuNgay: ngaySangDate('2026-11-01'),
+          _count: { buoiHoc: 8 },
+        },
+        // Bộ lịch đổi hiệu lực từ 28/12, chưa sinh buổi.
+        {
+          id: 42,
+          hieuLucTuNgay: ngaySangDate('2026-12-28'),
+          _count: { buoiHoc: 0 },
+        },
       ]);
 
       const res = await service.close(12, huy, dieuPhoi);
@@ -442,11 +456,14 @@ describe('ClassLifecycleService', () => {
           hieuLucDenNgay: ngaySangDate('2026-12-19'),
         },
       });
-      // Lịch bắt đầu sau mốc đóng không thu hẹp được (CHECK den > tu) → giữ nguyên.
+      // Lịch bắt đầu sau mốc đóng không thu hẹp được (CHECK den > tu), chưa có buổi → xóa.
       expect(tx.lichHocCoDinh.update).toHaveBeenCalledTimes(1);
       expect(tx.lichHocCoDinh.update).toHaveBeenCalledWith({
         where: { id: 41 },
         data: { hieuLucDenNgay: ngaySangDate('2026-12-19') },
+      });
+      expect(tx.lichHocCoDinh.deleteMany).toHaveBeenCalledWith({
+        where: { id: { in: [42] } },
       });
       expect(tx.lopHoc.update).toHaveBeenCalledWith({
         where: { id: 12 },
@@ -468,6 +485,7 @@ describe('ClassLifecycleService', () => {
             ngayHocCuoi: '2026-12-18',
             soBuoiDaHuy: 2,
             soGhiDanhDaDong: 1,
+            soLichCoDinhDaXoa: 1,
             tongHocPhi: 600_000,
           },
         }),
@@ -523,7 +541,68 @@ describe('ClassLifecycleService', () => {
       ).toMatchObject({ hanhDong: 'KET_THUC_LOP', giaTriMoi: 'KET_THUC' });
     });
 
-    it('chặn 400 khi ngày học cuối sau hôm nay', async () => {
+    it('lớp mở tương lai bị hủy sớm: lịch chưa sinh buổi bị xóa, lịch đã có buổi giữ lại, phân công chỉ ghi lyDoKetThuc', async () => {
+      const { tx, service } = createMocks({ trangThai: 'DANG_HOC' });
+      const tuNgayMo = ngaySangDate('2027-01-04');
+      tx.buoiHoc.findMany.mockResolvedValue([
+        buoiRow('2027-01-04', '18:00', {
+          trangThai: 'CHUA_DIEN_RA',
+          diemDanh: [],
+        }),
+        buoiRow('2027-01-06', '18:00', {
+          trangThai: 'CHUA_DIEN_RA',
+          diemDanh: [],
+        }),
+      ]);
+      tx.ghiDanh.findMany.mockResolvedValue([
+        { ...GHI_DANH_ROW, hieuLucTuNgay: tuNgayMo },
+      ]);
+      tx.phanCong.findMany.mockResolvedValue([
+        { id: 22, hieuLucTuNgay: tuNgayMo },
+      ]);
+      tx.lichHocCoDinh.findMany.mockResolvedValue([
+        { id: 43, hieuLucTuNgay: tuNgayMo, _count: { buoiHoc: 2 } },
+        { id: 44, hieuLucTuNgay: tuNgayMo, _count: { buoiHoc: 0 } },
+      ]);
+
+      const res = await service.close(12, huy, dieuPhoi);
+
+      expect(res).toMatchObject({ ngayHocCuoi: '2026-12-21', soBuoiDaHuy: 2 });
+      // Không dòng nào thu hẹp được về 22/12 (CHECK den > tu).
+      expect(tx.lichHocCoDinh.update).not.toHaveBeenCalled();
+      expect(tx.lichHocCoDinh.deleteMany).toHaveBeenCalledWith({
+        where: { id: { in: [44] } },
+      });
+      expect(tx.phanCong.update).toHaveBeenCalledWith({
+        where: { id: 22 },
+        data: { lyDoKetThuc: huy.lyDo },
+      });
+      expect(tx.ghiDanh.update).toHaveBeenCalledWith({
+        where: { id: 31 },
+        data: { trangThai: 'DA_ROI' },
+      });
+      expect(
+        tx.nhatKyThayDoi.createMany.mock.calls[0][0].data[1].giaTriMoi,
+      ).toMatchObject({ soLichCoDinhDaXoa: 1 });
+    });
+
+    it('không có lịch nào cần xóa thì không gọi deleteMany', async () => {
+      const { tx, service } = createMocks({ trangThai: 'DANG_HOC' });
+      tx.lichHocCoDinh.findMany.mockResolvedValue([
+        {
+          id: 41,
+          hieuLucTuNgay: ngaySangDate('2026-11-01'),
+          _count: { buoiHoc: 8 },
+        },
+      ]);
+      await service.close(12, huy, dieuPhoi);
+      expect(tx.lichHocCoDinh.deleteMany).not.toHaveBeenCalled();
+      expect(
+        tx.nhatKyThayDoi.createMany.mock.calls[0][0].data[1].giaTriMoi,
+      ).toMatchObject({ soLichCoDinhDaXoa: 0 });
+    });
+
+    it('chặn 400 khi ngày học cuối sau max(hôm nay, gợi ý): chưa có buổi đã chốt nên tối đa là hôm nay', async () => {
       const { tx, service } = createMocks({ trangThai: 'DANG_HOC' });
       await expect(
         service.close(12, { ...huy, ngayHocCuoi: '2026-12-22' }, dieuPhoi),
@@ -594,6 +673,130 @@ describe('ClassLifecycleService', () => {
         ['GIA_SU_NGHI_KHONG_PHEP', 0, 0],
         ['NGHI_CO_PHEP', 0, 0],
       ]);
+    });
+  });
+
+  describe('chu kỳ tạm dừng → học lại → tạm dừng', () => {
+    it('đi đúng sơ đồ B2 và mỗi đợt ghi một bản nhật ký tamDung riêng mang ngày của đợt đó', async () => {
+      const lop = { trangThai: 'DANG_HOC' };
+      const { tx, service } = createMocks(lop);
+      tx.lopHoc.findUnique.mockImplementation(() =>
+        Promise.resolve({ id: 12, ma: 'LP00012', ...lop }),
+      );
+      tx.lopHoc.update.mockImplementation(
+        ({ data }: { data: { trangThai: string } }) => {
+          lop.trangThai = data.trangThai;
+          return Promise.resolve({});
+        },
+      );
+      const dot1 = {
+        nhomLyDo: NhomLyDoTamDung.HOC_VIEN_NGHI_DAI_NGAY,
+        tuNgay: '2026-12-21',
+        ngayHocLai: '2027-01-04',
+        lyDo: 'Gia đình về quê',
+      };
+      const dot2 = {
+        nhomLyDo: NhomLyDoTamDung.NO_QUA_HAN,
+        tuNgay: '2027-01-11',
+        ngayHocLai: '2027-01-25',
+        lyDo: 'Nợ phiếu học phí tháng 12',
+      };
+
+      await service.pause(12, dot1, dieuPhoi);
+      expect(lop.trangThai).toBe('TAM_DUNG');
+      // Đang tạm dừng thì không mở thêm đợt mới.
+      await expect(service.pause(12, dot2, dieuPhoi)).rejects.toThrow(
+        ConflictException,
+      );
+
+      vi.setSystemTime(ngayGioVietNamSangDate('2026-12-28', '09:00'));
+      const hocLai = await service.resume(12, {}, dieuPhoi);
+      expect(hocLai.ngayHocLai).toBe('2026-12-28');
+      expect(lop.trangThai).toBe('DANG_HOC');
+
+      const res = await service.pause(12, dot2, dieuPhoi);
+      expect(lop.trangThai).toBe('TAM_DUNG');
+      expect(res.tamDung).toMatchObject({
+        nhomLyDo: NhomLyDoTamDung.NO_QUA_HAN,
+        tuNgay: '2027-01-11',
+        ngayHocLaiDuKien: '2027-01-25',
+      });
+
+      const banGhiTamDung = tx.nhatKyThayDoi.createMany.mock.calls.map((call) =>
+        (call[0] as { data: { truong: string }[] }).data.find(
+          (d) => d.truong === 'tamDung',
+        ),
+      );
+      expect(banGhiTamDung).toEqual([
+        expect.objectContaining({
+          hanhDong: 'TAM_DUNG_LOP',
+          giaTriMoi: expect.objectContaining({
+            nhomLyDo: 'HOC_VIEN_NGHI_DAI_NGAY',
+            tuNgay: '2026-12-21',
+            ngayHocLaiDuKien: '2027-01-04',
+          }),
+          lyDo: dot1.lyDo,
+        }),
+        expect.objectContaining({
+          hanhDong: 'TAM_DUNG_LOP',
+          giaTriMoi: expect.objectContaining({
+            nhomLyDo: 'NO_QUA_HAN',
+            tuNgay: '2027-01-11',
+            ngayHocLaiDuKien: '2027-01-25',
+          }),
+          lyDo: dot2.lyDo,
+        }),
+      ]);
+      expect(tx.nhatKyThayDoi.create).toHaveBeenCalledTimes(1);
+      expect(tx.nhatKyThayDoi.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ hanhDong: 'HOC_LAI_LOP' }),
+      });
+    });
+  });
+
+  describe('mốc ngày theo giờ Việt Nam (UTC+7)', () => {
+    // 23:30 UTC ngày 21/12 = 06:30 sáng 22/12 giờ Việt Nam.
+    beforeEach(() => {
+      vi.setSystemTime(new Date('2026-12-21T23:30:00Z'));
+    });
+
+    it('tạm dừng: hôm nay là 22/12 nên tuNgay 21/12 bị chặn dù ngày UTC vẫn là 21/12', async () => {
+      const { tx, service } = createMocks({ trangThai: 'DANG_HOC' });
+      await expect(
+        service.previewPause(12, {
+          tuNgay: '2026-12-21',
+          ngayHocLai: '2027-01-04',
+        }),
+      ).rejects.toThrow(BadRequestException);
+
+      // 06:00 VN 22/12 = 23:00 UTC 21/12: đã bắt đầu nên không hủy.
+      const sangSom = buoiRow('2026-12-22', '06:00', {
+        trangThai: 'CHUA_DIEN_RA',
+      });
+      const toiNay = buoiRow('2026-12-22', '18:00', {
+        trangThai: 'CHUA_DIEN_RA',
+      });
+      tx.buoiHoc.findMany.mockResolvedValue([sangSom, toiNay]);
+      const res = await service.previewPause(12, {
+        tuNgay: '2026-12-22',
+        ngayHocLai: '2027-01-05',
+      });
+      expect(res.soNgayTamDung).toBe(14);
+      expect(res.buoiSeHuy.map((b) => b.id)).toEqual([toiNay.id]);
+    });
+
+    it('học lại mặc định 22/12; ngày học cuối mặc định và tối đa là 22/12', async () => {
+      const tamDung = createMocks({ trangThai: 'TAM_DUNG' });
+      const hocLai = await tamDung.service.resume(12, {}, dieuPhoi);
+      expect(hocLai.ngayHocLai).toBe('2026-12-22');
+
+      const dangHoc = createMocks({ trangThai: 'DANG_HOC' });
+      const preview = await dangHoc.service.previewClosure(12, {});
+      expect(preview.ngayHocCuoi).toBe('2026-12-22');
+      expect(preview.ngayXuLy).toBe('2026-12-22');
+      await expect(
+        dangHoc.service.previewClosure(12, { ngayHocCuoi: '2026-12-23' }),
+      ).rejects.toThrow(BadRequestException);
     });
   });
 });

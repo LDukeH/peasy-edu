@@ -195,7 +195,7 @@ export class ClassLifecycleController {
   @ApiOperation({
     summary: 'Kết thúc hoặc hủy lớp (DANG_HOC → KET_THUC/HUY, TAM_DUNG → HUY)',
     description:
-      'Quy tắc như closure-preview; bị chặn 409 khi coTheDong = false. Trong một giao dịch: buổi trong buoiSeHuy → HUY; GhiDanh DANG_HOC → DA_ROI với hieuLucDenNgay = ngayHocCuoi + 1 (khoảng nửa mở, buổi ngày cuối vẫn tính tiền); PhanCong và lịch cố định còn hiệu lực đóng cùng mốc (PhanCong ghi lyDoKetThuc); LopHoc lưu lyDoTamDungHoacHuy; ghi nhật ký kèm nhomLyDo, ngayHocCuoi, tongHocPhi. Không đổi trạng thái YeuCau. Phiếu học phí/bảng thù lao tháng vẫn lập qua POST /billing/calculate.',
+      'Quy tắc như closure-preview; bị chặn 409 khi coTheDong = false. Trong một giao dịch: buổi trong buoiSeHuy → HUY; GhiDanh DANG_HOC → DA_ROI với hieuLucDenNgay = ngayHocCuoi + 1 (khoảng nửa mở, buổi ngày cuối vẫn tính tiền); PhanCong và lịch cố định còn hiệu lực đóng cùng mốc (PhanCong ghi lyDoKetThuc), lịch cố định có hiệu lực từ sau mốc và chưa phát sinh buổi bị xóa; lớp đã đóng không còn phanCongHienTai/lichCoDinhHienTai; LopHoc lưu lyDoTamDungHoacHuy; ghi nhật ký kèm nhomLyDo, ngayHocCuoi, tongHocPhi. Không đổi trạng thái YeuCau. Phiếu học phí/bảng thù lao tháng vẫn lập qua POST /billing/calculate.',
   })
   @ApiOkResponse({ type: CloseClassResponseDto })
   @ApiBadRequestResponse({

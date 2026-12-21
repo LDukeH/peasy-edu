@@ -20,6 +20,7 @@ import type {
   ScheduleConflictErrorDto,
   ScheduleConflictItemDto,
 } from './dto/schedule-conflict.dto.js';
+import { laLopDaDong } from './quy-tac-lop-hoc.js';
 
 export const CLASS_SUMMARY_SELECT = {
   id: true,
@@ -218,7 +219,8 @@ export function anhXaTomTatLop(
   row: ClassSummaryRow,
   vaiTro: VaiTro,
 ): ClassSummaryDto {
-  const pc = row.phanCong[0] ?? null;
+  // Lớp KET_THUC/HUY: phân công có hiệu lực từ sau ngày đóng vẫn null hieuLucDenNgay, không tính là hiện hành.
+  const pc = laLopDaDong(row.trangThai) ? null : (row.phanCong[0] ?? null);
   const anHocPhi = vaiTro === VaiTro.GIA_SU;
   const anThuLao = vaiTro === VaiTro.PHU_HUYNH;
   const hocPhiGoc = row.ghiDanh[0]?.gia[0]?.hocPhiMoiBuoi ?? null;
@@ -250,7 +252,9 @@ export function anhXaChiTietLop(
   row: ClassDetailRow,
   vaiTro: VaiTro,
 ): ClassDetailDto {
-  const pc = row.phanCong[0] ?? null;
+  // Như anhXaTomTatLop: lớp đã đóng không còn phân công / lịch cố định hiện hành.
+  const daDong = laLopDaDong(row.trangThai);
+  const pc = daDong ? null : (row.phanCong[0] ?? null);
   const buoiThu = row.buoiHoc[0] ?? null;
   const anHocPhi = vaiTro === VaiTro.GIA_SU;
   const anThuLao = vaiTro === VaiTro.PHU_HUYNH;
@@ -308,7 +312,7 @@ export function anhXaChiTietLop(
       trangThai: gd.trangThai as TrangThaiGhiDanh,
       hocPhiMoiBuoi: anHocPhi ? null : (gd.gia[0]?.hocPhiMoiBuoi ?? null),
     })),
-    lichCoDinhHienTai: row.lichHocCoDinh.map(anhXaLichCoDinh),
+    lichCoDinhHienTai: daDong ? [] : row.lichHocCoDinh.map(anhXaLichCoDinh),
     buoiHocThu: buoiThu ? anhXaTomTatBuoiHoc(buoiThu) : null,
     // Đợt tạm dừng đọc từ nhật ký, ClassesService.findOne điền khi lớp TAM_DUNG.
     tamDung: null,

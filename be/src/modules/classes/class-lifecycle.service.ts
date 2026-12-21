@@ -388,19 +388,38 @@ export class ClassLifecycleService {
 
       const lichMo = await tx.lichHocCoDinh.findMany({
         where: { lopHocId: id, ...conHieuLucSauMoc },
-        select: { id: true, hieuLucTuNgay: true },
+        select: {
+          id: true,
+          hieuLucTuNgay: true,
+          _count: { select: { buoiHoc: true } },
+        },
       });
+      // Lịch có hiệu lực từ sau mốc đóng không thu hẹp được (CHECK den > tu): chưa phát sinh buổi
+      // thì xóa như ClassSchedulesService.replaceSchedules; đã có buổi (vừa hủy) thì giữ để
+      // buổi còn tham chiếu (onDelete Restrict), mapper ẩn vì lớp đã đóng.
+      const idsLichXoa: number[] = [];
       for (const lich of lichMo) {
         const den = ngayKetThucHieuLuc(
           ngayHocCuoi,
           dateSangNgay(lich.hieuLucTuNgay),
         );
-        if (den === null) continue;
+        if (den === null) {
+          if (lich._count.buoiHoc === 0) idsLichXoa.push(lich.id);
+          continue;
+        }
         await tx.lichHocCoDinh.update({
           where: { id: lich.id },
           data: { hieuLucDenNgay: ngaySangDate(den) },
         });
       }
+      const soLichCoDinhDaXoa =
+        idsLichXoa.length > 0
+          ? (
+              await tx.lichHocCoDinh.deleteMany({
+                where: { id: { in: idsLichXoa } },
+              })
+            ).count
+          : 0;
 
       const trangThaiMoi =
         dto.loai === LoaiDongLop.KET_THUC
@@ -439,6 +458,7 @@ export class ClassLifecycleService {
               ngayHocCuoi,
               soBuoiDaHuy,
               soGhiDanhDaDong,
+              soLichCoDinhDaXoa,
               tongHocPhi: kq.tongHocPhi,
             },
             lyDo: dto.lyDo,
