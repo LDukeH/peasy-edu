@@ -22,6 +22,7 @@ import { HinhThucHoc, type SessionSummaryDto } from "@/api/generated/model";
 import { cn } from "@/lib/utils";
 import {
   VN_TIME_ZONE,
+  computeSlotTimeBounds,
   formatDayHeaderVN,
   mapSessionToCalendarEvent,
   toInclusiveDateRangeVN,
@@ -88,6 +89,11 @@ export function FullCalendarBoard({
 
   const events = useMemo(
     () => sessions.map(mapSessionToCalendarEvent),
+    [sessions],
+  );
+
+  const { slotMinTime, slotMaxTime } = useMemo(
+    () => computeSlotTimeBounds(sessions),
     [sessions],
   );
 
@@ -177,8 +183,8 @@ export function FullCalendarBoard({
           firstDay={1}
           timeZone={VN_TIME_ZONE}
           allDaySlot={false}
-          slotMinTime="07:00:00"
-          slotMaxTime="22:00:00"
+          slotMinTime={slotMinTime}
+          slotMaxTime={slotMaxTime}
           scrollTime="16:00:00"
           slotDuration="00:30:00"
           slotHeaderFormat={{

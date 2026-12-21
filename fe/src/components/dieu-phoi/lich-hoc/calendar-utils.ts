@@ -103,6 +103,16 @@ const timeFormatter = new Intl.DateTimeFormat("vi-VN", {
   hour12: false,
 });
 
+const timePartsFormatter = new Intl.DateTimeFormat("en-US", {
+  timeZone: VN_TIME_ZONE,
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+const DEFAULT_SLOT_MIN_MINUTES = 7 * 60;
+const DEFAULT_SLOT_MAX_MINUTES = 22 * 60;
+
 const ddMmFormatter = new Intl.DateTimeFormat("vi-VN", {
   timeZone: VN_TIME_ZONE,
   day: "2-digit",
@@ -260,5 +270,61 @@ export function mapSessionToCalendarEvent(session: SessionSummaryDto): EventInpu
     end: session.thoiGianKetThuc,
     classNames: [`peasy-fc-event--${tone}`],
     extendedProps: meta as unknown as Record<string, unknown>,
+  };
+}
+
+function getMinutesOfDayVN(date: Date): number {
+  const parts = timePartsFormatter.formatToParts(date);
+  const hour = Number(parts.find((p) => p.type === "hour")?.value ?? 0) % 24;
+  const minute = Number(parts.find((p) => p.type === "minute")?.value ?? 0);
+  return hour * 60 + minute;
+}
+
+function formatSlotTime(totalMinutes: number): string {
+  const clamped = Math.max(0, Math.min(24 * 60, totalMinutes));
+  const h = Math.floor(clamped / 60);
+  const m = clamped % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:00`;
+}
+
+/**
+ * Tính khung giờ hiển thị cho lưới Tuần/Ngày (mặc định 07:00–22:00).
+ * Tự động mở rộng nếu có buổi học nằm ngoài 07:00–22:00 hoặc qua nửa đêm theo giờ VN.
+ */
+export function computeSlotTimeBounds(sessions: SessionSummaryDto[]): {
+  slotMinTime: string;
+  slotMaxTime: string;
+} {
+  let minMinutes = DEFAULT_SLOT_MIN_MINUTES;
+  let maxMinutes = DEFAULT_SLOT_MAX_MINUTES;
+
+  for (const session of sessions) {
+    const startDate = new Date(session.thoiGianBatDau);
+    const endDate = new Date(session.thoiGianKetThuc);
+    if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) {
+      continue;
+    }
+
+    const startMin = getMinutesOfDayVN(startDate);
+    const endMin = getMinutesOfDayVN(endDate);
+    const crossesMidnight =
+      endDate.getTime() > startDate.getTime() &&
+      (formatYmdVN(endDate) > formatYmdVN(startDate) || endMin <= startMin);
+
+    minMinutes = Math.min(minMinutes, Math.floor(startMin / 60) * 60);
+
+    if (crossesMidnight) {
+      maxMinutes = 24 * 60;
+      if (endMin > 0) {
+        minMinutes = 0;
+      }
+    } else if (endMin > startMin) {
+      maxMinutes = Math.max(maxMinutes, Math.ceil(endMin / 60) * 60);
+    }
+  }
+
+  return {
+    slotMinTime: formatSlotTime(minMinutes),
+    slotMaxTime: formatSlotTime(maxMinutes),
   };
 }
