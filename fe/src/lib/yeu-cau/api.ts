@@ -27,6 +27,7 @@ import {
   useSubjectsFindAll,
   useUsersFindAll,
 } from "@/api/generated/peasyApi";
+import { useAuthSession } from "@/hooks/use-auth-session";
 import { isMockingEnabled } from "@/mocks/init";
 import {
   normalizePhone,
@@ -371,15 +372,17 @@ export function useParentDetailByMa(ma: string) {
 }
 
 export function useRequestsApiList(options?: { isStaff?: boolean }) {
+  const { user } = useAuthSession();
   const mockList = useYeuCauList();
   const enabled = !isMockingEnabled;
   const isStaff = options?.isStaff ?? true;
+  const canReadUsers = enabled && isStaff && user?.vaiTro === VaiTro.QUAN_LY;
 
   const reqQ = useRequestsFindAll({ page: 1, pageSize: 100 }, { query: { enabled } });
   const subjectsQ = useSubjectsFindAll(undefined, { query: { enabled } });
   const parentsQ = useParentsFindAll({ page: 1, pageSize: 100 }, { query: { enabled: enabled && isStaff } });
   const studentsQ = useStudentsFindAll({ page: 1, pageSize: 100 }, { query: { enabled: enabled && isStaff } });
-  const usersQ = useUsersFindAll({ vaiTro: VaiTro.DIEU_PHOI, page: 1, pageSize: 50 }, { query: { enabled: enabled && isStaff } });
+  const usersQ = useUsersFindAll({ vaiTro: VaiTro.DIEU_PHOI, page: 1, pageSize: 50 }, { query: { enabled: canReadUsers } });
 
   const items = useMemo<YeuCauApiRecord[]>(() => {
     if (!enabled) return mockList;
@@ -402,9 +405,11 @@ export function useRequestsApiList(options?: { isStaff?: boolean }) {
 }
 
 export function useRequestDetailByMa(ma: string, options?: { isStaff?: boolean }) {
+  const { user } = useAuthSession();
   const mockRec = useYeuCau(ma);
   const enabled = !isMockingEnabled;
   const isStaff = options?.isStaff ?? true;
+  const canReadUsers = enabled && isStaff && user?.vaiTro === VaiTro.QUAN_LY;
 
   const searchQ = useRequestsFindAll({ q: ma, page: 1, pageSize: 20 }, { query: { enabled } });
   const matched = useMemo(
@@ -417,7 +422,7 @@ export function useRequestDetailByMa(ma: string, options?: { isStaff?: boolean }
   const subjectsQ = useSubjectsFindAll(undefined, { query: { enabled } });
   const parentsQ = useParentsFindAll({ page: 1, pageSize: 100 }, { query: { enabled: enabled && isStaff } });
   const studentsQ = useStudentsFindAll({ page: 1, pageSize: 100 }, { query: { enabled: enabled && isStaff } });
-  const usersQ = useUsersFindAll({ vaiTro: VaiTro.DIEU_PHOI, page: 1, pageSize: 50 }, { query: { enabled: enabled && isStaff } });
+  const usersQ = useUsersFindAll({ vaiTro: VaiTro.DIEU_PHOI, page: 1, pageSize: 50 }, { query: { enabled: canReadUsers } });
 
   const record = useMemo<YeuCauApiRecord | null>(() => {
     if (!enabled) return mockRec ?? null;

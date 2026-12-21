@@ -4,12 +4,15 @@ import { useMemo } from "react";
 import { isAxiosError } from "axios";
 import {
   HinhThucHoc,
+  LoaiBuoiHoc,
   TrangThaiBuoiHoc,
   TrangThaiLopHoc,
+  TrangThaiXacNhanBuoiHoc,
   type ClassDetailDto,
   type ClassSessionSummaryDto,
   type ClassSummaryDto,
   type ScheduleConflictErrorDto,
+  type SessionSummaryDto,
   type TravelBufferWarningDto,
 } from "@/api/generated/model";
 import {
@@ -17,6 +20,7 @@ import {
   useClassesFindOne,
   useClassSchedulesFindSchedules,
   useMatchingFindRequestProposals,
+  useSessionsFindAll,
 } from "@/api/generated/peasyApi";
 import { isMockingEnabled } from "@/mocks/init";
 import type {
@@ -369,6 +373,134 @@ export function useClassForRequest(yeuCauMa: string, yeuCauId?: number) {
     hocThu,
     rawDetail: detailQ.data ?? null,
     isLoading: enabled && (listQ.isLoading || (classId > 0 && detailQ.isLoading)),
+  };
+}
+
+export interface ApiConflictContext {
+  conflict: ScheduleConflictErrorDto;
+  sourceLabel: string;
+  backHref: string;
+  backLabel: string;
+  lopMa?: string;
+  giaSuTen?: string;
+  createdAt: string;
+}
+
+const API_CONFLICT_KEY = "peasyedu.api.conflict.v1";
+
+export function saveApiConflictContext(ctx: Omit<ApiConflictContext, "createdAt">): void {
+  if (typeof window === "undefined") return;
+  try {
+    const payload: ApiConflictContext = { ...ctx, createdAt: new Date().toISOString() };
+    window.sessionStorage.setItem(API_CONFLICT_KEY, JSON.stringify(payload));
+  } catch {
+    /* sessionStorage không khả dụng */
+  }
+}
+
+export function readApiConflictContext(): ApiConflictContext | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(API_CONFLICT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as ApiConflictContext;
+    if (parsed?.conflict && Array.isArray(parsed.conflict.chiTietTrung)) {
+      return parsed;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function clearApiConflictContext(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.removeItem(API_CONFLICT_KEY);
+  } catch {
+    /* bỏ qua */
+  }
+}
+
+const XAC_NHAN_LABEL: Record<TrangThaiXacNhanBuoiHoc, string> = {
+  [TrangThaiXacNhanBuoiHoc.CHUA_XAC_NHAN]: "Chờ PH xác nhận",
+  [TrangThaiXacNhanBuoiHoc.DA_XAC_NHAN]: "Đã xác nhận",
+  [TrangThaiXacNhanBuoiHoc.TU_DONG_XAC_NHAN]: "Đã xác nhận (tự động)",
+  [TrangThaiXacNhanBuoiHoc.PHAN_DOI]: "PH phản đối",
+};
+
+const BUOI_STATUS_LABEL: Record<TrangThaiBuoiHoc, string> = {
+  [TrangThaiBuoiHoc.CHUA_DIEN_RA]: "Chưa diễn ra",
+  [TrangThaiBuoiHoc.CHO_XAC_NHAN]: "Chờ điểm danh",
+  [TrangThaiBuoiHoc.DA_DIEN_RA]: "Đã diễn ra",
+  [TrangThaiBuoiHoc.NGHI_CO_PHEP]: "Nghỉ có phép",
+  [TrangThaiBuoiHoc.NGHI_KHONG_PHEP]: "Nghỉ không phép",
+  [TrangThaiBuoiHoc.HUY]: "Đã hủy",
+};
+
+export function mapApiSessionToBuoiHoc(
+  s: SessionSummaryDto,
+  lopMa: string,
+  so: number,
+): BuoiHoc {
+  const start = splitIsoDateTimeVN(s.thoiGianBatDau);
+  const end = splitIsoDateTimeVN(s.thoiGianKetThuc);
+  const trangThai: BuoiHoc["trangThai"] =
+    s.trangThai === TrangThaiBuoiHoc.DA_DIEN_RA
+      ? "DA_HOC"
+      : s.trangThai === TrangThaiBuoiHoc.HUY ||
+          s.trangThai === TrangThaiBuoiHoc.NGHI_CO_PHEP ||
+          s.trangThai === TrangThaiBuoiHoc.NGHI_KHONG_PHEP
+        ? "HUY"
+        : "SAP_TOI";
+
+  const diemDanh =
+    s.trangThai === TrangThaiBuoiHoc.DA_DIEN_RA && s.trangThaiXacNhanTongHop
+      ? XAC_NHAN_LABEL[s.trangThaiXacNhanTongHop]
+      : BUOI_STATUS_LABEL[s.trangThai];
+
+  const loaiPrefix =
+    s.loai === LoaiBuoiHoc.HOC_THU
+      ? "Buổi học thử"
+      : s.loai === LoaiBuoiHoc.HOC_BU
+        ? "Buổi học bù"
+        : `Buổi học ${s.ma}`;
+
+  return {
+    ma: s.ma,
+    lopMa,
+    so,
+    ngay: start.ngay,
+    gioBd: start.gio,
+    gioKt: end.gio,
+    noiDung: s.lyDoNghi ? `${loaiPrefix} (${s.lyDoNghi})` : loaiPrefix,
+    diemDanh,
+    baoCao: s.trangThai === TrangThaiBuoiHoc.DA_DIEN_RA ? "DA_GUI" : "KHONG",
+    trangThai,
+  };
+}
+
+export function useClassSessionsByLopId(lopHocId?: number, lopMa = "") {
+  const enabled = !isMockingEnabled && typeof lopHocId === "number" && lopHocId > 0;
+  const q = useSessionsFindAll(
+    { lopHocId, page: 1, pageSize: 100 },
+    { query: { enabled } },
+  );
+
+  const sessions = useMemo<BuoiHoc[]>(() => {
+    if (!enabled || !q.data) return [];
+    const ordered = [...q.data.items].sort((a, b) =>
+      a.thoiGianBatDau.localeCompare(b.thoiGianBatDau),
+    );
+    return ordered.map((item, idx) =>
+      mapApiSessionToBuoiHoc(item, lopMa || item.lopHoc.ma, idx + 1),
+    );
+  }, [enabled, q.data, lopMa]);
+
+  return {
+    sessions,
+    isLoading: enabled && q.isLoading,
+    refetch: q.refetch,
   };
 }
 

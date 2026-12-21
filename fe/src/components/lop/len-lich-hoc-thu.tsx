@@ -9,15 +9,19 @@ import {
   HinhThucHoc,
   KetQuaHocThu,
   LoaiTaoLop,
+  VaiTro,
 } from "@/api/generated/model";
 import {
   getClassesFindAllQueryKey,
   getClassesFindOneQueryKey,
+  getReportsGetDashboardQueryKey,
   getRequestsFindAllQueryKey,
   getRequestsFindOneQueryKey,
+  getSessionsFindAllQueryKey,
   useClassesCreate,
   useClassesRecordTrialResult,
 } from "@/api/generated/peasyApi";
+import { useAuthSession } from "@/hooks/use-auth-session";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Field, SelectField, TextareaField } from "@/components/ui/field";
 import { Modal } from "@/components/ui/modal";
@@ -32,6 +36,7 @@ import { DIEU_PHOI_HIEN_TAI, useStoreReady, type YeuCauRecord } from "@/lib/yeu-
 import {
   extractScheduleConflict,
   formatScheduleConflictMessage,
+  saveApiConflictContext,
   useAcceptedProposalTutors,
   useClassForRequest,
   type AcceptedProposalTutor,
@@ -114,6 +119,8 @@ function NoiDung({
 }) {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const { user } = useAuthSession();
+  const isManagerReadOnly = user?.vaiTro === VaiTro.QUAN_LY;
   const createClass = useClassesCreate();
   const recordTrialResult = useClassesRecordTrialResult();
   const by = DIEU_PHOI_HIEN_TAI.ten;
@@ -166,6 +173,8 @@ function NoiDung({
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: getClassesFindAllQueryKey() }),
       queryClient.invalidateQueries({ queryKey: getRequestsFindAllQueryKey() }),
+      queryClient.invalidateQueries({ queryKey: getSessionsFindAllQueryKey() }),
+      queryClient.invalidateQueries({ queryKey: getReportsGetDashboardQueryKey() }),
       yc.apiId ? queryClient.invalidateQueries({ queryKey: getRequestsFindOneQueryKey(yc.apiId) }) : Promise.resolve(),
       classId ? queryClient.invalidateQueries({ queryKey: getClassesFindOneQueryKey(classId) }) : Promise.resolve(),
     ]);
@@ -218,7 +227,16 @@ function NoiDung({
       } catch (error) {
         const conflict = extractScheduleConflict(error);
         if (conflict) {
-          setLoi({ gio: formatScheduleConflictMessage(conflict) });
+          saveApiConflictContext({
+            conflict,
+            sourceLabel: `Lên lịch học thử cho yêu cầu ${yc.ma}`,
+            backHref: `/dieu-phoi/yeu-cau/${yc.ma}/hoc-thu`,
+            backLabel: `Về lịch học thử ${yc.ma}`,
+            giaSuTen: apiGs?.hoTen ?? gs?.ten,
+          });
+          setLoi({
+            gio: `${formatScheduleConflictMessage(conflict)} — Mở /dieu-phoi/lich-hoc/trung-lich để xem chi tiết S05.`,
+          });
         } else {
           setLoi({ gio: extractApiError(error, "Không lưu được lịch học thử.").message });
         }
@@ -275,7 +293,8 @@ function NoiDung({
   };
 
   const maBH = hocThu?.ma ?? "Buổi học thử mới";
-  const dangKhoa = isMockingEnabled ? !!lopDaTao : lopDaTao?.trangThai === "DANG_HOC";
+  const daMoLop = isMockingEnabled ? !!lopDaTao : lopDaTao?.trangThai === "DANG_HOC";
+  const dangKhoa = isManagerReadOnly || daMoLop;
 
   return (
     <div className="mx-auto flex max-w-[1180px] flex-col gap-6">
@@ -293,7 +312,7 @@ function NoiDung({
           {hocThu.deNghiDoiLich} — hãy điều chỉnh lịch bên dưới rồi lưu để gia đình xác nhận lại.
         </Notice>
       )}
-      {dangKhoa && (
+      {daMoLop && (
         <Notice tone="success" small title={`Đã mở lớp ${lopDaTao?.ma}`}>
           Yêu cầu đã chuyển thành lớp chính thức nên lịch học thử không chỉnh sửa nữa.{" "}
           <Link href={`/dieu-phoi/lop/${lopDaTao?.ma}`} className="font-semibold underline">Xem lớp {lopDaTao?.ma}</Link>
