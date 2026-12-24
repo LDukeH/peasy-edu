@@ -8134,7 +8134,7 @@
             "cookie": []
           }
         ],
-        "summary": "Danh sách lớp học chờ đánh giá gia sư trong kỳ hiện tại",
+        "summary": "Danh sách lớp học chờ đánh giá gia sư trong kỳ được đánh giá (tháng liền trước)",
         "tags": [
           "TutorReviews"
         ]
@@ -8167,7 +8167,7 @@
             }
           },
           "400": {
-            "description": "kyThang không phải kỳ hiện tại",
+            "description": "kyThang không phải kỳ được đánh giá (tháng liền trước)",
             "content": {
               "application/json": {
                 "schema": {
@@ -8212,7 +8212,7 @@
             "cookie": []
           }
         ],
-        "summary": "Gửi đánh giá gia sư cho kỳ tháng hiện tại",
+        "summary": "Gửi đánh giá gia sư cho kỳ được đánh giá (tháng liền trước)",
         "tags": [
           "TutorReviews"
         ]
@@ -8322,6 +8322,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TutorReviewDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu đầu vào không hợp lệ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }

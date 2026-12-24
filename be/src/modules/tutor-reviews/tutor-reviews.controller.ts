@@ -65,7 +65,7 @@ export class TutorReviewsController {
   @Get('pending')
   @Roles(VaiTro.PHU_HUYNH)
   @ApiOperation({
-    summary: 'Danh sách lớp học chờ đánh giá gia sư trong kỳ hiện tại',
+    summary: 'Danh sách lớp học chờ đánh giá gia sư trong kỳ được đánh giá (tháng liền trước)',
   })
   @ApiOkResponse({ type: PendingTutorReviewListDto })
   @ApiUnauthorizedResponse(CHUA_DANG_NHAP)
@@ -79,14 +79,14 @@ export class TutorReviewsController {
   @Post()
   @Roles(VaiTro.PHU_HUYNH)
   @ApiOperation({
-    summary: 'Gửi đánh giá gia sư cho kỳ tháng hiện tại',
+    summary: 'Gửi đánh giá gia sư cho kỳ được đánh giá (tháng liền trước)',
     description:
       'Chỉ được gửi khi có điểm danh CO_MAT trong kỳ cho lớp và gia sư đó. Mỗi tài khoản chỉ gửi được một đánh giá cho mỗi (lớp, gia sư, kỳ).',
   })
   @ApiCreatedResponse({ type: TutorReviewDto })
   @ApiBadRequestResponse({
     type: ErrorResponseDto,
-    description: 'kyThang không phải kỳ hiện tại',
+    description: 'kyThang không phải kỳ được đánh giá (tháng liền trước)',
   })
   @ApiUnauthorizedResponse(CHUA_DANG_NHAP)
   @ApiForbiddenResponse({
@@ -125,6 +125,10 @@ export class TutorReviewsController {
       'Chỉ được sửa trong vòng danh_gia_han_sua_ngay ngày kể từ lúc gửi (hạn tính inclusive).',
   })
   @ApiOkResponse({ type: TutorReviewDto })
+  @ApiBadRequestResponse({
+    type: ErrorResponseDto,
+    description: 'Dữ liệu đầu vào không hợp lệ',
+  })
   @ApiUnauthorizedResponse(CHUA_DANG_NHAP)
   @ApiForbiddenResponse({
     type: ErrorResponseDto,

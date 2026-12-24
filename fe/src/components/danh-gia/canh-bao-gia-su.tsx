@@ -46,8 +46,9 @@ export function KhungCanhBao({ giaSuId }: { giaSuId: number }) {
   const item = data?.items.find((w) => w.giaSuId === giaSuId);
 
   if (!item) {
+    if (!data) return null;
     return (
-      <p className="text-sm text-[#52677d]">Chưa có đánh giá trong 3 kỳ gần nhất.</p>
+      <p className="text-sm text-[#52677d]">Chưa có đánh giá trong {data.cacKy.length} kỳ gần nhất.</p>
     );
   }
 

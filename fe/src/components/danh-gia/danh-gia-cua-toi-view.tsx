@@ -312,14 +312,14 @@ export function DanhGiaCuaToiView() {
             mode="create"
             pending={modal.pending}
             kyThang={modal.kyThang}
-            onClose={() => setModal(null)}
+            onClose={handleSuccess}
             onSuccess={handleSuccess}
           />
         ) : (
           <DanhGiaModal
             mode="edit"
             review={modal.review}
-            onClose={() => setModal(null)}
+            onClose={handleSuccess}
             onSuccess={handleSuccess}
           />
         ))}

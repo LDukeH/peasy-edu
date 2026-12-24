@@ -91,9 +91,9 @@ describe('TutorReviewsService.findPending', () => {
     expect(call?.where?.ghiDanh?.hocVien).toEqual(hocVienCuaMinh(USER_PH.id));
     expect(call?.where?.buoiHoc?.trangThai).toBe('DA_DIEN_RA');
     expect(call?.where?.buoiHoc?.loai).toEqual({ in: ['THUONG', 'HOC_BU'] });
-    // khoangKyThang('2026-11')
-    expect(call?.where?.buoiHoc?.thoiGianBatDau?.gte).toBeDefined();
-    expect(call?.where?.buoiHoc?.thoiGianBatDau?.lt).toBeDefined();
+    // khoangKyThang('2026-11'): 2026-11-01 00:00 VN = 2026-10-31T17:00Z (tu), 2026-12-01 00:00 VN = 2026-11-30T17:00Z (den)
+    expect(call?.where?.buoiHoc?.thoiGianBatDau?.gte).toEqual(new Date('2026-10-31T17:00:00.000Z'));
+    expect(call?.where?.buoiHoc?.thoiGianBatDau?.lt).toEqual(new Date('2026-11-30T17:00:00.000Z'));
   });
 
   it('AC-01: hai buổi cùng lớp và gia sư → 1 dòng', async () => {
@@ -205,13 +205,15 @@ describe('TutorReviewsService.create', () => {
     stubDiemDanhCoMat(prisma);
     prisma.danhGiaGiaSu.findFirst.mockResolvedValue({ ma: 'DG00007' });
 
+    // Hoist createMock để kiểm tra args
+    const createMock = vi.fn().mockResolvedValue(BAN_GHI_TAO);
     // $transaction gọi callback và trả về bản ghi
     prisma.$transaction.mockImplementation(async (cb: (tx: unknown) => Promise<unknown>) => {
       const tx = {
         $executeRaw: vi.fn(),
         danhGiaGiaSu: {
           findFirst: vi.fn().mockResolvedValue({ ma: 'DG00007' }),
-          create: vi.fn().mockResolvedValue(BAN_GHI_TAO),
+          create: createMock,
         },
       };
       return cb(tx);
@@ -222,6 +224,21 @@ describe('TutorReviewsService.create', () => {
     // hanSua = BAY_GIO + 7 ngày
     const hanSuaExpected = new Date(BAY_GIO.getTime() + 7 * 24 * 60 * 60 * 1000);
     expect(ket.hanSua).toBe(hanSuaExpected.toISOString());
+    // F1a: kiểm tra args truyền vào create
+    const createArgs = createMock.mock.calls[0]?.[0];
+    expect(createArgs?.data?.ma).toBe('DG00008');
+    expect(createArgs?.data?.nguoiGuiTaiKhoanId).toBe(USER_PH.id);
+    expect(createArgs?.data?.thoiDiemGui).toBe(BAY_GIO);
+    // F1b: kiểm tra toàn bộ where truyền vào diemDanh.count
+    const countCall = prisma.diemDanh.count.mock.calls[0]?.[0];
+    expect(countCall?.where?.trangThai).toBe('CO_MAT');
+    expect(countCall?.where?.ghiDanh?.hocVien).toEqual(hocVienCuaMinh(USER_PH.id));
+    expect(countCall?.where?.buoiHoc?.trangThai).toBe('DA_DIEN_RA');
+    expect(countCall?.where?.buoiHoc?.loai).toEqual({ in: ['THUONG', 'HOC_BU'] });
+    expect(countCall?.where?.buoiHoc?.thoiGianBatDau?.gte).toEqual(new Date('2026-10-31T17:00:00.000Z'));
+    expect(countCall?.where?.buoiHoc?.thoiGianBatDau?.lt).toEqual(new Date('2026-11-30T17:00:00.000Z'));
+    expect(countCall?.where?.buoiHoc?.giaSuThucDayId).toBe(DTO_HOP_LE.giaSuId);
+    expect(countCall?.where?.lopHocId).toBe(DTO_HOP_LE.lopHocId);
   });
 
   it('AC-02: nhanXet toàn khoảng trắng → lưu null', async () => {
@@ -398,7 +415,7 @@ describe('TutorReviewsService.findMine', () => {
 
     const goiFindMany = prisma.danhGiaGiaSu.findMany.mock.calls[0]?.[0];
     expect(goiFindMany?.where?.nguoiGuiTaiKhoanId).toBe(USER_PH.id);
-    expect(goiFindMany?.orderBy?.thoiDiemGui).toBe('desc');
+    expect(goiFindMany?.orderBy).toEqual([{ thoiDiemGui: 'desc' }, { id: 'desc' }]);
     expect(goiFindMany?.skip).toBe(10); // (2-1)*10
     expect(goiFindMany?.take).toBe(10);
 
@@ -862,5 +879,6 @@ describe('TutorReviewsService.findWarnings', () => {
 
     expect(prisma.danhGiaGiaSu.create).not.toHaveBeenCalled();
     expect(prisma.danhGiaGiaSu.updateMany).not.toHaveBeenCalled();
+    expect(prisma.giaSu.findUnique).not.toHaveBeenCalled();
   });
 });

@@ -3,6 +3,7 @@ import {
   kyThangTaiVietNam,
   luiKyThang,
 } from '../../common/ngay-gio.js';
+import { soNguyenDuong } from '../../common/tham-so-nghiep-vu.js';
 
 export interface BonDiem {
   diemChuyenMon: number;
@@ -59,7 +60,7 @@ export function docThamSoGanCo(
     );
   }
   return {
-    soThang: dieu.soThang,
+    soThang: soNguyenDuong('gia_su_dieu_kien_gan_co.soThang', dieu.soThang),
     trungBinhDuoi: dieu.trungBinhDuoi,
     soDanhGiaKhongTotTu: dieu.soDanhGiaKhongTotTu,
     diemKhongTotToiDa: giaTriKhongTot,

@@ -76,6 +76,12 @@ describe('docThamSoGanCo', () => {
       ),
     ).toThrow(InternalServerErrorException);
   });
+
+  it('soThang = 0 → InternalServerErrorException', () => {
+    expect(() =>
+      docThamSoGanCo({ soThang: 0, trungBinhDuoi: 3.0, soDanhGiaKhongTotTu: 2 }, 2),
+    ).toThrow(InternalServerErrorException);
+  });
 });
 
 describe('tongHopDanhGia', () => {

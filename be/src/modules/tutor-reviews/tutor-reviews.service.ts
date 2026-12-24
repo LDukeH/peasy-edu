@@ -375,7 +375,7 @@ export class TutorReviewsService {
       this.prisma.danhGiaGiaSu.findMany({
         where,
         select: TUTOR_REVIEW_SELECT,
-        orderBy: { thoiDiemGui: 'desc' },
+        orderBy: [{ thoiDiemGui: 'desc' }, { id: 'desc' }],
         skip: (page - 1) * pageSize,
         take: pageSize,
       }),
