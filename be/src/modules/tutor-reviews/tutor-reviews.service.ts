@@ -1,0 +1,219 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+} from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
+import type { AuthUser } from '../../common/auth/auth-user.js';
+import { hocVienCuaMinh } from '../../common/auth/ownership.service.js';
+import { maTiepTheo, thuLaiKhiTrungMa } from '../../common/ma-nghiep-vu.js';
+import { khoangKyThang } from '../../common/ngay-gio.js';
+import { maLoiPrisma, truongBiTrung } from '../../common/prisma-errors.js';
+import {
+  docThamSo,
+  soNguyenDuong,
+} from '../../common/tham-so-nghiep-vu.js';
+import { PrismaService } from '../../prisma/prisma.service.js';
+import { kyDuocCham } from './quy-tac-danh-gia.js';
+import {
+  TUTOR_REVIEW_SELECT,
+  toTutorReviewDto,
+} from './tutor-review.mapper.js';
+import type { CreateTutorReviewDto } from './dto/save-tutor-review.dto.js';
+import type {
+  PendingTutorReviewDto,
+  PendingTutorReviewListDto,
+  TutorReviewDto,
+} from './dto/tutor-review.dto.js';
+
+/** Điều kiện DiemDanh cho findPending và create (chung). */
+function dieuKienDiemDanh(
+  taiKhoanId: number,
+  kyThang: string,
+  lopHocId?: number,
+  giaSuId?: number,
+): Prisma.DiemDanhWhereInput {
+  const { tu, den } = khoangKyThang(kyThang);
+  return {
+    trangThai: 'CO_MAT',
+    ghiDanh: { hocVien: hocVienCuaMinh(taiKhoanId) },
+    buoiHoc: {
+      trangThai: 'DA_DIEN_RA',
+      loai: { in: ['THUONG', 'HOC_BU'] },
+      thoiGianBatDau: { gte: tu, lt: den },
+      ...(giaSuId !== undefined && { giaSuThucDayId: giaSuId }),
+    },
+    ...(lopHocId !== undefined && { lopHocId }),
+  };
+}
+
+const MA_TIEN_TO_DANH_GIA = 'DG';
+const DO_RONG_MA = 5;
+
+@Injectable()
+export class TutorReviewsService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async findPending(
+    user: AuthUser,
+    bayGio: Date = new Date(),
+  ): Promise<PendingTutorReviewListDto> {
+    const kyThang = kyDuocCham(bayGio);
+
+    const diemDanhRecords = await this.prisma.diemDanh.findMany({
+      where: dieuKienDiemDanh(user.id, kyThang),
+      select: {
+        lopHocId: true,
+        ghiDanh: { select: { hocVien: { select: { hoTen: true } } } },
+        buoiHoc: {
+          select: {
+            giaSuThucDayId: true,
+            giaSuThucDay: { select: { hoTen: true } },
+            lopHoc: {
+              select: {
+                ma: true,
+                monHoc: { select: { ten: true } },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    // Gom nhóm theo (lopHocId, giaSuId)
+    type PairInfo = {
+      lopHocId: number;
+      maLop: string;
+      tenMon: string;
+      giaSuId: number;
+      tenGiaSu: string;
+      tenHocVien: Set<string>;
+    };
+    const pairsMap = new Map<string, PairInfo>();
+
+    for (const dd of diemDanhRecords) {
+      const giaSuId = dd.buoiHoc.giaSuThucDayId;
+      const key = `${dd.lopHocId}:${giaSuId}`;
+      if (!pairsMap.has(key)) {
+        pairsMap.set(key, {
+          lopHocId: dd.lopHocId,
+          maLop: dd.buoiHoc.lopHoc.ma,
+          tenMon: dd.buoiHoc.lopHoc.monHoc.ten,
+          giaSuId,
+          tenGiaSu: dd.buoiHoc.giaSuThucDay.hoTen,
+          tenHocVien: new Set(),
+        });
+      }
+      pairsMap.get(key)!.tenHocVien.add(dd.ghiDanh.hocVien.hoTen);
+    }
+
+    if (pairsMap.size === 0) {
+      return { kyThang, items: [] };
+    }
+
+    // Lấy các cặp đã có đánh giá trong kỳ này từ user này
+    const daDanhGia = await this.prisma.danhGiaGiaSu.findMany({
+      where: {
+        nguoiGuiTaiKhoanId: user.id,
+        kyThang,
+        lopHocId: { in: [...pairsMap.values()].map((p) => p.lopHocId) },
+      },
+      select: { lopHocId: true, giaSuId: true },
+    });
+
+    const daReviewKeys = new Set(
+      daDanhGia.map((r) => `${r.lopHocId}:${r.giaSuId}`),
+    );
+
+    const items: PendingTutorReviewDto[] = [...pairsMap.entries()]
+      .filter(([key]) => !daReviewKeys.has(key))
+      .map(([, pair]) => ({
+        lopHocId: pair.lopHocId,
+        maLop: pair.maLop,
+        tenMon: pair.tenMon,
+        giaSuId: pair.giaSuId,
+        tenGiaSu: pair.tenGiaSu,
+        tenHocVien: [...pair.tenHocVien].sort(),
+      }));
+
+    return { kyThang, items };
+  }
+
+  async create(
+    user: AuthUser,
+    dto: CreateTutorReviewDto,
+    bayGio: Date = new Date(),
+  ): Promise<TutorReviewDto> {
+    // AC-04: kiểm tra kỳ hợp lệ
+    const kyHienTai = kyDuocCham(bayGio);
+    if (dto.kyThang !== kyHienTai) {
+      throw new BadRequestException(
+        `Kỳ được chấm hiện tại là ${kyHienTai}, không thể gửi đánh giá cho kỳ ${dto.kyThang}`,
+      );
+    }
+
+    // AC-04: kiểm tra có điểm danh hợp lệ
+    const coDiemDanh = await this.prisma.diemDanh.count({
+      where: dieuKienDiemDanh(user.id, dto.kyThang, dto.lopHocId, dto.giaSuId),
+    });
+    if (!coDiemDanh) {
+      throw new ForbiddenException(
+        'Không có điểm danh hợp lệ cho lớp học và gia sư này trong kỳ',
+      );
+    }
+
+    // Đọc hanSuaNgay từ tham số nghiệp vụ
+    const thamSo = await docThamSo(this.prisma, ['danh_gia_han_sua_ngay'] as const);
+    const hanSuaNgay = soNguyenDuong('danh_gia_han_sua_ngay', thamSo.danh_gia_han_sua_ngay);
+
+    try {
+      const created = await thuLaiKhiTrungMa(() =>
+        this.prisma.$transaction(async (tx) => {
+          // Khóa tuần tự các request gửi song song từ cùng một tài khoản
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(${user.id})`;
+
+          const moiNhat = await tx.danhGiaGiaSu.findFirst({
+            where: { ma: { startsWith: MA_TIEN_TO_DANH_GIA } },
+            orderBy: { ma: 'desc' },
+            select: { ma: true },
+          });
+          const ma = maTiepTheo(
+            MA_TIEN_TO_DANH_GIA,
+            DO_RONG_MA,
+            moiNhat ? [moiNhat.ma] : [],
+          );
+
+          return tx.danhGiaGiaSu.create({
+            data: {
+              ma,
+              lopHocId: dto.lopHocId,
+              giaSuId: dto.giaSuId,
+              nguoiGuiTaiKhoanId: user.id,
+              kyThang: dto.kyThang,
+              diemChuyenMon: dto.diemChuyenMon,
+              diemPhuongPhap: dto.diemPhuongPhap,
+              diemDungGio: dto.diemDungGio,
+              diemThaiDo: dto.diemThaiDo,
+              nhanXet: dto.nhanXet?.trim() || null,
+              thoiDiemGui: bayGio,
+            },
+            select: TUTOR_REVIEW_SELECT,
+          });
+        }),
+      );
+
+      return toTutorReviewDto(created, hanSuaNgay);
+    } catch (error) {
+      if (
+        maLoiPrisma(error) === 'P2002' &&
+        !truongBiTrung(error).includes('ma')
+      ) {
+        throw new ConflictException(
+          'Đánh giá cho lớp học và gia sư này trong kỳ đã được gửi',
+        );
+      }
+      throw error;
+    }
+  }
+}

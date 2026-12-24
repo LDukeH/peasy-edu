@@ -4,9 +4,6 @@ import {
   luiKyThang,
 } from '../../common/ngay-gio.js';
 
-export { luiKyThang };
-export { khoangKyThang } from '../../common/ngay-gio.js';
-
 export interface BonDiem {
   diemChuyenMon: number;
   diemPhuongPhap: number;

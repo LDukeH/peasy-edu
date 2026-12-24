@@ -1,0 +1,85 @@
+import { Body, Controller, Get, Post } from '@nestjs/common';
+import {
+  ApiBadRequestResponse,
+  ApiCookieAuth,
+  ApiCreatedResponse,
+  ApiForbiddenResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+  ApiUnauthorizedResponse,
+  ApiConflictResponse,
+} from '@nestjs/swagger';
+import type { AuthUser } from '../../common/auth/auth-user.js';
+import { CurrentUser, Roles } from '../../common/auth/auth.decorators.js';
+import { ErrorResponseDto } from '../../common/dto/error-response.dto.js';
+import { VaiTro } from '../../common/enums/tai-khoan.enum.js';
+import { TutorReviewsService } from './tutor-reviews.service.js';
+import { CreateTutorReviewDto } from './dto/save-tutor-review.dto.js';
+import {
+  PendingTutorReviewListDto,
+  TutorReviewDto,
+} from './dto/tutor-review.dto.js';
+
+const CHUA_DANG_NHAP = {
+  type: ErrorResponseDto,
+  description: 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn',
+};
+
+const KHONG_CO_QUYEN = {
+  type: ErrorResponseDto,
+  description: 'Bạn không có quyền thực hiện thao tác này',
+};
+
+/**
+ * Đánh giá gia sư hằng tháng.
+ * Mọi route bắt buộc đăng nhập JWT Cookie Auth.
+ */
+@ApiTags('TutorReviews')
+@ApiCookieAuth()
+@Controller('tutor-reviews')
+export class TutorReviewsController {
+  constructor(private readonly service: TutorReviewsService) {}
+
+  @Get('pending')
+  @Roles(VaiTro.PHU_HUYNH)
+  @ApiOperation({
+    summary: 'Danh sách lớp học chờ đánh giá gia sư trong kỳ hiện tại',
+  })
+  @ApiOkResponse({ type: PendingTutorReviewListDto })
+  @ApiUnauthorizedResponse(CHUA_DANG_NHAP)
+  @ApiForbiddenResponse(KHONG_CO_QUYEN)
+  findPending(
+    @CurrentUser() user: AuthUser,
+  ): Promise<PendingTutorReviewListDto> {
+    return this.service.findPending(user);
+  }
+
+  @Post()
+  @Roles(VaiTro.PHU_HUYNH)
+  @ApiOperation({
+    summary: 'Gửi đánh giá gia sư cho kỳ tháng hiện tại',
+    description:
+      'Chỉ được gửi khi có điểm danh CO_MAT trong kỳ cho lớp và gia sư đó. Mỗi tài khoản chỉ gửi được một đánh giá cho mỗi (lớp, gia sư, kỳ).',
+  })
+  @ApiCreatedResponse({ type: TutorReviewDto })
+  @ApiBadRequestResponse({
+    type: ErrorResponseDto,
+    description: 'kyThang không phải kỳ hiện tại',
+  })
+  @ApiUnauthorizedResponse(CHUA_DANG_NHAP)
+  @ApiForbiddenResponse({
+    type: ErrorResponseDto,
+    description: 'Không có điểm danh hợp lệ hoặc sai vai trò',
+  })
+  @ApiConflictResponse({
+    type: ErrorResponseDto,
+    description: 'Đánh giá cho cặp (lớp, gia sư, kỳ) này đã tồn tại',
+  })
+  create(
+    @Body() dto: CreateTutorReviewDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<TutorReviewDto> {
+    return this.service.create(user, dto);
+  }
+}
