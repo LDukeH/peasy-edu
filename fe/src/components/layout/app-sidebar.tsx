@@ -23,6 +23,7 @@ import {
   Receipt,
   Search,
   SlidersHorizontal,
+  Star,
   User,
   UserCog,
   Users,
@@ -80,6 +81,7 @@ const PORTAL_NAV: Record<PortalVariant, { ariaLabel: string; groups: NavGroup[] 
           { label: "Chọn gia sư", href: "/gia-dinh/chon-gia-su", icon: Users },
           { label: "Lịch & báo nghỉ", href: "/gia-dinh/bao-nghi", icon: CalendarDays },
           { label: "Học phí", href: "/gia-dinh/hoc-phi", icon: Receipt },
+          { label: "Đánh giá gia sư", href: "/gia-dinh/danh-gia", icon: Star },
         ],
       },
       {
