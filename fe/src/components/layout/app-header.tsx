@@ -102,6 +102,12 @@ function buildBreadcrumbs(pathname: string): BreadcrumbItem[] {
       { label: "Tạo lớp" },
     ];
   }
+  if (/^\/dieu-phoi\/lop\/[^/]+\/doi-gia-su$/.test(pathname)) {
+    return [
+      { label: "Điều phối", href: "/dieu-phoi" },
+      { label: "Đổi gia sư" },
+    ];
+  }
   const matchLop = pathname.match(/^\/dieu-phoi\/lop\/([^/]+)$/);
   if (matchLop) {
     const ma = decodeURIComponent(matchLop[1]!);

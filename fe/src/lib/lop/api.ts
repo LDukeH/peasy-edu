@@ -88,9 +88,9 @@ export function mapSessionSummaryToBuoiHoc(
   const trangThai: BuoiHoc["trangThai"] =
     s.trangThai === TrangThaiBuoiHoc.DA_DIEN_RA
       ? "DA_HOC"
-      : s.trangThai === TrangThaiBuoiHoc.HUY
-        ? "HUY"
-        : "SAP_TOI";
+      : s.trangThai === TrangThaiBuoiHoc.CHUA_DIEN_RA
+        ? "SAP_TOI"
+        : s.trangThai;
   return {
     ma: s.ma,
     lopMa,
@@ -174,6 +174,7 @@ export function mapClassDetailToLop(c: ClassDetailDto): LopApiRecord {
     apiId: c.id,
     yeuCauApiId: c.yeuCauId,
     giaSuApiId: tutor?.id,
+    doiGiaSu: c.phanCongSapToi ? { ten: c.phanCongSapToi.giaSu.hoTen, ngay: c.phanCongSapToi.hieuLucTuNgay } : undefined,
     soBuoiMoiTuan: c.soBuoiMoiTuan,
     ma: c.ma,
     ten: `${c.monHoc.ten} ${c.khoiLop}${student ? ` · ${student.hoTen}` : ""}`,
@@ -326,6 +327,8 @@ export function useLopDetailByMa(ma: string) {
   return {
     lop,
     rawDetail: detailQ.data ?? null,
+    error: enabled ? searchQ.error ?? detailQ.error : null,
+    retry: () => classId > 0 ? detailQ.refetch() : searchQ.refetch(),
     trialSession,
     isLoading: enabled && (searchQ.isLoading || (classId > 0 && detailQ.isLoading)),
   };

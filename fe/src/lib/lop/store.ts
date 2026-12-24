@@ -20,7 +20,6 @@ import {
 import {
   SO_NGAY_SINH_BUOI,
   congPhut,
-  khungGio,
   lichDai,
   maBuoi,
   maGiaSu,
@@ -134,6 +133,7 @@ function patchHocThu(yeuCauMa: string, fn: (h: HocThuRecord) => HocThuRecord) {
  *   kiểm tra trùng lịch S05 (409) và trả `canhBao` đệm di chuyển < 30 phút. Yêu cầu giữ nguyên DANG_HOC_THU.
  */
 export function luuLichHocThu(yc: YeuCauRecord, input: HocThuInput, _by: string): HocThuRecord {
+  void _by; // Tương thích với chữ ký của luồng học thử mẫu.
   const stamp = fmtDateTime(new Date());
   const cu = state.hocThu.find((h) => h.yeuCauMa === yc.ma);
   const doiLich = !!cu && (cu.ngay !== input.ngay || cu.gioBd !== input.gioBd || cu.gioKt !== input.gioKt || cu.diaDiem !== input.diaDiem);
@@ -374,4 +374,10 @@ export function kiemTraVaLuuDeXuat(daSua: BuoiDeXuat): LuuDeXuatResult {
 /** Bỏ ngữ cảnh S05 (bấm "Quay lại" mà không lưu). */
 export function huyTrungLich() {
   if (state.trungLich) commit({ ...state, trungLich: null });
+}
+
+// Chỉ dùng bởi bản demo, không đồng bộ bản ghi mẫu lên máy chủ.
+export function capNhatDoiGiaSuMau(ma: string, patch: Pick<LopRecord, 'doiGiaSu' | 'luaChonGiaSu'>) {
+  ensureLoaded();
+  commit({ ...state, lop: state.lop.map(l => l.ma === ma ? { ...l, ...patch } : l) });
 }
