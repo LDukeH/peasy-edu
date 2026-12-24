@@ -52,7 +52,7 @@ describe('CreateTutorReviewDto', () => {
   });
 
   it.each(['2026-13', '2026-00', '202-11', '2026-1', '11-2026', '2026-11-01'])(
-    'lỗi kyThang sai định dạng %s',
+    'AC-02: lỗi kyThang sai định dạng %s',
     async (kyThang) => {
       expect(
         await loi(CreateTutorReviewDto, { ...DTO_HOP_LE, kyThang }),

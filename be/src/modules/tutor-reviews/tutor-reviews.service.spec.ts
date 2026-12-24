@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { AuthUser } from '../../common/auth/auth-user.js';
+import { hocVienCuaMinh } from '../../common/auth/ownership.service.js';
 import { VaiTro } from '../../common/enums/tai-khoan.enum.js';
 import { TutorReviewsService } from './tutor-reviews.service.js';
 
@@ -79,7 +80,7 @@ describe('TutorReviewsService.findPending', () => {
 
     const call = prisma.diemDanh.findMany.mock.calls[0]?.[0];
     expect(call?.where?.trangThai).toBe('CO_MAT');
-    expect(call?.where?.ghiDanh?.hocVien).toBeDefined();
+    expect(call?.where?.ghiDanh?.hocVien).toEqual(hocVienCuaMinh(USER_PH.id));
     expect(call?.where?.buoiHoc?.trangThai).toBe('DA_DIEN_RA');
     expect(call?.where?.buoiHoc?.loai).toEqual({ in: ['THUONG', 'HOC_BU'] });
     // khoangKyThang('2026-11')
@@ -240,25 +241,73 @@ describe('TutorReviewsService.create', () => {
     expect(nhanXetLuu).toBeNull();
   });
 
-  it('AC-03: đã có bản ghi cùng khóa → ConflictException', async () => {
+  it('AC-03: bản ghi cùng khóa tồn tại trước → ConflictException, create gọi đúng một lần', async () => {
     const prisma = taoMock();
     const service = taoService(prisma);
     stubThamSo(prisma);
     stubDiemDanhCoMat(prisma);
-    prisma.$transaction.mockImplementation(async (_cb: (tx: unknown) => Promise<unknown>) => {
-      const p2002 = new Prisma.PrismaClientKnownRequestError('Unique constraint', {
-        code: 'P2002',
-        clientVersion: '6',
-        meta: {
-          target: ['nguoiGuiTaiKhoanId', 'lopHocId', 'giaSuId', 'kyThang'],
+
+    const p2002Composite = new Prisma.PrismaClientKnownRequestError('Unique constraint', {
+      code: 'P2002',
+      clientVersion: '6',
+      meta: { target: ['nguoiGuiTaiKhoanId', 'lopHocId', 'giaSuId', 'kyThang'] },
+    });
+    const createMock = vi.fn().mockRejectedValue(p2002Composite);
+
+    prisma.$transaction.mockImplementation(async (cb: (tx: unknown) => Promise<unknown>) => {
+      const tx = {
+        $executeRaw: vi.fn(),
+        danhGiaGiaSu: {
+          findFirst: vi.fn().mockResolvedValue({ ma: 'DG00007' }),
+          create: createMock,
         },
-      });
-      throw p2002;
+      };
+      return cb(tx);
     });
 
     await expect(service.create(USER_PH, DTO_HOP_LE, BAY_GIO)).rejects.toBeInstanceOf(
       ConflictException,
     );
+    expect(createMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('AC-03: hai yêu cầu đồng thời → 1 thành công, 1 ConflictException', async () => {
+    const prisma = taoMock();
+    const service = taoService(prisma);
+    stubThamSo(prisma);
+    stubDiemDanhCoMat(prisma);
+
+    const p2002Composite = new Prisma.PrismaClientKnownRequestError('Unique constraint', {
+      code: 'P2002',
+      clientVersion: '6',
+      meta: { target: ['nguoiGuiTaiKhoanId', 'lopHocId', 'giaSuId', 'kyThang'] },
+    });
+    const createMock = vi.fn()
+      .mockResolvedValueOnce(BAN_GHI_TAO)
+      .mockRejectedValueOnce(p2002Composite);
+
+    prisma.$transaction.mockImplementation(async (cb: (tx: unknown) => Promise<unknown>) => {
+      const tx = {
+        $executeRaw: vi.fn(),
+        danhGiaGiaSu: {
+          findFirst: vi.fn().mockResolvedValue({ ma: 'DG00007' }),
+          create: createMock,
+        },
+      };
+      return cb(tx);
+    });
+
+    const results = await Promise.allSettled([
+      service.create(USER_PH, DTO_HOP_LE, BAY_GIO),
+      service.create(USER_PH, DTO_HOP_LE, BAY_GIO),
+    ]);
+
+    const fulfilled = results.filter((r) => r.status === 'fulfilled');
+    const rejected = results.filter(
+      (r) => r.status === 'rejected' && r.reason instanceof ConflictException,
+    );
+    expect(fulfilled).toHaveLength(1);
+    expect(rejected).toHaveLength(1);
   });
 
   it('AC-04: không có điểm danh hợp lệ → ForbiddenException', async () => {
