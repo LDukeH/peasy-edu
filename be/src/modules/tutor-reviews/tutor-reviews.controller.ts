@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
   Param,
   ParseIntPipe,
   Patch,
@@ -30,6 +31,7 @@ import {
   CreateTutorReviewDto,
   UpdateTutorReviewDto,
 } from './dto/save-tutor-review.dto.js';
+import { RespondTutorReviewDto } from './dto/respond-tutor-review.dto.js';
 import {
   PendingTutorReviewListDto,
   TutorReviewDto,
@@ -138,5 +140,51 @@ export class TutorReviewsController {
     @CurrentUser() user: AuthUser,
   ): Promise<TutorReviewDto> {
     return this.service.update(user, id, dto);
+  }
+
+  @Get('received')
+  @Roles(VaiTro.GIA_SU)
+  @ApiOperation({ summary: 'Danh sách đánh giá gia sư nhận được' })
+  @ApiOkResponse({ type: TutorReviewListDto })
+  @ApiUnauthorizedResponse(CHUA_DANG_NHAP)
+  @ApiForbiddenResponse(KHONG_CO_QUYEN)
+  @ApiNotFoundResponse({
+    type: ErrorResponseDto,
+    description: 'Tài khoản chưa liên kết hồ sơ gia sư',
+  })
+  findReceived(
+    @Query() query: PaginationQueryDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<TutorReviewListDto> {
+    return this.service.findReceived(user, query);
+  }
+
+  @Post(':id/response')
+  @Roles(VaiTro.GIA_SU)
+  @HttpCode(201)
+  @ApiOperation({
+    summary: 'Gia sư phản hồi đánh giá (một lần)',
+    description: 'Chỉ được phản hồi một lần; lần thứ hai trả 409.',
+  })
+  @ApiCreatedResponse({ type: TutorReviewDto })
+  @ApiUnauthorizedResponse(CHUA_DANG_NHAP)
+  @ApiForbiddenResponse({
+    type: ErrorResponseDto,
+    description: 'Không phải gia sư của đánh giá này hoặc sai vai trò',
+  })
+  @ApiNotFoundResponse({
+    type: ErrorResponseDto,
+    description: 'Không tìm thấy đánh giá hoặc tài khoản chưa liên kết hồ sơ gia sư',
+  })
+  @ApiConflictResponse({
+    type: ErrorResponseDto,
+    description: 'Đánh giá này đã được phản hồi',
+  })
+  respond(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: RespondTutorReviewDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<TutorReviewDto> {
+    return this.service.respond(user, id, dto);
   }
 }

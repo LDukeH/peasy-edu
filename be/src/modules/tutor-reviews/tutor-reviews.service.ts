@@ -27,6 +27,7 @@ import type {
   CreateTutorReviewDto,
   UpdateTutorReviewDto,
 } from './dto/save-tutor-review.dto.js';
+import type { RespondTutorReviewDto } from './dto/respond-tutor-review.dto.js';
 import type {
   PendingTutorReviewDto,
   PendingTutorReviewListDto,
@@ -178,9 +179,7 @@ export class TutorReviewsService {
       );
     }
 
-    // Đọc hanSuaNgay từ tham số nghiệp vụ
-    const thamSo = await docThamSo(this.prisma, ['danh_gia_han_sua_ngay'] as const);
-    const hanSuaNgay = soNguyenDuong('danh_gia_han_sua_ngay', thamSo.danh_gia_han_sua_ngay);
+    const hanSuaNgay = await this.docHanSuaNgay();
 
     try {
       const created = await thuLaiKhiTrungMa(() =>
@@ -236,12 +235,82 @@ export class TutorReviewsService {
     user: AuthUser,
     query: PaginationQueryDto,
   ): Promise<TutorReviewListDto> {
-    const thamSo = await docThamSo(this.prisma, ['danh_gia_han_sua_ngay'] as const);
-    const hanSuaNgay = soNguyenDuong('danh_gia_han_sua_ngay', thamSo.danh_gia_han_sua_ngay);
+    const hanSuaNgay = await this.docHanSuaNgay();
+    return this.danhSachDanhGia({ nguoiGuiTaiKhoanId: user.id }, query, hanSuaNgay);
+  }
 
+  async findReceived(
+    user: AuthUser,
+    query: PaginationQueryDto,
+  ): Promise<TutorReviewListDto> {
+    const giaSu = await this.prisma.giaSu.findUnique({
+      where: { taiKhoanId: user.id },
+      select: { id: true },
+    });
+    if (!giaSu) {
+      throw new NotFoundException('Tài khoản chưa liên kết hồ sơ gia sư');
+    }
+    const hanSuaNgay = await this.docHanSuaNgay();
+    return this.danhSachDanhGia({ giaSuId: giaSu.id }, query, hanSuaNgay);
+  }
+
+  async respond(
+    user: AuthUser,
+    id: number,
+    dto: RespondTutorReviewDto,
+    bayGio: Date = new Date(),
+  ): Promise<TutorReviewDto> {
+    const hanSuaNgay = await this.docHanSuaNgay();
+
+    const giaSu = await this.prisma.giaSu.findUnique({
+      where: { taiKhoanId: user.id },
+      select: { id: true },
+    });
+    if (!giaSu) {
+      throw new NotFoundException('Tài khoản chưa liên kết hồ sơ gia sư');
+    }
+
+    const banGhi = await this.prisma.danhGiaGiaSu.findFirst({
+      where: { id },
+      select: { id: true, giaSuId: true },
+    });
+    if (!banGhi) {
+      throw new NotFoundException(`Không tìm thấy đánh giá #${id}`);
+    }
+
+    if (banGhi.giaSuId !== giaSu.id) {
+      throw new ForbiddenException('Bạn không có quyền phản hồi đánh giá này');
+    }
+
+    const { count } = await this.prisma.danhGiaGiaSu.updateMany({
+      where: { id, giaSuId: giaSu.id, phanHoi: null },
+      data: { phanHoi: dto.phanHoi, thoiDiemPhanHoi: bayGio },
+    });
+    if (count === 0) {
+      throw new ConflictException('Đánh giá này đã được phản hồi');
+    }
+
+    const updated = await this.prisma.danhGiaGiaSu.findFirst({
+      where: { id },
+      select: TUTOR_REVIEW_SELECT,
+    });
+    return toTutorReviewDto(updated!, hanSuaNgay);
+  }
+
+  /** Đọc hanSuaNgay từ tham số nghiệp vụ. */
+  private async docHanSuaNgay(): Promise<number> {
+    const thamSo = await docThamSo(this.prisma, ['danh_gia_han_sua_ngay'] as const);
+    return soNguyenDuong('danh_gia_han_sua_ngay', thamSo.danh_gia_han_sua_ngay);
+  }
+
+  /** Truy vấn danh sách đánh giá có phân trang, dùng chung cho findMine và findReceived. */
+  private async danhSachDanhGia(
+    where: Prisma.DanhGiaGiaSuWhereInput,
+    query: PaginationQueryDto,
+    hanSuaNgay: number,
+  ): Promise<TutorReviewListDto> {
     const page = query.page ?? 1;
     const pageSize = query.pageSize ?? 20;
-    const where = { nguoiGuiTaiKhoanId: user.id };
 
     const [items, total] = await Promise.all([
       this.prisma.danhGiaGiaSu.findMany({
@@ -268,8 +337,7 @@ export class TutorReviewsService {
     dto: UpdateTutorReviewDto,
     bayGio: Date = new Date(),
   ): Promise<TutorReviewDto> {
-    const thamSo = await docThamSo(this.prisma, ['danh_gia_han_sua_ngay'] as const);
-    const hanSuaNgay = soNguyenDuong('danh_gia_han_sua_ngay', thamSo.danh_gia_han_sua_ngay);
+    const hanSuaNgay = await this.docHanSuaNgay();
 
     const nhanXetMoi = dto.nhanXet?.trim() || null;
 

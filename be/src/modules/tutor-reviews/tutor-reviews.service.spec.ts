@@ -18,6 +18,9 @@ const USER_PH: AuthUser = { id: 10, vaiTro: VaiTro.PHU_HUYNH };
 /** Tạo Prisma mock tối giản – chỉ những method dùng trong service. */
 function taoMock() {
   return {
+    giaSu: {
+      findUnique: vi.fn(),
+    },
     diemDanh: {
       findMany: vi.fn(),
       count: vi.fn(),
@@ -27,6 +30,7 @@ function taoMock() {
       findFirst: vi.fn(),
       create: vi.fn(),
       count: vi.fn(),
+      updateMany: vi.fn(),
     },
     thamSoNghiepVu: {
       findMany: vi.fn(),
@@ -373,7 +377,7 @@ function taoTxMock(banGhi: typeof BAN_GHI_CU | null = BAN_GHI_CU) {
     danhGiaGiaSu: {
       findFirst: vi.fn().mockResolvedValue(banGhi),
       update: vi.fn().mockImplementation(({ data }: { data: Record<string, unknown> }) =>
-        Promise.resolve({ ...BAN_GHI_CU, ...data }),
+        Promise.resolve({ ...banGhi, ...data }),
       ),
     },
     nhatKyThayDoi: { createMany: vi.fn() },
@@ -543,9 +547,175 @@ describe('TutorReviewsService.update', () => {
     prisma.$transaction.mockImplementation(async (cb: (t: typeof tx) => Promise<unknown>) => cb(tx));
 
     const ket = await service.update(USER_PH, BAN_GHI_CU.id, DTO_DOI_DIEM, BAY_GIO);
-    expect(ket).toBeDefined();
+    expect(ket.phanHoi).toBe('Cảm ơn phụ huynh');
     // phanHoi không bị ghi vào update call
     const updateData = tx.danhGiaGiaSu.update.mock.calls[0]?.[0]?.data;
     expect(updateData?.phanHoi).toBeUndefined();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// T4: findReceived & respond
+// ---------------------------------------------------------------------------
+
+const USER_GS: AuthUser = { id: 20, vaiTro: VaiTro.GIA_SU };
+const GIA_SU_ID = 3;
+
+/** Stub hồ sơ gia sư hợp lệ: giaSu.findUnique trả về { id: GIA_SU_ID }. */
+function stubGiaSuCoHoSo(prisma: ReturnType<typeof taoMock>) {
+  prisma.giaSu.findUnique.mockResolvedValue({ id: GIA_SU_ID });
+}
+
+const BAN_GHI_CO_PHAN_HOI = {
+  ...BAN_GHI_TAO,
+  phanHoi: 'Cảm ơn phụ huynh đã đánh giá',
+  thoiDiemPhanHoi: new Date('2026-12-25T08:00:00Z'),
+};
+
+describe('TutorReviewsService.findReceived', () => {
+  it('AC-06: lọc theo giaSuId tra từ tài khoản, không dùng id do client cung cấp', async () => {
+    const prisma = taoMock();
+    const service = taoService(prisma);
+    stubThamSo(prisma);
+    stubGiaSuCoHoSo(prisma);
+    prisma.danhGiaGiaSu.count.mockResolvedValue(0);
+    prisma.danhGiaGiaSu.findMany.mockResolvedValue([]);
+
+    await service.findReceived(USER_GS, {});
+
+    // giaSu.findUnique phải được gọi với taiKhoanId = user.id
+    expect(prisma.giaSu.findUnique).toHaveBeenCalledWith({
+      where: { taiKhoanId: USER_GS.id },
+      select: { id: true },
+    });
+
+    const goiFindMany = prisma.danhGiaGiaSu.findMany.mock.calls[0]?.[0];
+    expect(goiFindMany?.where?.giaSuId).toBe(GIA_SU_ID);
+    // nguoiGuiTaiKhoanId không được có trong where
+    expect(goiFindMany?.where?.nguoiGuiTaiKhoanId).toBeUndefined();
+  });
+
+  it('AC-06: tài khoản chưa có hồ sơ gia sư → NotFoundException', async () => {
+    const prisma = taoMock();
+    const service = taoService(prisma);
+    stubThamSo(prisma);
+    prisma.giaSu.findUnique.mockResolvedValue(null);
+
+    await expect(service.findReceived(USER_GS, {})).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('AC-06: kết quả trả cho gia sư không có khóa nguoiGuiTaiKhoanId', async () => {
+    const prisma = taoMock();
+    const service = taoService(prisma);
+    stubThamSo(prisma);
+    stubGiaSuCoHoSo(prisma);
+    prisma.danhGiaGiaSu.count.mockResolvedValue(1);
+    prisma.danhGiaGiaSu.findMany.mockResolvedValue([BAN_GHI_TAO]);
+
+    const ket = await service.findReceived(USER_GS, {});
+    expect(ket.items).toHaveLength(1);
+    expect(Object.keys(ket.items[0])).not.toContain('nguoiGuiTaiKhoanId');
+    expect(Object.keys(ket.items[0])).not.toContain('nguoiGui');
+  });
+});
+
+describe('TutorReviewsService.respond', () => {
+  const DTO_PHAN_HOI = { phanHoi: 'Cảm ơn phụ huynh đã đánh giá' };
+
+  it('AC-07: phản hồi lần đầu → updateMany với { id, giaSuId, phanHoi: null }, lưu thoiDiemPhanHoi', async () => {
+    const prisma = taoMock();
+    const service = taoService(prisma);
+    stubThamSo(prisma);
+    stubGiaSuCoHoSo(prisma);
+    // findFirst gọi 2 lần: lần 1 kiểm tra tồn tại, lần 2 lấy bản ghi đã cập nhật
+    prisma.danhGiaGiaSu.findFirst
+      .mockResolvedValueOnce({ id: BAN_GHI_TAO.id, giaSuId: GIA_SU_ID })
+      .mockResolvedValueOnce(BAN_GHI_CO_PHAN_HOI);
+    prisma.danhGiaGiaSu.updateMany.mockResolvedValue({ count: 1 });
+
+    await service.respond(USER_GS, BAN_GHI_TAO.id, DTO_PHAN_HOI, BAY_GIO);
+
+    const updateManyCall = prisma.danhGiaGiaSu.updateMany.mock.calls[0]?.[0];
+    expect(updateManyCall?.where?.id).toBe(BAN_GHI_TAO.id);
+    expect(updateManyCall?.where?.giaSuId).toBe(GIA_SU_ID);
+    expect(updateManyCall?.where?.phanHoi).toBeNull();
+    expect(updateManyCall?.data?.thoiDiemPhanHoi).toEqual(BAY_GIO);
+  });
+
+  it('AC-07: kết quả trả về có phanHoi và thoiDiemPhanHoi đã lưu', async () => {
+    const prisma = taoMock();
+    const service = taoService(prisma);
+    stubThamSo(prisma);
+    stubGiaSuCoHoSo(prisma);
+    prisma.danhGiaGiaSu.findFirst
+      .mockResolvedValueOnce({ id: BAN_GHI_TAO.id, giaSuId: GIA_SU_ID })
+      .mockResolvedValueOnce(BAN_GHI_CO_PHAN_HOI);
+    prisma.danhGiaGiaSu.updateMany.mockResolvedValue({ count: 1 });
+
+    const ket = await service.respond(USER_GS, BAN_GHI_TAO.id, DTO_PHAN_HOI, BAY_GIO);
+    expect(ket.phanHoi).toBe(BAN_GHI_CO_PHAN_HOI.phanHoi);
+    expect(ket.thoiDiemPhanHoi).toBe(BAN_GHI_CO_PHAN_HOI.thoiDiemPhanHoi.toISOString());
+  });
+
+  it('AC-07: updateMany trả count = 0 → ConflictException', async () => {
+    const prisma = taoMock();
+    const service = taoService(prisma);
+    stubThamSo(prisma);
+    stubGiaSuCoHoSo(prisma);
+    prisma.danhGiaGiaSu.findFirst.mockResolvedValueOnce({ id: BAN_GHI_TAO.id, giaSuId: GIA_SU_ID });
+    prisma.danhGiaGiaSu.updateMany.mockResolvedValue({ count: 0 });
+
+    await expect(
+      service.respond(USER_GS, BAN_GHI_TAO.id, DTO_PHAN_HOI, BAY_GIO),
+    ).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('AC-06: tài khoản chưa có hồ sơ gia sư → NotFoundException', async () => {
+    const prisma = taoMock();
+    const service = taoService(prisma);
+    stubThamSo(prisma);
+    prisma.giaSu.findUnique.mockResolvedValue(null);
+
+    await expect(
+      service.respond(USER_GS, BAN_GHI_TAO.id, DTO_PHAN_HOI, BAY_GIO),
+    ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('AC-06: id đánh giá không có → NotFoundException', async () => {
+    const prisma = taoMock();
+    const service = taoService(prisma);
+    stubThamSo(prisma);
+    stubGiaSuCoHoSo(prisma);
+    prisma.danhGiaGiaSu.findFirst.mockResolvedValueOnce(null);
+
+    await expect(
+      service.respond(USER_GS, 9999, DTO_PHAN_HOI, BAY_GIO),
+    ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('AC-06: đánh giá của gia sư khác → ForbiddenException', async () => {
+    const prisma = taoMock();
+    const service = taoService(prisma);
+    stubThamSo(prisma);
+    stubGiaSuCoHoSo(prisma);
+    // giaSuId trong bản ghi khác với GIA_SU_ID
+    prisma.danhGiaGiaSu.findFirst.mockResolvedValueOnce({ id: BAN_GHI_TAO.id, giaSuId: 999 });
+
+    await expect(
+      service.respond(USER_GS, BAN_GHI_TAO.id, DTO_PHAN_HOI, BAY_GIO),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(prisma.danhGiaGiaSu.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('AC-07: findMine của người gửi trả đúng phanHoi và thoiDiemPhanHoi', async () => {
+    const prisma = taoMock();
+    const service = taoService(prisma);
+    stubThamSo(prisma);
+    prisma.danhGiaGiaSu.count.mockResolvedValue(1);
+    prisma.danhGiaGiaSu.findMany.mockResolvedValue([BAN_GHI_CO_PHAN_HOI]);
+
+    const ket = await service.findMine(USER_PH, {});
+    expect(ket.items[0].phanHoi).toBe(BAN_GHI_CO_PHAN_HOI.phanHoi);
+    expect(ket.items[0].thoiDiemPhanHoi).toBe(BAN_GHI_CO_PHAN_HOI.thoiDiemPhanHoi.toISOString());
   });
 });

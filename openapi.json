@@ -8377,6 +8377,176 @@
           "TutorReviews"
         ]
       }
+    },
+    "/api/tutor-reviews/received": {
+      "get": {
+        "operationId": "tutorReviews_findReceived",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Trang, bắt đầu từ 1",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "example": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "Số bản ghi mỗi trang",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "example": 20,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TutorReviewListDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Phiên đăng nhập không hợp lệ hoặc đã hết hạn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bạn không có quyền thực hiện thao tác này",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Tài khoản chưa liên kết hồ sơ gia sư",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Danh sách đánh giá gia sư nhận được",
+        "tags": [
+          "TutorReviews"
+        ]
+      }
+    },
+    "/api/tutor-reviews/{id}/response": {
+      "post": {
+        "description": "Chỉ được phản hồi một lần; lần thứ hai trả 409.",
+        "operationId": "tutorReviews_respond",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RespondTutorReviewDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TutorReviewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Phiên đăng nhập không hợp lệ hoặc đã hết hạn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Không phải gia sư của đánh giá này hoặc sai vai trò",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy đánh giá hoặc tài khoản chưa liên kết hồ sơ gia sư",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Đánh giá này đã được phản hồi",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Gia sư phản hồi đánh giá (một lần)",
+        "tags": [
+          "TutorReviews"
+        ]
+      }
     }
   },
   "info": {
@@ -18121,6 +18291,21 @@
           "diemPhuongPhap",
           "diemDungGio",
           "diemThaiDo"
+        ]
+      },
+      "RespondTutorReviewDto": {
+        "type": "object",
+        "properties": {
+          "phanHoi": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000,
+            "description": "Phản hồi (không rỗng, tối đa 1000 ký tự, khoảng trắng hai đầu tự cắt)",
+            "example": "Cảm ơn phụ huynh đã gửi đánh giá, tôi sẽ tiếp tục cố gắng."
+          }
+        },
+        "required": [
+          "phanHoi"
         ]
       }
     }

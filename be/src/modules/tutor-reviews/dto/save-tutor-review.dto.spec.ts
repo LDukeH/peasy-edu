@@ -4,6 +4,7 @@ import {
   CreateTutorReviewDto,
   UpdateTutorReviewDto,
 } from './save-tutor-review.dto.js';
+import { RespondTutorReviewDto } from './respond-tutor-review.dto.js';
 
 /** Giống ValidationPipe toàn cục trong main.ts. */
 async function loi<T extends object>(
@@ -59,6 +60,24 @@ describe('CreateTutorReviewDto', () => {
       ).toContain('kyThang');
     },
   );
+});
+
+describe('RespondTutorReviewDto – phanHoi', () => {
+  it('AC-07: hợp lệ khi có nội dung', async () => {
+    expect(await loi(RespondTutorReviewDto, { phanHoi: 'Cảm ơn.' })).toEqual([]);
+  });
+
+  it('AC-07: phanHoi rỗng → lỗi', async () => {
+    expect(await loi(RespondTutorReviewDto, { phanHoi: '' })).toContain('phanHoi');
+  });
+
+  it('AC-07: phanHoi toàn khoảng trắng → lỗi (sau khi cắt vẫn rỗng)', async () => {
+    expect(await loi(RespondTutorReviewDto, { phanHoi: '   ' })).toContain('phanHoi');
+  });
+
+  it('AC-07: phanHoi vắng → lỗi', async () => {
+    expect(await loi(RespondTutorReviewDto, {})).toContain('phanHoi');
+  });
 });
 
 describe('UpdateTutorReviewDto – nhanXet', () => {
