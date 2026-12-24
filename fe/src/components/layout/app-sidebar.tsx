@@ -141,6 +141,7 @@ const PORTAL_NAV: Record<PortalVariant, { ariaLabel: string; groups: NavGroup[] 
           { label: "Báo nghỉ & học bù", href: "/gia-su/bao-nghi", icon: CalendarClock },
           { label: "Thù lao", href: "/gia-su/thu-lao", icon: Wallet },
           { label: "Nhận thù lao", href: "/gia-su/nhan-thu-lao", icon: Landmark },
+          { label: "Đánh giá của tôi", href: "/gia-su/danh-gia", icon: Star },
         ],
       },
     ],

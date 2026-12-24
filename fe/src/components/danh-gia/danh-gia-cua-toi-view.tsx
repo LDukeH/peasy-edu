@@ -14,9 +14,9 @@ import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { PageHeader } from "@/components/ui/page-header";
 import { extractApiError } from "@/lib/api-error";
-import { formatDateTimeVN, formatDateVN } from "@/components/ket-noi/helpers";
+import { formatDateTimeVN } from "@/components/ket-noi/helpers";
 import { DanhGiaModal } from "./danh-gia-modal";
-import { BangDiem } from "./diem-danh-gia";
+import { BangDiem, formatKyThang } from "./diem-danh-gia";
 
 const PAGE_SIZE = 10;
 
@@ -24,13 +24,6 @@ type ModalState =
   | { mode: "create"; pending: PendingTutorReviewDto; kyThang: string }
   | { mode: "edit"; review: TutorReviewDto }
   | null;
-
-/** "2026-11" → "tháng 11/2026" */
-function formatKyThang(ky: string): string {
-  const [yyyy, mm] = ky.split("-");
-  if (!yyyy || !mm) return ky;
-  return `tháng ${Number(mm)}/${yyyy}`;
-}
 
 export function DanhGiaCuaToiView() {
   const queryClient = useQueryClient();
@@ -234,7 +227,7 @@ export function DanhGiaCuaToiView() {
                               canEdit ? "font-medium text-[#33465c]" : "text-[#52677d]"
                             }
                           >
-                            {formatDateVN(review.hanSua)}
+                            {formatDateTimeVN(review.hanSua)}
                           </span>
                           {!canEdit && " (đã hết hạn)"}
                         </p>
@@ -256,7 +249,7 @@ export function DanhGiaCuaToiView() {
 
                     {/* Nhận xét */}
                     {review.nhanXet && (
-                      <p className="rounded-[8px] bg-[#f5f8fa] px-3.5 py-2 text-xs leading-5 text-[#33465c]">
+                      <p className="whitespace-pre-wrap break-words rounded-[8px] bg-[#f5f8fa] px-3.5 py-2 text-xs leading-5 text-[#33465c]">
                         <span className="font-semibold text-[#52677d]">Nhận xét: </span>
                         {review.nhanXet}
                       </p>
@@ -274,7 +267,7 @@ export function DanhGiaCuaToiView() {
                           )}
                           :
                         </p>
-                        <p className="mt-0.5 text-[#33465c]">{review.phanHoi}</p>
+                        <p className="mt-0.5 whitespace-pre-wrap break-words text-[#33465c]">{review.phanHoi}</p>
                       </div>
                     )}
                   </article>

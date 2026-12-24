@@ -4,6 +4,13 @@ import { useId } from "react";
 import type { TutorReviewDto } from "@/api/generated/model";
 import { cn } from "@/lib/utils";
 
+/** "2026-11" → "tháng 11/2026" */
+export function formatKyThang(ky: string): string {
+  const [yyyy, mm] = ky.split("-");
+  if (!yyyy || !mm) return ky;
+  return `tháng ${Number(mm)}/${yyyy}`;
+}
+
 const CRITERIA: {
   key: "diemChuyenMon" | "diemPhuongPhap" | "diemDungGio" | "diemThaiDo";
   label: string;
@@ -77,7 +84,7 @@ export function ChonDiem({
   );
 }
 
-/** Four-criteria score display. Reused by T7 (tutor side). */
+/** Four-criteria score display (family and tutor side). */
 export function BangDiem({ danhGia }: { danhGia: TutorReviewDto }) {
   return (
     <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 sm:grid-cols-4">
