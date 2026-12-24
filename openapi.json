@@ -5035,6 +5035,394 @@
         ]
       }
     },
+    "/api/classes/{id}/tutor-change/candidates": {
+      "get": {
+        "operationId": "classTutorChange_candidates",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "ID lớp học",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "ngayCuoi",
+            "required": true,
+            "in": "query",
+            "description": "Ngày cuối gia sư cũ phụ trách, theo giờ Việt Nam",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TutorCandidatesDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Không đủ điều kiện đổi gia sư hoặc dữ liệu đã thay đổi",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Tìm gia sư thay thế, ưu tiên khớp lịch cố định",
+        "tags": [
+          "Class Tutor Change"
+        ]
+      }
+    },
+    "/api/classes/{id}/tutor-change/selection": {
+      "post": {
+        "operationId": "classTutorChange_selection",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "ID lớp học",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordTutorSelectionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TutorSelectionDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Không đủ điều kiện đổi gia sư hoặc dữ liệu đã thay đổi",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Điều phối viên ghi nhận lựa chọn mới nhất của phụ huynh",
+        "tags": [
+          "Class Tutor Change"
+        ]
+      }
+    },
+    "/api/classes/{id}/tutor-change/preview": {
+      "post": {
+        "operationId": "classTutorChange_preview",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "ID lớp học",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewTutorChangeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TutorChangePreviewDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Không đủ điều kiện đổi gia sư hoặc dữ liệu đã thay đổi",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Kiểm tra từng buổi tương lai trước khi đổi gia sư",
+        "tags": [
+          "Class Tutor Change"
+        ]
+      }
+    },
+    "/api/classes/{id}/tutor-change/confirm": {
+      "post": {
+        "operationId": "classTutorChange_confirm",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "ID lớp học",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmTutorChangeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TutorChangeResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Không đủ điều kiện đổi gia sư hoặc dữ liệu đã thay đổi",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Chuyển phân công chính và các buổi chưa diễn ra từ ngày sau ngayCuoi",
+        "tags": [
+          "Class Tutor Change"
+        ]
+      }
+    },
     "/api/sessions": {
       "get": {
         "description": "Phân trang và lọc theo lớp học, gia sư, học viên, khoảng ngày (thoiGianBatDau theo múi giờ Asia/Ho_Chi_Minh), loại buổi, trạng thái buổi, trạng thái xác nhận, từ khóa. QUAN_LY và DIEU_PHOI xem tất cả; GIA_SU chỉ xem buổi mình thực dạy (bỏ qua giaSuId); PHU_HUYNH chỉ xem buổi của lớp có học viên thuộc mình (bỏ qua giaSuId; gửi hocVienId không thuộc mình trả 403; soHocVienCoMat, soHocVienVang, trangThaiXacNhanTongHop chỉ tính trên học viên/người thanh toán của tài khoản đó).",
@@ -14193,6 +14581,387 @@
           "soBuoiDaHuy",
           "soGhiDanhDaDong",
           "tongHocPhi"
+        ]
+      },
+      "ParentRefDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number"
+          },
+          "hoTen": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "hoTen"
+        ]
+      },
+      "TutorChangeScheduleDto": {
+        "type": "object",
+        "properties": {
+          "thu": {
+            "type": "number"
+          },
+          "gioBatDau": {
+            "type": "string"
+          },
+          "gioKetThuc": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "thu",
+          "gioBatDau",
+          "gioKetThuc"
+        ]
+      },
+      "ReplacementTutorDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 16
+          },
+          "ma": {
+            "type": "string",
+            "example": "GS00016"
+          },
+          "hoTen": {
+            "type": "string",
+            "example": "Vũ Ngọc Hân"
+          },
+          "soLopDangDay": {
+            "type": "number"
+          },
+          "soLopToiDa": {
+            "type": "number"
+          },
+          "khopLich": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "ma",
+          "hoTen",
+          "soLopDangDay",
+          "soLopToiDa",
+          "khopLich"
+        ]
+      },
+      "TutorSelectionDto": {
+        "type": "object",
+        "properties": {
+          "ngayCuoi": {
+            "type": "string",
+            "format": "date",
+            "description": "Ngày cuối gia sư cũ phụ trách, theo giờ Việt Nam"
+          },
+          "phanCongCuId": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "giaSuMoiId": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "phuHuynhId": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "id": {
+            "type": "number"
+          },
+          "tenPhuHuynh": {
+            "type": "string"
+          },
+          "nguoiGhiNhanId": {
+            "type": "number"
+          },
+          "thoiDiem": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "ngayCuoi",
+          "phanCongCuId",
+          "giaSuMoiId",
+          "phuHuynhId",
+          "id",
+          "tenPhuHuynh",
+          "nguoiGhiNhanId",
+          "thoiDiem"
+        ]
+      },
+      "TutorCandidatesDto": {
+        "type": "object",
+        "properties": {
+          "phanCongCuId": {
+            "type": "number"
+          },
+          "giaSuCu": {
+            "$ref": "#/components/schemas/ClassTutorSummaryRefDto"
+          },
+          "ngayHieuLuc": {
+            "type": "string"
+          },
+          "phuHuynh": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ParentRefDto"
+            }
+          },
+          "lichCoDinh": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TutorChangeScheduleDto"
+            }
+          },
+          "ungVien": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReplacementTutorDto"
+            }
+          },
+          "luaChon": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TutorSelectionDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "phanCongCuId",
+          "giaSuCu",
+          "ngayHieuLuc",
+          "phuHuynh",
+          "lichCoDinh",
+          "ungVien",
+          "luaChon"
+        ]
+      },
+      "RecordTutorSelectionDto": {
+        "type": "object",
+        "properties": {
+          "ngayCuoi": {
+            "type": "string",
+            "format": "date",
+            "description": "Ngày cuối gia sư cũ phụ trách, theo giờ Việt Nam"
+          },
+          "phanCongCuId": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "giaSuMoiId": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "phuHuynhId": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 2147483647
+          }
+        },
+        "required": [
+          "ngayCuoi",
+          "phanCongCuId",
+          "giaSuMoiId",
+          "phuHuynhId"
+        ]
+      },
+      "PreviewTutorChangeDto": {
+        "type": "object",
+        "properties": {
+          "ngayCuoi": {
+            "type": "string",
+            "format": "date",
+            "description": "Ngày cuối gia sư cũ phụ trách, theo giờ Việt Nam"
+          },
+          "phanCongCuId": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "giaSuMoiId": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "thuLaoMoiBuoi": {
+            "type": "number",
+            "minimum": 1000,
+            "maximum": 2147483647,
+            "description": "Mức đã thỏa thuận với gia sư mới (VND/buổi)"
+          }
+        },
+        "required": [
+          "ngayCuoi",
+          "phanCongCuId",
+          "giaSuMoiId",
+          "thuLaoMoiBuoi"
+        ]
+      },
+      "TutorChangeSessionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number"
+          },
+          "ma": {
+            "type": "string"
+          },
+          "thoiGianBatDau": {
+            "type": "string"
+          },
+          "thoiGianKetThuc": {
+            "type": "string"
+          },
+          "xungDot": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScheduleConflictItemDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "ma",
+          "thoiGianBatDau",
+          "thoiGianKetThuc",
+          "xungDot"
+        ]
+      },
+      "TutorChangePreviewDto": {
+        "type": "object",
+        "properties": {
+          "ngayHieuLuc": {
+            "type": "string"
+          },
+          "phienBan": {
+            "type": "string"
+          },
+          "coTheXacNhan": {
+            "type": "boolean"
+          },
+          "lyDoChan": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "buoiHoc": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TutorChangeSessionDto"
+            }
+          },
+          "canhBao": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TravelBufferWarningDto"
+            }
+          },
+          "luaChon": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TutorSelectionDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "ngayHieuLuc",
+          "phienBan",
+          "coTheXacNhan",
+          "lyDoChan",
+          "buoiHoc",
+          "canhBao",
+          "luaChon"
+        ]
+      },
+      "ConfirmTutorChangeDto": {
+        "type": "object",
+        "properties": {
+          "ngayCuoi": {
+            "type": "string",
+            "format": "date",
+            "description": "Ngày cuối gia sư cũ phụ trách, theo giờ Việt Nam"
+          },
+          "phanCongCuId": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "giaSuMoiId": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "thuLaoMoiBuoi": {
+            "type": "number",
+            "minimum": 1000,
+            "maximum": 2147483647,
+            "description": "Mức đã thỏa thuận với gia sư mới (VND/buổi)"
+          },
+          "luaChonId": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "phienBan": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "lyDo": {
+            "type": "string",
+            "maxLength": 1000,
+            "pattern": "\\S"
+          }
+        },
+        "required": [
+          "ngayCuoi",
+          "phanCongCuId",
+          "giaSuMoiId",
+          "thuLaoMoiBuoi",
+          "luaChonId",
+          "phienBan",
+          "lyDo"
+        ]
+      },
+      "TutorChangeResultDto": {
+        "type": "object",
+        "properties": {
+          "phanCongCuId": {
+            "type": "number"
+          },
+          "phanCongMoiId": {
+            "type": "number"
+          },
+          "ngayHieuLuc": {
+            "type": "string"
+          },
+          "soBuoiDaChuyen": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "phanCongCuId",
+          "phanCongMoiId",
+          "ngayHieuLuc",
+          "soBuoiDaChuyen"
         ]
       },
       "TrangThaiXacNhanBuoiHoc": {

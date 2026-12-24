@@ -276,6 +276,20 @@ export class ClassSchedulesService {
    */
   async kiemTraTrungLichTrongTx(
     tx: Prisma.TransactionClient,
+    params: Parameters<ClassSchedulesService['xemTrungLichTrongTx']>[1],
+  ): Promise<TravelBufferWarningDto[]> {
+    const { xungDot, canhBao } = await this.xemTrungLichTrongTx(tx, params);
+    if (xungDot.length)
+      throw taoLoiTrungLich(
+        MaLoiTrungLich.LICH_TRUNG,
+        'Buổi học dự kiến bị trùng lịch gia sư hoặc học viên',
+        xungDot,
+      );
+    return canhBao;
+  }
+
+  async xemTrungLichTrongTx(
+    tx: Prisma.TransactionClient,
     params: {
       slots: readonly KhoangDeXuat[];
       giaSu: { id: number; hoTen: string };
@@ -284,8 +298,8 @@ export class ClassSchedulesService {
       diaDiemLop: string | null;
       excludeBuoiIds?: readonly number[];
     },
-  ): Promise<TravelBufferWarningDto[]> {
-    if (params.slots.length === 0) return [];
+  ) {
+    if (params.slots.length === 0) return { xungDot: [], canhBao: [] };
 
     const ts = await docThamSo(tx, [MA_DEM_DI_CHUYEN]);
     const demPhut = soKhongAm(MA_DEM_DI_CHUYEN, ts[MA_DEM_DI_CHUYEN]);
@@ -391,7 +405,7 @@ export class ClassSchedulesService {
     }
 
     const hocVienMap = new Map(params.hocVien.map((hv) => [hv.id, hv]));
-    const { xungDot, canhBao } = kiemTraTrungLichVaDem({
+    return kiemTraTrungLichVaDem({
       slots: params.slots,
       buoiGiaSu,
       buoiHocVien,
@@ -401,16 +415,6 @@ export class ClassSchedulesService {
       diaDiemLop: params.diaDiemLop,
       demPhut,
     });
-
-    if (xungDot.length > 0) {
-      throw taoLoiTrungLich(
-        MaLoiTrungLich.LICH_TRUNG,
-        'Buổi học dự kiến bị trùng lịch gia sư hoặc học viên',
-        xungDot,
-      );
-    }
-
-    return canhBao;
   }
 
   async generateSessions(

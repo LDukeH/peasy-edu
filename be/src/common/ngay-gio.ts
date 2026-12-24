@@ -114,3 +114,11 @@ export function kiemTraKhungGio(khungGio: readonly KhungGio[]): void {
     }
   }
 }
+
+// Khoảng hiệu lực [từ ngày, đến ngày) của phân công.
+export function dangHieuLuc(ngay = ngaySangDate(homNayTaiVietNam())) {
+  return {
+    hieuLucTuNgay: { lte: ngay },
+    OR: [{ hieuLucDenNgay: null }, { hieuLucDenNgay: { gt: ngay } }],
+  };
+}
