@@ -15,6 +15,8 @@ describe('Phân quyền route đánh giá gia sư', () => {
   it.each<[object, string, VaiTro[]]>([
     [c, 'findPending', [PHU_HUYNH]],
     [c, 'create', [PHU_HUYNH]],
+    [c, 'findMine', [PHU_HUYNH]],
+    [c, 'update', [PHU_HUYNH]],
   ])('%o %s', (prototype, ten, vaiTro) => {
     const handler = layHandler(prototype, ten);
     expect(reflector.get(ROLES_KEY, handler)).toEqual(vaiTro);
@@ -26,6 +28,8 @@ describe('Controller chuyển đúng tham số cho service', () => {
   const service = {
     findPending: vi.fn(),
     create: vi.fn(),
+    findMine: vi.fn(),
+    update: vi.fn(),
   };
   const c = new TutorReviewsController(service as never);
 
@@ -41,6 +45,18 @@ describe('Controller chuyển đúng tham số cho service', () => {
       () => c.create({ lopHocId: 7, giaSuId: 3, kyThang: '2026-11', diemChuyenMon: 4, diemPhuongPhap: 4, diemDungGio: 5, diemThaiDo: 4 } as never, user),
       service.create,
       [user, { lopHocId: 7, giaSuId: 3, kyThang: '2026-11', diemChuyenMon: 4, diemPhuongPhap: 4, diemDungGio: 5, diemThaiDo: 4 }],
+    ],
+    [
+      'findMine',
+      () => c.findMine({ page: 1, pageSize: 20 }, user),
+      service.findMine,
+      [user, { page: 1, pageSize: 20 }],
+    ],
+    [
+      'update',
+      () => c.update(8, { diemChuyenMon: 5, diemPhuongPhap: 4, diemDungGio: 5, diemThaiDo: 4 } as never, user),
+      service.update,
+      [user, 8, { diemChuyenMon: 5, diemPhuongPhap: 4, diemDungGio: 5, diemThaiDo: 4 }],
     ],
   ])('%s', async (_ten, goi, ham, thamSo) => {
     ham.mockResolvedValueOnce('ket-qua');

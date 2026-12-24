@@ -3,28 +3,35 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  NotFoundException,
 } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import type { AuthUser } from '../../common/auth/auth-user.js';
 import { hocVienCuaMinh } from '../../common/auth/ownership.service.js';
 import { maTiepTheo, thuLaiKhiTrungMa } from '../../common/ma-nghiep-vu.js';
 import { khoangKyThang } from '../../common/ngay-gio.js';
+import { taoBanGhiNhatKy, timTruongThayDoi } from '../../common/nhat-ky.js';
 import { maLoiPrisma, truongBiTrung } from '../../common/prisma-errors.js';
 import {
   docThamSo,
   soNguyenDuong,
 } from '../../common/tham-so-nghiep-vu.js';
+import type { PaginationQueryDto } from '../../common/dto/pagination-query.dto.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { kyDuocCham } from './quy-tac-danh-gia.js';
 import {
   TUTOR_REVIEW_SELECT,
   toTutorReviewDto,
 } from './tutor-review.mapper.js';
-import type { CreateTutorReviewDto } from './dto/save-tutor-review.dto.js';
+import type {
+  CreateTutorReviewDto,
+  UpdateTutorReviewDto,
+} from './dto/save-tutor-review.dto.js';
 import type {
   PendingTutorReviewDto,
   PendingTutorReviewListDto,
   TutorReviewDto,
+  TutorReviewListDto,
 } from './dto/tutor-review.dto.js';
 
 /** Điều kiện DiemDanh cho findPending và create (chung). */
@@ -50,6 +57,14 @@ function dieuKienDiemDanh(
 
 const MA_TIEN_TO_DANH_GIA = 'DG';
 const DO_RONG_MA = 5;
+const LOAI_DOI_TUONG_DANH_GIA = 'DANH_GIA_GIA_SU';
+const TRUONG_SUA_DANH_GIA = [
+  'diemChuyenMon',
+  'diemPhuongPhap',
+  'diemDungGio',
+  'diemThaiDo',
+  'nhanXet',
+] as const;
 
 @Injectable()
 export class TutorReviewsService {
@@ -215,5 +230,113 @@ export class TutorReviewsService {
       }
       throw error;
     }
+  }
+
+  async findMine(
+    user: AuthUser,
+    query: PaginationQueryDto,
+  ): Promise<TutorReviewListDto> {
+    const thamSo = await docThamSo(this.prisma, ['danh_gia_han_sua_ngay'] as const);
+    const hanSuaNgay = soNguyenDuong('danh_gia_han_sua_ngay', thamSo.danh_gia_han_sua_ngay);
+
+    const page = query.page ?? 1;
+    const pageSize = query.pageSize ?? 20;
+    const where = { nguoiGuiTaiKhoanId: user.id };
+
+    const [items, total] = await Promise.all([
+      this.prisma.danhGiaGiaSu.findMany({
+        where,
+        select: TUTOR_REVIEW_SELECT,
+        orderBy: { thoiDiemGui: 'desc' },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+      this.prisma.danhGiaGiaSu.count({ where }),
+    ]);
+
+    return {
+      items: items.map((item) => toTutorReviewDto(item, hanSuaNgay)),
+      total,
+      page,
+      pageSize,
+    };
+  }
+
+  async update(
+    user: AuthUser,
+    id: number,
+    dto: UpdateTutorReviewDto,
+    bayGio: Date = new Date(),
+  ): Promise<TutorReviewDto> {
+    const thamSo = await docThamSo(this.prisma, ['danh_gia_han_sua_ngay'] as const);
+    const hanSuaNgay = soNguyenDuong('danh_gia_han_sua_ngay', thamSo.danh_gia_han_sua_ngay);
+
+    const nhanXetMoi = dto.nhanXet?.trim() || null;
+
+    const banGhiCuoiCung = await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(${user.id})`;
+
+      const banGhi = await tx.danhGiaGiaSu.findFirst({
+        where: { id },
+        select: TUTOR_REVIEW_SELECT,
+      });
+
+      if (!banGhi) {
+        throw new NotFoundException(`Không tìm thấy đánh giá #${id}`);
+      }
+
+      if (banGhi.nguoiGuiTaiKhoanId !== user.id) {
+        throw new ForbiddenException('Bạn không có quyền sửa đánh giá này');
+      }
+
+      const hanSua = new Date(
+        banGhi.thoiDiemGui.getTime() + hanSuaNgay * 24 * 60 * 60 * 1000,
+      );
+      if (bayGio > hanSua) {
+        throw new ConflictException('Đánh giá đã quá hạn chỉnh sửa');
+      }
+
+      const soSanhMoi: Record<string, unknown> = {
+        diemChuyenMon: dto.diemChuyenMon,
+        diemPhuongPhap: dto.diemPhuongPhap,
+        diemDungGio: dto.diemDungGio,
+        diemThaiDo: dto.diemThaiDo,
+        nhanXet: nhanXetMoi,
+      };
+
+      const thayDoi = timTruongThayDoi(
+        banGhi as unknown as Record<string, unknown>,
+        soSanhMoi,
+        TRUONG_SUA_DANH_GIA,
+      );
+
+      if (thayDoi.length === 0) {
+        return banGhi;
+      }
+
+      const capNhat = await tx.danhGiaGiaSu.update({
+        where: { id },
+        data: soSanhMoi as Prisma.DanhGiaGiaSuUpdateInput,
+        select: TUTOR_REVIEW_SELECT,
+      });
+
+      await tx.nhatKyThayDoi.createMany({
+        data: thayDoi.map((muc) =>
+          taoBanGhiNhatKy({
+            taiKhoanId: user.id,
+            hanhDong: 'CAP_NHAT',
+            loaiDoiTuong: LOAI_DOI_TUONG_DANH_GIA,
+            maBanGhi: banGhi.ma,
+            truong: muc.truong,
+            giaTriCu: muc.giaTriCu,
+            giaTriMoi: muc.giaTriMoi,
+          }),
+        ),
+      });
+
+      return capNhat;
+    });
+
+    return toTutorReviewDto(banGhiCuoiCung, hanSuaNgay);
   }
 }

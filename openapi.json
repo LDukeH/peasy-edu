@@ -8217,6 +8217,166 @@
           "TutorReviews"
         ]
       }
+    },
+    "/api/tutor-reviews/mine": {
+      "get": {
+        "operationId": "tutorReviews_findMine",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Trang, bắt đầu từ 1",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "example": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "Số bản ghi mỗi trang",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "example": 20,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TutorReviewListDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Phiên đăng nhập không hợp lệ hoặc đã hết hạn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bạn không có quyền thực hiện thao tác này",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Danh sách đánh giá gia sư đã gửi của tôi",
+        "tags": [
+          "TutorReviews"
+        ]
+      }
+    },
+    "/api/tutor-reviews/{id}": {
+      "patch": {
+        "description": "Chỉ được sửa trong vòng danh_gia_han_sua_ngay ngày kể từ lúc gửi (hạn tính inclusive).",
+        "operationId": "tutorReviews_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTutorReviewDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TutorReviewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Phiên đăng nhập không hợp lệ hoặc đã hết hạn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Không phải người gửi hoặc sai vai trò",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy đánh giá",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Đánh giá đã quá hạn chỉnh sửa",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Sửa đánh giá trong hạn",
+        "tags": [
+          "TutorReviews"
+        ]
+      }
     }
   },
   "info": {
@@ -17891,6 +18051,76 @@
           "hanSua",
           "phanHoi",
           "thoiDiemPhanHoi"
+        ]
+      },
+      "TutorReviewListDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TutorReviewDto"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "example": 10
+          },
+          "page": {
+            "type": "integer",
+            "example": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "example": 20
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "pageSize"
+        ]
+      },
+      "UpdateTutorReviewDto": {
+        "type": "object",
+        "properties": {
+          "diemChuyenMon": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5,
+            "example": 4
+          },
+          "diemPhuongPhap": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5,
+            "example": 4
+          },
+          "diemDungGio": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5,
+            "example": 5
+          },
+          "diemThaiDo": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5,
+            "example": 4
+          },
+          "nhanXet": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "Nhận xét (tối đa 1000 ký tự, khoảng trắng hai đầu tự cắt)",
+            "example": "Gia sư nhiệt tình, kiên nhẫn với học viên."
+          }
+        },
+        "required": [
+          "diemChuyenMon",
+          "diemPhuongPhap",
+          "diemDungGio",
+          "diemThaiDo"
         ]
       }
     }

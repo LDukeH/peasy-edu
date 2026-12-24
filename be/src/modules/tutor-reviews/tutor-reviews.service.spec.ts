@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { AuthUser } from '../../common/auth/auth-user.js';
@@ -25,6 +26,7 @@ function taoMock() {
       findMany: vi.fn(),
       findFirst: vi.fn(),
       create: vi.fn(),
+      count: vi.fn(),
     },
     thamSoNghiepVu: {
       findMany: vi.fn(),
@@ -344,5 +346,206 @@ describe('TutorReviewsService.create', () => {
     await expect(
       service.create(USER_PH, { ...DTO_HOP_LE, kyThang: '2026-11' }, bayGioMoi),
     ).rejects.toBeInstanceOf(BadRequestException);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// T3: findMine & update
+// ---------------------------------------------------------------------------
+
+const BAN_GHI_CU = {
+  ...BAN_GHI_TAO,
+  diemChuyenMon: 4,
+  diemPhuongPhap: 4,
+  diemDungGio: 5,
+  diemThaiDo: 4,
+  nhanXet: 'Nhận xét cũ',
+  phanHoi: null as string | null,
+  thoiDiemPhanHoi: null as Date | null,
+};
+
+const HAN_SUA = new Date(BAY_GIO.getTime() + 7 * 24 * 60 * 60 * 1000);
+
+/** Tạo tx mock dùng cho update tests. */
+function taoTxMock(banGhi: typeof BAN_GHI_CU | null = BAN_GHI_CU) {
+  return {
+    $executeRaw: vi.fn(),
+    danhGiaGiaSu: {
+      findFirst: vi.fn().mockResolvedValue(banGhi),
+      update: vi.fn().mockImplementation(({ data }: { data: Record<string, unknown> }) =>
+        Promise.resolve({ ...BAN_GHI_CU, ...data }),
+      ),
+    },
+    nhatKyThayDoi: { createMany: vi.fn() },
+  };
+}
+
+describe('TutorReviewsService.findMine', () => {
+  it('AC-05: lọc nguoiGuiTaiKhoanId = user.id, mới gửi trước, có phân trang', async () => {
+    const prisma = taoMock();
+    const service = taoService(prisma);
+    stubThamSo(prisma);
+    prisma.danhGiaGiaSu.count.mockResolvedValue(3);
+    prisma.danhGiaGiaSu.findMany.mockResolvedValue([BAN_GHI_TAO]);
+
+    const ket = await service.findMine(USER_PH, { page: 2, pageSize: 10 });
+
+    const goiFindMany = prisma.danhGiaGiaSu.findMany.mock.calls[0]?.[0];
+    expect(goiFindMany?.where?.nguoiGuiTaiKhoanId).toBe(USER_PH.id);
+    expect(goiFindMany?.orderBy?.thoiDiemGui).toBe('desc');
+    expect(goiFindMany?.skip).toBe(10); // (2-1)*10
+    expect(goiFindMany?.take).toBe(10);
+
+    const goiCount = prisma.danhGiaGiaSu.count.mock.calls[0]?.[0];
+    expect(goiCount?.where?.nguoiGuiTaiKhoanId).toBe(USER_PH.id);
+
+    expect(ket.total).toBe(3);
+    expect(ket.page).toBe(2);
+    expect(ket.pageSize).toBe(10);
+    expect(ket.items).toHaveLength(1);
+  });
+});
+
+describe('TutorReviewsService.update', () => {
+  const DTO_DOI_DIEM: Parameters<TutorReviewsService['update']>[2] = {
+    diemChuyenMon: 5,
+    diemPhuongPhap: 4,
+    diemDungGio: 5,
+    diemThaiDo: 4,
+    nhanXet: 'Nhận xét mới',
+  };
+
+  it('AC-05: sửa đúng lúc (thoiDiemGui + 7 ngày) → cập nhật được', async () => {
+    const prisma = taoMock();
+    const service = taoService(prisma);
+    stubThamSo(prisma);
+    const tx = taoTxMock();
+    prisma.$transaction.mockImplementation(async (cb: (t: typeof tx) => Promise<unknown>) => cb(tx));
+
+    const ket = await service.update(USER_PH, BAN_GHI_CU.id, DTO_DOI_DIEM, HAN_SUA);
+    expect(ket.id).toBe(BAN_GHI_CU.id);
+    expect(tx.danhGiaGiaSu.update).toHaveBeenCalledOnce();
+  });
+
+  it('AC-05: sửa trễ 1 ms → ConflictException', async () => {
+    const prisma = taoMock();
+    const service = taoService(prisma);
+    stubThamSo(prisma);
+    const tx = taoTxMock();
+    prisma.$transaction.mockImplementation(async (cb: (t: typeof tx) => Promise<unknown>) => cb(tx));
+
+    await expect(
+      service.update(USER_PH, BAN_GHI_CU.id, DTO_DOI_DIEM, new Date(HAN_SUA.getTime() + 1)),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(tx.danhGiaGiaSu.update).not.toHaveBeenCalled();
+  });
+
+  it('AC-05: đổi một điểm và nhận xét → nhật ký có đúng 2 dòng, đủ giaTriCu, giaTriMoi, maBanGhi = ma', async () => {
+    const prisma = taoMock();
+    const service = taoService(prisma);
+    stubThamSo(prisma);
+    const tx = taoTxMock();
+    prisma.$transaction.mockImplementation(async (cb: (t: typeof tx) => Promise<unknown>) => cb(tx));
+
+    await service.update(USER_PH, BAN_GHI_CU.id, DTO_DOI_DIEM, BAY_GIO);
+
+    const goiCreateMany = tx.nhatKyThayDoi.createMany.mock.calls[0]?.[0];
+    expect(goiCreateMany?.data).toHaveLength(2); // diemChuyenMon + nhanXet
+    const mucDiem = goiCreateMany?.data.find((d: { truong: string }) => d.truong === 'diemChuyenMon');
+    expect(mucDiem?.giaTriCu).toBe(4);
+    expect(mucDiem?.giaTriMoi).toBe(5);
+    expect(mucDiem?.maBanGhi).toBe(BAN_GHI_CU.ma);
+    const mucNhanXet = goiCreateMany?.data.find((d: { truong: string }) => d.truong === 'nhanXet');
+    expect(mucNhanXet?.giaTriCu).toBe('Nhận xét cũ');
+    expect(mucNhanXet?.giaTriMoi).toBe('Nhận xét mới');
+  });
+
+  it('AC-05: không đổi gì → không ghi nhật ký', async () => {
+    const prisma = taoMock();
+    const service = taoService(prisma);
+    stubThamSo(prisma);
+    const tx = taoTxMock();
+    prisma.$transaction.mockImplementation(async (cb: (t: typeof tx) => Promise<unknown>) => cb(tx));
+
+    const dtoGiongNhau: Parameters<TutorReviewsService['update']>[2] = {
+      diemChuyenMon: BAN_GHI_CU.diemChuyenMon,
+      diemPhuongPhap: BAN_GHI_CU.diemPhuongPhap,
+      diemDungGio: BAN_GHI_CU.diemDungGio,
+      diemThaiDo: BAN_GHI_CU.diemThaiDo,
+      nhanXet: BAN_GHI_CU.nhanXet,
+    };
+
+    await service.update(USER_PH, BAN_GHI_CU.id, dtoGiongNhau, BAY_GIO);
+    expect(tx.nhatKyThayDoi.createMany).not.toHaveBeenCalled();
+    expect(tx.danhGiaGiaSu.update).not.toHaveBeenCalled();
+  });
+
+  it('AC-05: bỏ trống nhanXet khi đang có → cập nhật null, nhật ký ghi giá trị cũ', async () => {
+    const prisma = taoMock();
+    const service = taoService(prisma);
+    stubThamSo(prisma);
+    const tx = taoTxMock();
+    prisma.$transaction.mockImplementation(async (cb: (t: typeof tx) => Promise<unknown>) => cb(tx));
+
+    const dtoBoNhanXet: Parameters<TutorReviewsService['update']>[2] = {
+      diemChuyenMon: BAN_GHI_CU.diemChuyenMon,
+      diemPhuongPhap: BAN_GHI_CU.diemPhuongPhap,
+      diemDungGio: BAN_GHI_CU.diemDungGio,
+      diemThaiDo: BAN_GHI_CU.diemThaiDo,
+      // nhanXet bị bỏ → undefined → null
+    };
+
+    await service.update(USER_PH, BAN_GHI_CU.id, dtoBoNhanXet, BAY_GIO);
+
+    const updateCall = tx.danhGiaGiaSu.update.mock.calls[0]?.[0];
+    expect(updateCall?.data?.nhanXet).toBeNull();
+
+    const mucNhanXet = tx.nhatKyThayDoi.createMany.mock.calls[0]?.[0]?.data
+      .find((d: { truong: string }) => d.truong === 'nhanXet');
+    expect(mucNhanXet?.giaTriCu).toBe('Nhận xét cũ');
+    // taoBanGhiNhatKy chuyển null → undefined cho cột JSON nullable của Prisma
+    expect(mucNhanXet?.giaTriMoi).toBeUndefined();
+  });
+
+  it('AC-05: người khác sửa → ForbiddenException, không cập nhật', async () => {
+    const prisma = taoMock();
+    const service = taoService(prisma);
+    stubThamSo(prisma);
+    const banGhiCuaNguoiKhac = { ...BAN_GHI_CU, nguoiGuiTaiKhoanId: 999 };
+    const tx = taoTxMock(banGhiCuaNguoiKhac as typeof BAN_GHI_CU);
+    prisma.$transaction.mockImplementation(async (cb: (t: typeof tx) => Promise<unknown>) => cb(tx));
+
+    await expect(
+      service.update(USER_PH, BAN_GHI_CU.id, DTO_DOI_DIEM, BAY_GIO),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(tx.danhGiaGiaSu.update).not.toHaveBeenCalled();
+  });
+
+  it('AC-05: id không có → NotFoundException, không cập nhật', async () => {
+    const prisma = taoMock();
+    const service = taoService(prisma);
+    stubThamSo(prisma);
+    const tx = taoTxMock(null);
+    prisma.$transaction.mockImplementation(async (cb: (t: typeof tx) => Promise<unknown>) => cb(tx));
+
+    await expect(
+      service.update(USER_PH, 9999, DTO_DOI_DIEM, BAY_GIO),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect(tx.danhGiaGiaSu.update).not.toHaveBeenCalled();
+  });
+
+  it('AC-05: đánh giá đã có phản hồi, còn hạn → sửa được, phanHoi giữ nguyên', async () => {
+    const prisma = taoMock();
+    const service = taoService(prisma);
+    stubThamSo(prisma);
+    const banGhiCoPhanHoi = { ...BAN_GHI_CU, phanHoi: 'Cảm ơn phụ huynh' };
+    const tx = taoTxMock(banGhiCoPhanHoi as typeof BAN_GHI_CU);
+    prisma.$transaction.mockImplementation(async (cb: (t: typeof tx) => Promise<unknown>) => cb(tx));
+
+    const ket = await service.update(USER_PH, BAN_GHI_CU.id, DTO_DOI_DIEM, BAY_GIO);
+    expect(ket).toBeDefined();
+    // phanHoi không bị ghi vào update call
+    const updateData = tx.danhGiaGiaSu.update.mock.calls[0]?.[0]?.data;
+    expect(updateData?.phanHoi).toBeUndefined();
   });
 });

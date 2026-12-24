@@ -1,24 +1,39 @@
-import { Body, Controller, Get, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseIntPipe,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiCookieAuth,
+  ApiConflictResponse,
   ApiCreatedResponse,
   ApiForbiddenResponse,
+  ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
   ApiUnauthorizedResponse,
-  ApiConflictResponse,
 } from '@nestjs/swagger';
 import type { AuthUser } from '../../common/auth/auth-user.js';
 import { CurrentUser, Roles } from '../../common/auth/auth.decorators.js';
+import { PaginationQueryDto } from '../../common/dto/pagination-query.dto.js';
 import { ErrorResponseDto } from '../../common/dto/error-response.dto.js';
 import { VaiTro } from '../../common/enums/tai-khoan.enum.js';
 import { TutorReviewsService } from './tutor-reviews.service.js';
-import { CreateTutorReviewDto } from './dto/save-tutor-review.dto.js';
+import {
+  CreateTutorReviewDto,
+  UpdateTutorReviewDto,
+} from './dto/save-tutor-review.dto.js';
 import {
   PendingTutorReviewListDto,
   TutorReviewDto,
+  TutorReviewListDto,
 } from './dto/tutor-review.dto.js';
 
 const CHUA_DANG_NHAP = {
@@ -81,5 +96,47 @@ export class TutorReviewsController {
     @CurrentUser() user: AuthUser,
   ): Promise<TutorReviewDto> {
     return this.service.create(user, dto);
+  }
+
+  @Get('mine')
+  @Roles(VaiTro.PHU_HUYNH)
+  @ApiOperation({ summary: 'Danh sách đánh giá gia sư đã gửi của tôi' })
+  @ApiOkResponse({ type: TutorReviewListDto })
+  @ApiUnauthorizedResponse(CHUA_DANG_NHAP)
+  @ApiForbiddenResponse(KHONG_CO_QUYEN)
+  findMine(
+    @Query() query: PaginationQueryDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<TutorReviewListDto> {
+    return this.service.findMine(user, query);
+  }
+
+  @Patch(':id')
+  @Roles(VaiTro.PHU_HUYNH)
+  @ApiOperation({
+    summary: 'Sửa đánh giá trong hạn',
+    description:
+      'Chỉ được sửa trong vòng danh_gia_han_sua_ngay ngày kể từ lúc gửi (hạn tính inclusive).',
+  })
+  @ApiOkResponse({ type: TutorReviewDto })
+  @ApiUnauthorizedResponse(CHUA_DANG_NHAP)
+  @ApiForbiddenResponse({
+    type: ErrorResponseDto,
+    description: 'Không phải người gửi hoặc sai vai trò',
+  })
+  @ApiNotFoundResponse({
+    type: ErrorResponseDto,
+    description: 'Không tìm thấy đánh giá',
+  })
+  @ApiConflictResponse({
+    type: ErrorResponseDto,
+    description: 'Đánh giá đã quá hạn chỉnh sửa',
+  })
+  update(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateTutorReviewDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<TutorReviewDto> {
+    return this.service.update(user, id, dto);
   }
 }
