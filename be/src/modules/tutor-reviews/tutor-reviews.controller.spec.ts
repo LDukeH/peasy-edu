@@ -19,10 +19,14 @@ describe('Phân quyền route đánh giá gia sư', () => {
     [c, 'update', [PHU_HUYNH]],
     [c, 'findReceived', [GIA_SU]],
     [c, 'respond', [GIA_SU]],
-    [c, 'findWarnings', [QUAN_LY, DIEU_PHOI]],
   ])('%o %s', (prototype, ten, vaiTro) => {
     const handler = layHandler(prototype, ten);
     expect(reflector.get(ROLES_KEY, handler)).toEqual(vaiTro);
+  });
+
+  it('AC-11: findWarnings được bảo vệ bởi QUAN_LY và DIEU_PHOI', () => {
+    const handler = layHandler(c, 'findWarnings');
+    expect(reflector.get(ROLES_KEY, handler)).toEqual([QUAN_LY, DIEU_PHOI]);
   });
 });
 

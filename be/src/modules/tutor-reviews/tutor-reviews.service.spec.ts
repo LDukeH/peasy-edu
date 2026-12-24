@@ -783,46 +783,44 @@ describe('TutorReviewsService.findWarnings', () => {
     expect(ket.cacKy).toEqual(['2026-11', '2026-10', '2026-09']);
   });
 
-  it('AC-08: gia sư điểm trung bình dưới 3 → coCanhBao=true, lyDo chứa cảnh báo trung bình', async () => {
+  it('AC-08, AC-09: hai gia sư xen kẽ nhau – gia sư A chỉ kích cờ trung bình, gia sư B chỉ kích cờ đánh giá không tốt', async () => {
     const prisma = taoMock();
     const service = taoService(prisma);
     stubThamSoGanCo(prisma);
-    // Gia sư 1: 3 đánh giá, mỗi đánh giá 2 điểm mỗi tiêu chí → trung bình 2 (< 3)
+    // Gia sư 1 (A): 3 đánh giá. Chỉ 1 không tốt → không kích cờ bad count.
+    //   tongDiem = 8+12+12 = 32; trungBinhThucTe = 32/12 ≈ 2.67 < 3 → kích cờ trung bình.
+    //   diemTrungBinh = floor(32*25/3)/100 = floor(266.67)/100 = 2.66
+    // Gia sư 2 (B): 3 đánh giá. 2 không tốt → kích cờ bad count.
+    //   tongDiem = 8+8+20 = 36; trungBinhThucTe = 36/12 = 3.0, không kích cờ trung bình (< 3.0 là điều kiện).
+    //   diemTrungBinh = floor(36*25/3)/100 = 3.0
     prisma.danhGiaGiaSu.findMany.mockResolvedValue([
-      { giaSuId: 1, diemChuyenMon: 2, diemPhuongPhap: 2, diemDungGio: 2, diemThaiDo: 2 },
-      { giaSuId: 1, diemChuyenMon: 2, diemPhuongPhap: 2, diemDungGio: 2, diemThaiDo: 2 },
-      { giaSuId: 1, diemChuyenMon: 2, diemPhuongPhap: 2, diemDungGio: 2, diemThaiDo: 2 },
+      { giaSuId: 1, diemChuyenMon: 2, diemPhuongPhap: 2, diemDungGio: 2, diemThaiDo: 2 }, // A bad
+      { giaSuId: 2, diemChuyenMon: 2, diemPhuongPhap: 2, diemDungGio: 2, diemThaiDo: 2 }, // B bad
+      { giaSuId: 1, diemChuyenMon: 3, diemPhuongPhap: 3, diemDungGio: 3, diemThaiDo: 3 }, // A ok
+      { giaSuId: 2, diemChuyenMon: 2, diemPhuongPhap: 2, diemDungGio: 2, diemThaiDo: 2 }, // B bad
+      { giaSuId: 1, diemChuyenMon: 3, diemPhuongPhap: 3, diemDungGio: 3, diemThaiDo: 3 }, // A ok
+      { giaSuId: 2, diemChuyenMon: 5, diemPhuongPhap: 5, diemDungGio: 5, diemThaiDo: 5 }, // B good
     ]);
 
     const ket = await service.findWarnings({}, BAY_GIO);
-    expect(ket.items).toHaveLength(1);
-    const item = ket.items[0];
-    expect(item.giaSuId).toBe(1);
-    expect(item.coCanhBao).toBe(true);
-    expect(item.lyDo.length).toBeGreaterThan(0);
-    expect(item.lyDo[0]).toContain('2');
-    expect(item.lyDo[0]).toContain('3');
-  });
 
-  it('AC-09: gia sư có 2 đánh giá không tốt → coCanhBao=true, lyDo chứa cảnh báo số đánh giá không tốt', async () => {
-    const prisma = taoMock();
-    const service = taoService(prisma);
-    stubThamSoGanCo(prisma);
-    // Gia sư 2: 2 đánh giá không tốt (trung bình riêng ≤ 2), 1 đánh giá tốt
-    // Trung bình tổng: (2+2+2+2 + 2+2+2+2 + 5+5+5+5) / 12 = (8+8+20)/12 = 3.0 → đúng ngưỡng, không kích cờ trung bình
-    prisma.danhGiaGiaSu.findMany.mockResolvedValue([
-      { giaSuId: 2, diemChuyenMon: 2, diemPhuongPhap: 2, diemDungGio: 2, diemThaiDo: 2 },
-      { giaSuId: 2, diemChuyenMon: 2, diemPhuongPhap: 2, diemDungGio: 2, diemThaiDo: 2 },
-      { giaSuId: 2, diemChuyenMon: 5, diemPhuongPhap: 5, diemDungGio: 5, diemThaiDo: 5 },
-    ]);
+    expect(ket.items).toHaveLength(2);
 
-    const ket = await service.findWarnings({}, BAY_GIO);
-    expect(ket.items).toHaveLength(1);
-    const item = ket.items[0];
-    expect(item.giaSuId).toBe(2);
-    expect(item.coCanhBao).toBe(true);
-    expect(item.soDanhGiaKhongTot).toBe(2);
-    expect(item.lyDo.some((l) => l.includes('2') && l.includes('không tốt'))).toBe(true);
+    const a = ket.items.find((i) => i.giaSuId === 1)!;
+    expect(a).toBeDefined();
+    expect(a.soDanhGia).toBe(3);
+    expect(a.diemTrungBinh).toBe(2.66);
+    expect(a.soDanhGiaKhongTot).toBe(1);
+    expect(a.coCanhBao).toBe(true);
+    expect(a.lyDo).toEqual(['Điểm trung bình 2,66, dưới ngưỡng 3']);
+
+    const b = ket.items.find((i) => i.giaSuId === 2)!;
+    expect(b).toBeDefined();
+    expect(b.soDanhGia).toBe(3);
+    expect(b.diemTrungBinh).toBe(3);
+    expect(b.soDanhGiaKhongTot).toBe(2);
+    expect(b.coCanhBao).toBe(true);
+    expect(b.lyDo).toEqual(['2 đánh giá không tốt, ngưỡng là 2']);
   });
 
   it('AC-11: trả về đủ diemTrungBinh, soDanhGiaKhongTot, lyDo', async () => {
