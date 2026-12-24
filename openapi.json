@@ -13264,6 +13264,16 @@
               }
             ]
           },
+          "phanCongSapToi": {
+            "nullable": true,
+            "description": "Phân công tiếp theo (chỉ điều phối và quản lý)",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ClassAssignmentDto"
+              }
+            ]
+          },
           "ghiDanh": {
             "type": "array",
             "items": {
@@ -13318,6 +13328,7 @@
           "ngayKetThucDuKien",
           "lyDoTamDungHoacHuy",
           "phanCongHienTai",
+          "phanCongSapToi",
           "ghiDanh",
           "lichCoDinhHienTai",
           "buoiHocThu",

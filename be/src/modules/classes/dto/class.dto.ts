@@ -373,6 +373,13 @@ export class ClassDetailDto {
   @ApiProperty({ type: ClassAssignmentDto, nullable: true })
   phanCongHienTai: ClassAssignmentDto | null;
 
+  @ApiProperty({
+    type: ClassAssignmentDto,
+    nullable: true,
+    description: 'Phân công tiếp theo (chỉ điều phối và quản lý)',
+  })
+  phanCongSapToi: ClassAssignmentDto | null;
+
   @ApiProperty({ type: [ClassEnrollmentDto] })
   ghiDanh: ClassEnrollmentDto[];
 

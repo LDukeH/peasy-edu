@@ -1,5 +1,5 @@
 import { ConflictException } from '@nestjs/common';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { MaLoiTrungLich } from '../../common/enums/lop-hoc.enum.js';
 import { VaiTro } from '../../common/enums/tai-khoan.enum.js';
 import { chuoiSangTime, ngaySangDate } from '../../common/ngay-gio.js';
@@ -48,7 +48,7 @@ describe('class.mapper', () => {
         id: 21,
         ma: 'PC00021',
         loai: 'CHINH',
-        hieuLucTuNgay: ngaySangDate('2026-12-07'),
+        hieuLucTuNgay: ngaySangDate('2020-12-07'),
         hieuLucDenNgay: null,
         thuLaoMoiBuoi: 180_000,
         giaSu: {
@@ -140,6 +140,41 @@ describe('class.mapper', () => {
       );
       expect(detail.phanCongHienTai).toMatchObject({ id: 21 });
       expect(detail.lichCoDinhHienTai).toHaveLength(1);
+    }
+  });
+
+  it('bàn giao lúc nửa đêm Việt Nam, ẩn phân công sắp tới sau khi đóng lớp', () => {
+    vi.useFakeTimers();
+    try {
+      const moc = ngaySangDate('2026-12-01');
+      const pc = detailRow.phanCong[0];
+      const row = {
+        ...detailRow,
+        phanCong: [
+          { ...pc, hieuLucDenNgay: moc },
+          { ...pc, id: 22, hieuLucTuNgay: moc },
+        ],
+      };
+      vi.setSystemTime(new Date('2026-11-30T16:59:59Z'));
+      for (const trangThai of ['DANG_HOC', 'TAM_DUNG'] as const) {
+        const detail = anhXaChiTietLop({ ...row, trangThai }, VaiTro.DIEU_PHOI);
+        expect(detail.phanCongHienTai?.id).toBe(21);
+        expect(detail.phanCongSapToi?.id).toBe(22);
+      }
+      for (const trangThai of ['KET_THUC', 'HUY'] as const) {
+        const detail = anhXaChiTietLop({ ...row, trangThai }, VaiTro.QUAN_LY);
+        expect(detail.phanCongHienTai).toBeNull();
+        expect(detail.phanCongSapToi).toBeNull();
+      }
+      for (const role of [VaiTro.GIA_SU, VaiTro.PHU_HUYNH]) {
+        expect(anhXaChiTietLop(row, role).phanCongSapToi).toBeNull();
+      }
+      vi.setSystemTime(new Date('2026-11-30T17:00:00Z'));
+      const detail = anhXaChiTietLop(row, VaiTro.DIEU_PHOI);
+      expect(detail.phanCongHienTai?.id).toBe(22);
+      expect(detail.phanCongSapToi).toBeNull();
+    } finally {
+      vi.useRealTimers();
     }
   });
 
