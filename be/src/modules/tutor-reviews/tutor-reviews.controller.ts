@@ -37,6 +37,10 @@ import {
   TutorReviewDto,
   TutorReviewListDto,
 } from './dto/tutor-review.dto.js';
+import {
+  TutorWarningListDto,
+  TutorWarningQueryDto,
+} from './dto/tutor-warning.dto.js';
 
 const CHUA_DANG_NHAP = {
   type: ErrorResponseDto,
@@ -186,5 +190,21 @@ export class TutorReviewsController {
     @CurrentUser() user: AuthUser,
   ): Promise<TutorReviewDto> {
     return this.service.respond(user, id, dto);
+  }
+
+  @Get('warnings')
+  @Roles(VaiTro.QUAN_LY, VaiTro.DIEU_PHOI)
+  @ApiOperation({
+    summary: 'Tổng hợp cờ cảnh báo gia sư cho điều phối và quản lý',
+    description:
+      'Tính dựa trên các đánh giá trong soThang kỳ gần nhất. giaSuId không bắt buộc.',
+  })
+  @ApiOkResponse({ type: TutorWarningListDto })
+  @ApiUnauthorizedResponse(CHUA_DANG_NHAP)
+  @ApiForbiddenResponse(KHONG_CO_QUYEN)
+  findWarnings(
+    @Query() query: TutorWarningQueryDto,
+  ): Promise<TutorWarningListDto> {
+    return this.service.findWarnings(query);
   }
 }

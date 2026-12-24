@@ -9,7 +9,7 @@ const layHandler = (prototype: object, ten: string) =>
 
 describe('Phân quyền route đánh giá gia sư', () => {
   const reflector = new Reflector();
-  const { PHU_HUYNH, GIA_SU } = VaiTro;
+  const { PHU_HUYNH, GIA_SU, QUAN_LY, DIEU_PHOI } = VaiTro;
   const c = TutorReviewsController.prototype;
 
   it.each<[object, string, VaiTro[]]>([
@@ -19,6 +19,7 @@ describe('Phân quyền route đánh giá gia sư', () => {
     [c, 'update', [PHU_HUYNH]],
     [c, 'findReceived', [GIA_SU]],
     [c, 'respond', [GIA_SU]],
+    [c, 'findWarnings', [QUAN_LY, DIEU_PHOI]],
   ])('%o %s', (prototype, ten, vaiTro) => {
     const handler = layHandler(prototype, ten);
     expect(reflector.get(ROLES_KEY, handler)).toEqual(vaiTro);
@@ -35,6 +36,7 @@ describe('Controller chuyển đúng tham số cho service', () => {
     update: vi.fn(),
     findReceived: vi.fn(),
     respond: vi.fn(),
+    findWarnings: vi.fn(),
   };
   const c = new TutorReviewsController(service as never);
 
@@ -74,6 +76,12 @@ describe('Controller chuyển đúng tham số cho service', () => {
       () => c.respond(8, { phanHoi: 'Cảm ơn' } as never, userGs),
       service.respond,
       [userGs, 8, { phanHoi: 'Cảm ơn' }],
+    ],
+    [
+      'findWarnings',
+      () => c.findWarnings({ giaSuId: 3 } as never),
+      service.findWarnings,
+      [{ giaSuId: 3 }],
     ],
   ])('%s', async (_ten, goi, ham, thamSo) => {
     ham.mockResolvedValueOnce('ket-qua');

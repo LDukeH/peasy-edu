@@ -8547,6 +8547,66 @@
           "TutorReviews"
         ]
       }
+    },
+    "/api/tutor-reviews/warnings": {
+      "get": {
+        "description": "Tính dựa trên các đánh giá trong soThang kỳ gần nhất. giaSuId không bắt buộc.",
+        "operationId": "tutorReviews_findWarnings",
+        "parameters": [
+          {
+            "name": "giaSuId",
+            "required": false,
+            "in": "query",
+            "description": "Lọc theo giaSuId; bỏ trống để lấy tất cả gia sư có đánh giá",
+            "schema": {
+              "minimum": 1,
+              "example": 3,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TutorWarningListDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Phiên đăng nhập không hợp lệ hoặc đã hết hạn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bạn không có quyền thực hiện thao tác này",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Tổng hợp cờ cảnh báo gia sư cho điều phối và quản lý",
+        "tags": [
+          "TutorReviews"
+        ]
+      }
     }
   },
   "info": {
@@ -18306,6 +18366,75 @@
         },
         "required": [
           "phanHoi"
+        ]
+      },
+      "TutorWarningDto": {
+        "type": "object",
+        "properties": {
+          "giaSuId": {
+            "type": "integer",
+            "example": 3
+          },
+          "soDanhGia": {
+            "type": "integer",
+            "example": 5
+          },
+          "diemTrungBinh": {
+            "type": "number",
+            "example": 2.75
+          },
+          "soDanhGiaKhongTot": {
+            "type": "integer",
+            "example": 2
+          },
+          "coCanhBao": {
+            "type": "boolean",
+            "example": true
+          },
+          "lyDo": {
+            "example": [
+              "Điểm trung bình 2,75, dưới ngưỡng 3"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "giaSuId",
+          "soDanhGia",
+          "diemTrungBinh",
+          "soDanhGiaKhongTot",
+          "coCanhBao",
+          "lyDo"
+        ]
+      },
+      "TutorWarningListDto": {
+        "type": "object",
+        "properties": {
+          "cacKy": {
+            "description": "Các kỳ tháng được xét (mới trước)",
+            "example": [
+              "2026-11",
+              "2026-10",
+              "2026-09"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TutorWarningDto"
+            }
+          }
+        },
+        "required": [
+          "cacKy",
+          "items"
         ]
       }
     }

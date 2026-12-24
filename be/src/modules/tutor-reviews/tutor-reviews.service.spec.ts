@@ -10,6 +10,8 @@ import { hocVienCuaMinh } from '../../common/auth/ownership.service.js';
 import { VaiTro } from '../../common/enums/tai-khoan.enum.js';
 import { TutorReviewsService } from './tutor-reviews.service.js';
 
+// Dùng chung: BAY_GIO tính theo hướng dẫn plan → kỳ 2026-11, 3 kỳ gần nhất = ['2026-11','2026-10','2026-09']
+
 const BAY_GIO = new Date('2026-12-24T03:00:00Z');
 // kỳ được chấm = 2026-11
 
@@ -642,7 +644,7 @@ describe('TutorReviewsService.respond', () => {
     expect(updateManyCall?.data?.thoiDiemPhanHoi).toEqual(BAY_GIO);
   });
 
-  it('AC-07: kết quả trả về có phanHoi và thoiDiemPhanHoi đã lưu', async () => {
+  it('AC-07: kết quả trả về có phanHoi và thoiDiemPhanHoi đã lưu, không có nguoiGuiTaiKhoanId và nguoiGui', async () => {
     const prisma = taoMock();
     const service = taoService(prisma);
     stubThamSo(prisma);
@@ -655,6 +657,8 @@ describe('TutorReviewsService.respond', () => {
     const ket = await service.respond(USER_GS, BAN_GHI_TAO.id, DTO_PHAN_HOI, BAY_GIO);
     expect(ket.phanHoi).toBe(BAN_GHI_CO_PHAN_HOI.phanHoi);
     expect(ket.thoiDiemPhanHoi).toBe(BAN_GHI_CO_PHAN_HOI.thoiDiemPhanHoi.toISOString());
+    expect(Object.keys(ket)).not.toContain('nguoiGuiTaiKhoanId');
+    expect(Object.keys(ket)).not.toContain('nguoiGui');
   });
 
   it('AC-07: updateMany trả count = 0 → ConflictException', async () => {
@@ -717,5 +721,148 @@ describe('TutorReviewsService.respond', () => {
     const ket = await service.findMine(USER_PH, {});
     expect(ket.items[0].phanHoi).toBe(BAN_GHI_CO_PHAN_HOI.phanHoi);
     expect(ket.items[0].thoiDiemPhanHoi).toBe(BAN_GHI_CO_PHAN_HOI.thoiDiemPhanHoi.toISOString());
+  });
+});
+
+// ---------------------------------------------------------------------------
+// T5: findWarnings
+// ---------------------------------------------------------------------------
+
+/** Stub thamSoNghiepVu với tham số gắn cờ: soThang=3, trungBinhDuoi=3, soDanhGiaKhongTotTu=2, diemKhongTotToiDa=2. */
+function stubThamSoGanCo(prisma: ReturnType<typeof taoMock>) {
+  prisma.thamSoNghiepVu.findMany.mockResolvedValue([
+    { ma: 'danh_gia_han_sua_ngay', giaTri: 7 },
+    {
+      ma: 'gia_su_dieu_kien_gan_co',
+      giaTri: { soThang: 3, trungBinhDuoi: 3.0, soDanhGiaKhongTotTu: 2 },
+    },
+    { ma: 'danh_gia_khong_tot_diem_toi_da', giaTri: 2 },
+  ]);
+}
+
+describe('TutorReviewsService.findWarnings', () => {
+  it('AC-10: truy vấn kyThang in 3 kỳ gần nhất (BAY_GIO → 2026-11,2026-10,2026-09)', async () => {
+    const prisma = taoMock();
+    const service = taoService(prisma);
+    stubThamSoGanCo(prisma);
+    prisma.danhGiaGiaSu.findMany.mockResolvedValue([]);
+
+    await service.findWarnings({}, BAY_GIO);
+
+    const goiFindMany = prisma.danhGiaGiaSu.findMany.mock.calls[0]?.[0];
+    expect(goiFindMany?.where?.kyThang?.in).toEqual(['2026-11', '2026-10', '2026-09']);
+  });
+
+  it('AC-10: đổi soThang=2 → chỉ còn 2 kỳ trong truy vấn', async () => {
+    const prisma = taoMock();
+    const service = taoService(prisma);
+    prisma.thamSoNghiepVu.findMany.mockResolvedValue([
+      { ma: 'danh_gia_han_sua_ngay', giaTri: 7 },
+      {
+        ma: 'gia_su_dieu_kien_gan_co',
+        giaTri: { soThang: 2, trungBinhDuoi: 3.0, soDanhGiaKhongTotTu: 2 },
+      },
+      { ma: 'danh_gia_khong_tot_diem_toi_da', giaTri: 2 },
+    ]);
+    prisma.danhGiaGiaSu.findMany.mockResolvedValue([]);
+
+    await service.findWarnings({}, BAY_GIO);
+
+    const goiFindMany = prisma.danhGiaGiaSu.findMany.mock.calls[0]?.[0];
+    expect(goiFindMany?.where?.kyThang?.in).toEqual(['2026-11', '2026-10']);
+  });
+
+  it('AC-10: không có đánh giá nào trong 3 kỳ → items = []', async () => {
+    const prisma = taoMock();
+    const service = taoService(prisma);
+    stubThamSoGanCo(prisma);
+    prisma.danhGiaGiaSu.findMany.mockResolvedValue([]);
+
+    const ket = await service.findWarnings({}, BAY_GIO);
+    expect(ket.items).toEqual([]);
+    expect(ket.cacKy).toEqual(['2026-11', '2026-10', '2026-09']);
+  });
+
+  it('AC-08: gia sư điểm trung bình dưới 3 → coCanhBao=true, lyDo chứa cảnh báo trung bình', async () => {
+    const prisma = taoMock();
+    const service = taoService(prisma);
+    stubThamSoGanCo(prisma);
+    // Gia sư 1: 3 đánh giá, mỗi đánh giá 2 điểm mỗi tiêu chí → trung bình 2 (< 3)
+    prisma.danhGiaGiaSu.findMany.mockResolvedValue([
+      { giaSuId: 1, diemChuyenMon: 2, diemPhuongPhap: 2, diemDungGio: 2, diemThaiDo: 2 },
+      { giaSuId: 1, diemChuyenMon: 2, diemPhuongPhap: 2, diemDungGio: 2, diemThaiDo: 2 },
+      { giaSuId: 1, diemChuyenMon: 2, diemPhuongPhap: 2, diemDungGio: 2, diemThaiDo: 2 },
+    ]);
+
+    const ket = await service.findWarnings({}, BAY_GIO);
+    expect(ket.items).toHaveLength(1);
+    const item = ket.items[0];
+    expect(item.giaSuId).toBe(1);
+    expect(item.coCanhBao).toBe(true);
+    expect(item.lyDo.length).toBeGreaterThan(0);
+    expect(item.lyDo[0]).toContain('2');
+    expect(item.lyDo[0]).toContain('3');
+  });
+
+  it('AC-09: gia sư có 2 đánh giá không tốt → coCanhBao=true, lyDo chứa cảnh báo số đánh giá không tốt', async () => {
+    const prisma = taoMock();
+    const service = taoService(prisma);
+    stubThamSoGanCo(prisma);
+    // Gia sư 2: 2 đánh giá không tốt (trung bình riêng ≤ 2), 1 đánh giá tốt
+    // Trung bình tổng: (2+2+2+2 + 2+2+2+2 + 5+5+5+5) / 12 = (8+8+20)/12 = 3.0 → đúng ngưỡng, không kích cờ trung bình
+    prisma.danhGiaGiaSu.findMany.mockResolvedValue([
+      { giaSuId: 2, diemChuyenMon: 2, diemPhuongPhap: 2, diemDungGio: 2, diemThaiDo: 2 },
+      { giaSuId: 2, diemChuyenMon: 2, diemPhuongPhap: 2, diemDungGio: 2, diemThaiDo: 2 },
+      { giaSuId: 2, diemChuyenMon: 5, diemPhuongPhap: 5, diemDungGio: 5, diemThaiDo: 5 },
+    ]);
+
+    const ket = await service.findWarnings({}, BAY_GIO);
+    expect(ket.items).toHaveLength(1);
+    const item = ket.items[0];
+    expect(item.giaSuId).toBe(2);
+    expect(item.coCanhBao).toBe(true);
+    expect(item.soDanhGiaKhongTot).toBe(2);
+    expect(item.lyDo.some((l) => l.includes('2') && l.includes('không tốt'))).toBe(true);
+  });
+
+  it('AC-11: trả về đủ diemTrungBinh, soDanhGiaKhongTot, lyDo', async () => {
+    const prisma = taoMock();
+    const service = taoService(prisma);
+    stubThamSoGanCo(prisma);
+    prisma.danhGiaGiaSu.findMany.mockResolvedValue([
+      { giaSuId: 3, diemChuyenMon: 4, diemPhuongPhap: 4, diemDungGio: 4, diemThaiDo: 4 },
+    ]);
+
+    const ket = await service.findWarnings({}, BAY_GIO);
+    expect(ket.items).toHaveLength(1);
+    const item = ket.items[0];
+    expect(item.diemTrungBinh).toBe(4);
+    expect(item.soDanhGiaKhongTot).toBe(0);
+    expect(item.lyDo).toEqual([]);
+    expect(item.coCanhBao).toBe(false);
+  });
+
+  it('AC-10: lọc theo giaSuId khi có trong query', async () => {
+    const prisma = taoMock();
+    const service = taoService(prisma);
+    stubThamSoGanCo(prisma);
+    prisma.danhGiaGiaSu.findMany.mockResolvedValue([]);
+
+    await service.findWarnings({ giaSuId: 5 }, BAY_GIO);
+
+    const goiFindMany = prisma.danhGiaGiaSu.findMany.mock.calls[0]?.[0];
+    expect(goiFindMany?.where?.giaSuId).toBe(5);
+  });
+
+  it('AC-12: không gọi hàm ghi nào của danhGiaGiaSu (chỉ đọc)', async () => {
+    const prisma = taoMock();
+    const service = taoService(prisma);
+    stubThamSoGanCo(prisma);
+    prisma.danhGiaGiaSu.findMany.mockResolvedValue([]);
+
+    await service.findWarnings({}, BAY_GIO);
+
+    expect(prisma.danhGiaGiaSu.create).not.toHaveBeenCalled();
+    expect(prisma.danhGiaGiaSu.updateMany).not.toHaveBeenCalled();
   });
 });

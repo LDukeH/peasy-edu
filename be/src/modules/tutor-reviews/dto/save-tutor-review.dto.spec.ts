@@ -78,6 +78,10 @@ describe('RespondTutorReviewDto – phanHoi', () => {
   it('AC-07: phanHoi vắng → lỗi', async () => {
     expect(await loi(RespondTutorReviewDto, {})).toContain('phanHoi');
   });
+
+  it('AC-07: phanHoi 1001 ký tự → lỗi', async () => {
+    expect(await loi(RespondTutorReviewDto, { phanHoi: 'a'.repeat(1001) })).toContain('phanHoi');
+  });
 });
 
 describe('UpdateTutorReviewDto – nhanXet', () => {

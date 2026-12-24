@@ -18,7 +18,12 @@ import {
 } from '../../common/tham-so-nghiep-vu.js';
 import type { PaginationQueryDto } from '../../common/dto/pagination-query.dto.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { kyDuocCham } from './quy-tac-danh-gia.js';
+import {
+  cacKyGanNhat,
+  docThamSoGanCo,
+  kyDuocCham,
+  tongHopDanhGia,
+} from './quy-tac-danh-gia.js';
 import {
   TUTOR_REVIEW_SELECT,
   toTutorReviewDto,
@@ -34,6 +39,11 @@ import type {
   TutorReviewDto,
   TutorReviewListDto,
 } from './dto/tutor-review.dto.js';
+import type {
+  TutorWarningDto,
+  TutorWarningListDto,
+  TutorWarningQueryDto,
+} from './dto/tutor-warning.dto.js';
 
 /** Điều kiện DiemDanh cho findPending và create (chung). */
 function dieuKienDiemDanh(
@@ -295,6 +305,55 @@ export class TutorReviewsService {
       select: TUTOR_REVIEW_SELECT,
     });
     return toTutorReviewDto(updated!, hanSuaNgay);
+  }
+
+  async findWarnings(
+    query: TutorWarningQueryDto,
+    bayGio: Date = new Date(),
+  ): Promise<TutorWarningListDto> {
+    const thamSoBanGhi = await docThamSo(this.prisma, [
+      'gia_su_dieu_kien_gan_co',
+      'danh_gia_khong_tot_diem_toi_da',
+    ] as const);
+    const thamSo = docThamSoGanCo(
+      thamSoBanGhi.gia_su_dieu_kien_gan_co,
+      thamSoBanGhi.danh_gia_khong_tot_diem_toi_da,
+    );
+
+    const cacKy = cacKyGanNhat(bayGio, thamSo.soThang);
+
+    const banGhi = await this.prisma.danhGiaGiaSu.findMany({
+      where: {
+        kyThang: { in: cacKy },
+        ...(query.giaSuId !== undefined && { giaSuId: query.giaSuId }),
+      },
+      select: {
+        giaSuId: true,
+        diemChuyenMon: true,
+        diemPhuongPhap: true,
+        diemDungGio: true,
+        diemThaiDo: true,
+      },
+    });
+
+    // Gom nhóm theo giaSuId
+    const nhomTheoGiaSu = new Map<number, typeof banGhi>();
+    for (const bg of banGhi) {
+      let nhom = nhomTheoGiaSu.get(bg.giaSuId);
+      if (!nhom) {
+        nhom = [];
+        nhomTheoGiaSu.set(bg.giaSuId, nhom);
+      }
+      nhom.push(bg);
+    }
+
+    const items: TutorWarningDto[] = [];
+    for (const [giaSuId, dsDanhGia] of nhomTheoGiaSu) {
+      const tongHop = tongHopDanhGia(dsDanhGia, thamSo);
+      items.push({ giaSuId, ...tongHop });
+    }
+
+    return { cacKy, items };
   }
 
   /** Đọc hanSuaNgay từ tham số nghiệp vụ. */
