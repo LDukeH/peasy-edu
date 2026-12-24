@@ -4,13 +4,6 @@ import { useId } from "react";
 import type { TutorReviewDto } from "@/api/generated/model";
 import { cn } from "@/lib/utils";
 
-/** "2026-11" → "tháng 11/2026" */
-export function formatKyThang(ky: string): string {
-  const [yyyy, mm] = ky.split("-");
-  if (!yyyy || !mm) return ky;
-  return `tháng ${Number(mm)}/${yyyy}`;
-}
-
 const CRITERIA: {
   key: "diemChuyenMon" | "diemPhuongPhap" | "diemDungGio" | "diemThaiDo";
   label: string;

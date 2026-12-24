@@ -16,7 +16,8 @@ import { Notice } from "@/components/ui/notice";
 import { PageHeader } from "@/components/ui/page-header";
 import { extractApiError } from "@/lib/api-error";
 import { formatDateTimeVN } from "@/components/ket-noi/helpers";
-import { BangDiem, formatKyThang } from "./diem-danh-gia";
+import { formatKyThang } from "@/lib/tai-chinh/data";
+import { BangDiem } from "./diem-danh-gia";
 
 const PAGE_SIZE = 10;
 
@@ -67,7 +68,7 @@ function PhanHoiModal({
           Lớp: <span className="font-medium text-[#33465c]">{review.maLop}</span>
           {" · "}Môn: <span className="font-medium text-[#33465c]">{review.tenMon}</span>
           {" · "}Kỳ:{" "}
-          <span className="font-medium text-[#33465c]">{formatKyThang(review.kyThang)}</span>
+          <span className="font-medium text-[#33465c]">{formatKyThang(review.kyThang).toLowerCase()}</span>
         </p>
 
         <p className="rounded-[8px] border border-[#b2730d]/25 bg-[#fff7de] px-3 py-2 text-xs font-medium text-[#7a440a]">
@@ -206,7 +207,7 @@ export function DanhGiaNhanDuocView() {
                     <p className="text-xs text-[#52677d]">
                       Kỳ:{" "}
                       <span className="font-medium text-[#33465c]">
-                        {formatKyThang(review.kyThang)}
+                        {formatKyThang(review.kyThang).toLowerCase()}
                       </span>
                       {" · "}Nhận lúc {formatDateTimeVN(review.thoiDiemGui)}
                     </p>

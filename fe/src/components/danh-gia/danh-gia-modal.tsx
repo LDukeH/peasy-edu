@@ -10,7 +10,8 @@ import { Button } from "@/components/ui/button";
 import { TextareaField } from "@/components/ui/field";
 import { Modal } from "@/components/ui/modal";
 import { extractApiError } from "@/lib/api-error";
-import { ChonDiem, formatKyThang } from "./diem-danh-gia";
+import { formatKyThang } from "@/lib/tai-chinh/data";
+import { ChonDiem } from "./diem-danh-gia";
 
 type Scores = {
   diemChuyenMon: number | null;
@@ -139,7 +140,7 @@ export function DanhGiaModal(props: Props) {
     <Modal title={title} onClose={props.onClose} disableClose={isPending}>
       <div className="flex flex-col gap-4">
         <p className="text-sm text-[#52677d]">
-          Kỳ: <span className="font-medium text-[#33465c]">{formatKyThang(ky)}</span>
+          Kỳ: <span className="font-medium text-[#33465c]">{formatKyThang(ky).toLowerCase()}</span>
           {props.mode === "create" && (
             <>
               {" · "}Lớp: <span className="font-medium text-[#33465c]">{props.pending.maLop}</span>

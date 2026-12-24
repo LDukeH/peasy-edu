@@ -16,7 +16,8 @@ import { PageHeader } from "@/components/ui/page-header";
 import { extractApiError } from "@/lib/api-error";
 import { formatDateTimeVN } from "@/components/ket-noi/helpers";
 import { DanhGiaModal } from "./danh-gia-modal";
-import { BangDiem, formatKyThang } from "./diem-danh-gia";
+import { formatKyThang } from "@/lib/tai-chinh/data";
+import { BangDiem } from "./diem-danh-gia";
 
 const PAGE_SIZE = 10;
 
@@ -81,7 +82,7 @@ export function DanhGiaCuaToiView() {
           Chờ đánh giá
           {kyThang && (
             <span className="ml-2 text-sm font-normal text-[#52677d]">
-              ({formatKyThang(kyThang)})
+              ({formatKyThang(kyThang).toLowerCase()})
             </span>
           )}
         </h2>
@@ -216,7 +217,7 @@ export function DanhGiaCuaToiView() {
                         <p className="text-xs text-[#52677d]">
                           Kỳ:{" "}
                           <span className="font-medium text-[#33465c]">
-                            {formatKyThang(review.kyThang)}
+                            {formatKyThang(review.kyThang).toLowerCase()}
                           </span>
                           {" · "}Gửi lúc {formatDateTimeVN(review.thoiDiemGui)}
                         </p>

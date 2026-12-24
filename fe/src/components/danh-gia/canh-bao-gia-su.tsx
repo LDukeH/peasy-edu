@@ -12,10 +12,10 @@ export function NhanCanhBao({ canhBao }: { canhBao: TutorWarningDto }) {
   return (
     <span
       title={title}
-      aria-label={`Cảnh báo: ${title}`}
-      className="inline-flex items-center rounded-[6px] border border-[#b2730d]/30 bg-[#fff7de] px-2 py-0.5 text-[11px] font-semibold leading-4 text-[#7a440a]"
+      className="relative inline-flex items-center rounded-[6px] border border-[#b2730d]/30 bg-[#fff7de] px-2 py-0.5 text-[11px] font-semibold leading-4 text-[#7a440a]"
     >
       Cảnh báo
+      <span className="sr-only">: {title}</span>
     </span>
   );
 }
