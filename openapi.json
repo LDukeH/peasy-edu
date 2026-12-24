@@ -8506,6 +8506,16 @@
               }
             }
           },
+          "400": {
+            "description": "Dữ liệu đầu vào không hợp lệ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Phiên đăng nhập không hợp lệ hoặc đã hết hạn",
             "content": {

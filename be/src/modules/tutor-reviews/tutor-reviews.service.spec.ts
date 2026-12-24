@@ -22,6 +22,8 @@ function taoMock() {
   return {
     giaSu: {
       findUnique: vi.fn(),
+      update: vi.fn(),
+      updateMany: vi.fn(),
     },
     diemDanh: {
       findMany: vi.fn(),
@@ -879,6 +881,7 @@ describe('TutorReviewsService.findWarnings', () => {
 
     expect(prisma.danhGiaGiaSu.create).not.toHaveBeenCalled();
     expect(prisma.danhGiaGiaSu.updateMany).not.toHaveBeenCalled();
-    expect(prisma.giaSu.findUnique).not.toHaveBeenCalled();
+    expect(prisma.giaSu.update).not.toHaveBeenCalled();
+    expect(prisma.giaSu.updateMany).not.toHaveBeenCalled();
   });
 });

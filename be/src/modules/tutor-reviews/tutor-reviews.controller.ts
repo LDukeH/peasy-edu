@@ -175,6 +175,10 @@ export class TutorReviewsController {
     description: 'Chỉ được phản hồi một lần; lần thứ hai trả 409.',
   })
   @ApiCreatedResponse({ type: TutorReviewDto })
+  @ApiBadRequestResponse({
+    type: ErrorResponseDto,
+    description: 'Dữ liệu đầu vào không hợp lệ',
+  })
   @ApiUnauthorizedResponse(CHUA_DANG_NHAP)
   @ApiForbiddenResponse({
     type: ErrorResponseDto,
