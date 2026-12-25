@@ -8480,6 +8480,541 @@
           "Reports"
         ]
       }
+    },
+    "/api/tutor-reviews/pending": {
+      "get": {
+        "operationId": "tutorReviews_findPending",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PendingTutorReviewListDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Phiên đăng nhập không hợp lệ hoặc đã hết hạn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bạn không có quyền thực hiện thao tác này",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Danh sách lớp học chờ đánh giá gia sư trong kỳ được đánh giá (tháng liền trước)",
+        "tags": [
+          "TutorReviews"
+        ]
+      }
+    },
+    "/api/tutor-reviews": {
+      "post": {
+        "description": "Chỉ được gửi khi có điểm danh CO_MAT trong kỳ cho lớp và gia sư đó. Mỗi tài khoản chỉ gửi được một đánh giá cho mỗi (lớp, gia sư, kỳ).",
+        "operationId": "tutorReviews_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTutorReviewDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TutorReviewDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "kyThang không phải kỳ được đánh giá (tháng liền trước)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Phiên đăng nhập không hợp lệ hoặc đã hết hạn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Không có điểm danh hợp lệ hoặc sai vai trò",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Đánh giá cho cặp (lớp, gia sư, kỳ) này đã tồn tại",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Gửi đánh giá gia sư cho kỳ được đánh giá (tháng liền trước)",
+        "tags": [
+          "TutorReviews"
+        ]
+      }
+    },
+    "/api/tutor-reviews/mine": {
+      "get": {
+        "operationId": "tutorReviews_findMine",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Trang, bắt đầu từ 1",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "example": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "Số bản ghi mỗi trang",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "example": 20,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TutorReviewListDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Phiên đăng nhập không hợp lệ hoặc đã hết hạn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bạn không có quyền thực hiện thao tác này",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Danh sách đánh giá gia sư đã gửi của tôi",
+        "tags": [
+          "TutorReviews"
+        ]
+      }
+    },
+    "/api/tutor-reviews/{id}": {
+      "patch": {
+        "description": "Chỉ được sửa trong vòng danh_gia_han_sua_ngay ngày kể từ lúc gửi (hạn tính inclusive).",
+        "operationId": "tutorReviews_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTutorReviewDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TutorReviewDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu đầu vào không hợp lệ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Phiên đăng nhập không hợp lệ hoặc đã hết hạn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Không phải người gửi hoặc sai vai trò",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy đánh giá",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Đánh giá đã quá hạn chỉnh sửa",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Sửa đánh giá trong hạn",
+        "tags": [
+          "TutorReviews"
+        ]
+      }
+    },
+    "/api/tutor-reviews/received": {
+      "get": {
+        "operationId": "tutorReviews_findReceived",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Trang, bắt đầu từ 1",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "example": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "Số bản ghi mỗi trang",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "example": 20,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TutorReviewListDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Phiên đăng nhập không hợp lệ hoặc đã hết hạn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bạn không có quyền thực hiện thao tác này",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Tài khoản chưa liên kết hồ sơ gia sư",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Danh sách đánh giá gia sư nhận được",
+        "tags": [
+          "TutorReviews"
+        ]
+      }
+    },
+    "/api/tutor-reviews/{id}/response": {
+      "post": {
+        "description": "Chỉ được phản hồi một lần; lần thứ hai trả 409.",
+        "operationId": "tutorReviews_respond",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RespondTutorReviewDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TutorReviewDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu đầu vào không hợp lệ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Phiên đăng nhập không hợp lệ hoặc đã hết hạn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Không phải gia sư của đánh giá này hoặc sai vai trò",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy đánh giá hoặc tài khoản chưa liên kết hồ sơ gia sư",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Đánh giá này đã được phản hồi",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Gia sư phản hồi đánh giá (một lần)",
+        "tags": [
+          "TutorReviews"
+        ]
+      }
+    },
+    "/api/tutor-reviews/warnings": {
+      "get": {
+        "description": "Tính dựa trên các đánh giá trong soThang kỳ gần nhất. giaSuId không bắt buộc.",
+        "operationId": "tutorReviews_findWarnings",
+        "parameters": [
+          {
+            "name": "giaSuId",
+            "required": false,
+            "in": "query",
+            "description": "Lọc theo giaSuId; bỏ trống để lấy tất cả gia sư có đánh giá",
+            "schema": {
+              "minimum": 1,
+              "example": 3,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TutorWarningListDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Phiên đăng nhập không hợp lệ hoặc đã hết hạn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bạn không có quyền thực hiện thao tác này",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Tổng hợp cờ cảnh báo gia sư cho điều phối và quản lý",
+        "tags": [
+          "TutorReviews"
+        ]
+      }
     }
   },
   "info": {
@@ -18320,6 +18855,386 @@
           "thoiDiemTinh",
           "nghiepVu",
           "taiChinh"
+        ]
+      },
+      "PendingTutorReviewDto": {
+        "type": "object",
+        "properties": {
+          "lopHocId": {
+            "type": "integer",
+            "example": 7
+          },
+          "maLop": {
+            "type": "string",
+            "example": "LP00007"
+          },
+          "tenMon": {
+            "type": "string",
+            "example": "Toán"
+          },
+          "giaSuId": {
+            "type": "integer",
+            "example": 3
+          },
+          "tenGiaSu": {
+            "type": "string",
+            "example": "Vũ Ngọc Hân"
+          },
+          "tenHocVien": {
+            "example": [
+              "Nguyễn Bảo An"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "lopHocId",
+          "maLop",
+          "tenMon",
+          "giaSuId",
+          "tenGiaSu",
+          "tenHocVien"
+        ]
+      },
+      "PendingTutorReviewListDto": {
+        "type": "object",
+        "properties": {
+          "kyThang": {
+            "type": "string",
+            "description": "Kỳ tháng đang được phụ huynh chấm điểm (tháng liền trước)",
+            "example": "2026-11"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PendingTutorReviewDto"
+            }
+          }
+        },
+        "required": [
+          "kyThang",
+          "items"
+        ]
+      },
+      "CreateTutorReviewDto": {
+        "type": "object",
+        "properties": {
+          "diemChuyenMon": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5,
+            "example": 4
+          },
+          "diemPhuongPhap": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5,
+            "example": 4
+          },
+          "diemDungGio": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5,
+            "example": 5
+          },
+          "diemThaiDo": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5,
+            "example": 4
+          },
+          "nhanXet": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "Nhận xét (tối đa 1000 ký tự, khoảng trắng hai đầu tự cắt)",
+            "example": "Gia sư nhiệt tình, kiên nhẫn với học viên."
+          },
+          "lopHocId": {
+            "type": "integer",
+            "minimum": 1,
+            "example": 7
+          },
+          "giaSuId": {
+            "type": "integer",
+            "minimum": 1,
+            "example": 3
+          },
+          "kyThang": {
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+            "description": "Kỳ tháng định dạng YYYY-MM",
+            "example": "2026-11"
+          }
+        },
+        "required": [
+          "diemChuyenMon",
+          "diemPhuongPhap",
+          "diemDungGio",
+          "diemThaiDo",
+          "lopHocId",
+          "giaSuId",
+          "kyThang"
+        ]
+      },
+      "TutorReviewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 1
+          },
+          "ma": {
+            "type": "string",
+            "example": "DG00001"
+          },
+          "lopHocId": {
+            "type": "integer",
+            "example": 7
+          },
+          "maLop": {
+            "type": "string",
+            "example": "LP00007"
+          },
+          "tenMon": {
+            "type": "string",
+            "example": "Toán"
+          },
+          "giaSuId": {
+            "type": "integer",
+            "example": 3
+          },
+          "tenGiaSu": {
+            "type": "string",
+            "example": "Vũ Ngọc Hân"
+          },
+          "kyThang": {
+            "type": "string",
+            "example": "2026-11"
+          },
+          "diemChuyenMon": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5,
+            "example": 4
+          },
+          "diemPhuongPhap": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5,
+            "example": 4
+          },
+          "diemDungGio": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5,
+            "example": 5
+          },
+          "diemThaiDo": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5,
+            "example": 4
+          },
+          "nhanXet": {
+            "type": "string",
+            "nullable": true,
+            "example": "Gia sư nhiệt tình."
+          },
+          "thoiDiemGui": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "hanSua": {
+            "type": "string",
+            "description": "Hạn chỉnh sửa đánh giá (thoiDiemGui + hanSuaNgay ngày)",
+            "format": "date-time"
+          },
+          "phanHoi": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "thoiDiemPhanHoi": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "ma",
+          "lopHocId",
+          "maLop",
+          "tenMon",
+          "giaSuId",
+          "tenGiaSu",
+          "kyThang",
+          "diemChuyenMon",
+          "diemPhuongPhap",
+          "diemDungGio",
+          "diemThaiDo",
+          "nhanXet",
+          "thoiDiemGui",
+          "hanSua",
+          "phanHoi",
+          "thoiDiemPhanHoi"
+        ]
+      },
+      "TutorReviewListDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TutorReviewDto"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "example": 10
+          },
+          "page": {
+            "type": "integer",
+            "example": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "example": 20
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "pageSize"
+        ]
+      },
+      "UpdateTutorReviewDto": {
+        "type": "object",
+        "properties": {
+          "diemChuyenMon": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5,
+            "example": 4
+          },
+          "diemPhuongPhap": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5,
+            "example": 4
+          },
+          "diemDungGio": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5,
+            "example": 5
+          },
+          "diemThaiDo": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5,
+            "example": 4
+          },
+          "nhanXet": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "Nhận xét (tối đa 1000 ký tự, khoảng trắng hai đầu tự cắt)",
+            "example": "Gia sư nhiệt tình, kiên nhẫn với học viên."
+          }
+        },
+        "required": [
+          "diemChuyenMon",
+          "diemPhuongPhap",
+          "diemDungGio",
+          "diemThaiDo"
+        ]
+      },
+      "RespondTutorReviewDto": {
+        "type": "object",
+        "properties": {
+          "phanHoi": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000,
+            "description": "Phản hồi (không rỗng, tối đa 1000 ký tự, khoảng trắng hai đầu tự cắt)",
+            "example": "Cảm ơn phụ huynh đã gửi đánh giá, tôi sẽ tiếp tục cố gắng."
+          }
+        },
+        "required": [
+          "phanHoi"
+        ]
+      },
+      "TutorWarningDto": {
+        "type": "object",
+        "properties": {
+          "giaSuId": {
+            "type": "integer",
+            "example": 3
+          },
+          "soDanhGia": {
+            "type": "integer",
+            "example": 5
+          },
+          "diemTrungBinh": {
+            "type": "number",
+            "example": 2.75
+          },
+          "soDanhGiaKhongTot": {
+            "type": "integer",
+            "example": 2
+          },
+          "coCanhBao": {
+            "type": "boolean",
+            "example": true
+          },
+          "lyDo": {
+            "example": [
+              "Điểm trung bình 2,75, dưới ngưỡng 3"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "giaSuId",
+          "soDanhGia",
+          "diemTrungBinh",
+          "soDanhGiaKhongTot",
+          "coCanhBao",
+          "lyDo"
+        ]
+      },
+      "TutorWarningListDto": {
+        "type": "object",
+        "properties": {
+          "cacKy": {
+            "description": "Các kỳ tháng được xét (mới trước)",
+            "example": [
+              "2026-11",
+              "2026-10",
+              "2026-09"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TutorWarningDto"
+            }
+          }
+        },
+        "required": [
+          "cacKy",
+          "items"
         ]
       }
     }

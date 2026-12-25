@@ -43,6 +43,7 @@ import {
   formatTutorSubjectsSummary,
   getMockTutorDetail,
 } from "@/lib/tutor-helpers";
+import { KhungCanhBao } from "@/components/danh-gia/canh-bao-gia-su";
 import { cn } from "@/lib/utils";
 
 const VERIFICATION_CHECKLIST = [
@@ -243,6 +244,9 @@ export default function TutorDetailView() {
           {localRejectReason ?? tutor.lyDoTuChoi}
         </Notice>
       )}
+
+      {/* Only show when real API data is loaded; page falls back to mock on API error */}
+      {apiTutor?.ma && <KhungCanhBao giaSuId={apiTutor.id} />}
 
       {isLoading && !apiTutor ? (
         <div className="rounded-xl border border-[#dce4eb] bg-white p-8 text-sm text-[#52677d]">

@@ -20,6 +20,7 @@ import { SessionsModule } from './modules/sessions/sessions.module.js';
 import { BillingModule } from './modules/billing/billing.module.js';
 import { DirectConnectionsModule } from './modules/direct-connections/direct-connections.module.js';
 import { ReportsModule } from './modules/reports/reports.module.js';
+import { TutorReviewsModule } from './modules/tutor-reviews/tutor-reviews.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 
@@ -41,6 +42,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
     BillingModule,
     DirectConnectionsModule,
     ReportsModule,
+    TutorReviewsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

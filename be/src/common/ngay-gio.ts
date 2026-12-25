@@ -64,6 +64,23 @@ export function dateSangNgay(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
 
+/** Lùi kỳ tháng 'YYYY-MM' đi soThang tháng. */
+export function luiKyThang(kyThang: string, soThang: number): string {
+  const [nam, thang] = kyThang.split('-').map(Number);
+  return new Date(Date.UTC(nam, thang - 1 - soThang, 1))
+    .toISOString()
+    .slice(0, 7);
+}
+
+/** Khoảng [tu, den) của kỳ tháng 'YYYY-MM' theo giờ Việt Nam. */
+export function khoangKyThang(kyThang: string): { tu: Date; den: Date } {
+  const [nam, thang] = kyThang.split('-').map(Number);
+  return {
+    tu: new Date(Date.UTC(nam, thang - 1, 1) - LECH_MUI_GIO_VN_MS),
+    den: new Date(Date.UTC(nam, thang, 1) - LECH_MUI_GIO_VN_MS),
+  };
+}
+
 /** Ngày hôm nay theo giờ Việt Nam, dạng YYYY-MM-DD. */
 export function homNayTaiVietNam(bayGio = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', {
