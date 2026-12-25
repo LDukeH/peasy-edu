@@ -63,7 +63,7 @@ function mapSelection({
   };
 }
 
-async function loadClass(tx: Tx, id: number, ngayCuoi: string) {
+function validateInput(id: number, ngayCuoi: string) {
   if (
     id < 1 ||
     id > 2147483647 ||
@@ -71,6 +71,10 @@ async function loadClass(tx: Tx, id: number, ngayCuoi: string) {
     ngayCuoi >= '9999-12-31'
   )
     throw new BadRequestException('ID lớp hoặc ngày kết thúc không hợp lệ');
+}
+
+async function loadClass(tx: Tx, id: number, ngayCuoi: string) {
+  validateInput(id, ngayCuoi);
   const ngayHieuLuc = congNgay(ngayCuoi, 1);
   const ngay = ngaySangDate(ngayHieuLuc);
   const lop = await tx.lopHoc.findUnique({
@@ -99,7 +103,7 @@ async function loadClass(tx: Tx, id: number, ngayCuoi: string) {
         },
       },
       lichHocCoDinh: {
-        where: { OR: dangHieuLuc(ngay).OR },
+        where: dangHieuLuc(ngay),
         orderBy: [{ thu: 'asc' }, { gioBatDau: 'asc' }],
         select: {
           id: true,
@@ -289,11 +293,12 @@ export class ClassTutorChangeService {
     );
   }
 
-  selection(
+  async selection(
     id: number,
     dto: RecordTutorSelectionDto,
     user: AuthUser,
   ): Promise<TutorSelectionDto> {
+    validateInput(id, dto.ngayCuoi);
     return this.prisma.$transaction(async (tx) => {
       await lockClass(tx, id, dto.giaSuMoiId);
       const c = await loadClass(tx, id, dto.ngayCuoi);
@@ -445,6 +450,7 @@ export class ClassTutorChangeService {
     dto: ConfirmTutorChangeDto,
     user: AuthUser,
   ): Promise<TutorChangeResultDto> {
+    validateInput(id, dto.ngayCuoi);
     try {
       return await thuLaiKhiTrungMa(() =>
         this.prisma.$transaction(
@@ -468,9 +474,13 @@ export class ClassTutorChangeService {
             const ma = maTiepTheo(
               'PC',
               5,
-              (await tx.phanCong.findMany({ select: { ma: true } })).map(
-                (p) => p.ma,
-              ),
+              (
+                await tx.phanCong.findMany({
+                  select: { ma: true },
+                  orderBy: { ma: 'desc' },
+                  take: 1,
+                })
+              ).map((p) => p.ma),
             );
             await tx.phanCong.update({
               where: { id: pc.id },

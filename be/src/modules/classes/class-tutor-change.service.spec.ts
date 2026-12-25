@@ -171,11 +171,18 @@ describe('Đổi gia sư chính', () => {
       'thuLaoMoiBuoi',
     ]);
   });
-  it('không cho hồi tố, đổi lớp tạm dừng hoặc đổi lần nữa khi đang chờ', async () => {
-    const { service, lop, pc } = setup();
+  it('không cho hồi tố, ID vượt INT4, đổi lớp tạm dừng hoặc đổi lần nữa khi đang chờ', async () => {
+    const { service, tx, lop, pc } = setup();
     await expect(service.candidates(1, '2026-11-27')).rejects.toMatchObject({
       status: 400,
     });
+    for (const call of [
+      () => service.selection(9999999999, select, user),
+      () => service.confirm(9999999999, confirm, user),
+    ]) {
+      await expect(call()).rejects.toMatchObject({ status: 400 });
+    }
+    expect(tx.$queryRaw).not.toHaveBeenCalled();
     lop.trangThai = 'TAM_DUNG';
     await expect(service.preview(1, dto)).rejects.toMatchObject({
       status: 409,

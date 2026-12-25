@@ -372,14 +372,9 @@ function KiemTra({ f }: { f: FormState }) {
             Tải lại
           </button>
         </Notice>
-      ) : (
-        <Notice>
-          {buoiHoc.length ? "Các buổi tương lai đã kiểm tra. " : ""}
-          {f.lyDo.trim()
-            ? "Có thể xác nhận phân công mới."
-            : "Nhập lý do để xác nhận phân công mới."}
-        </Notice>
-      )}
+      ) : !f.lyDo.trim() ? (
+        <Notice>Nhập lý do để xác nhận phân công mới.</Notice>
+      ) : null}
     </>
   );
 }

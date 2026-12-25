@@ -18,6 +18,7 @@ import type {
   TutorCandidatesDto,
 } from "@/api/generated/model";
 import { laNgayHopLe } from "@/lib/lop/data";
+import { extractApiError } from "@/lib/api-error";
 
 export function apiDoiGiaSu(id: number) {
   return {
@@ -171,14 +172,24 @@ export function useDoiGiaSu(
         phienBan: result.phienBan,
       });
   }
+  function doiLyDo(v: string) {
+    if (save.error && extractApiError(save.error).statusCode !== 409)
+      save.reset();
+    setLyDo(v);
+  }
+  function doiTien(v: string) {
+    if (save.error && extractApiError(save.error).statusCode !== 409)
+      save.reset();
+    setTien(v);
+  }
   return {
     ngayCuoi,
     doiNgay,
     ngayHopLe,
     lyDo,
-    setLyDo,
+    setLyDo: doiLyDo,
     tien,
-    setTien,
+    setTien: doiTien,
     tienHopLe,
     list,
     data,
