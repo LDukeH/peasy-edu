@@ -42,6 +42,10 @@ const KE_TOAN = { id: 3, ma: "KT00003", hoTen: "Đặng Hồng Nhung" };
 
 function role(): Role {
   try {
+    if (
+      window.location.pathname === "/dieu-phoi/lop/LP00815/doi-gia-su" &&
+      new URLSearchParams(window.location.search).get("demo") === "doi-gia-su"
+    ) return "DIEU_PHOI";
     const r = window.localStorage.getItem(MOCK_ROLE_KEY) as Role | null;
     if (r && r in USERS) return r;
   } catch {

@@ -8,10 +8,7 @@ import { Prisma } from '@prisma/client';
 import type { AuthUser } from '../../common/auth/auth-user.js';
 import { MaLoiTrungLich } from '../../common/enums/lop-hoc.enum.js';
 import type { HinhThucHoc } from '../../common/enums/yeu-cau.enum.js';
-import {
-  cacMaTiepTheo,
-  thuLaiKhiTrungMa,
-} from '../../common/ma-nghiep-vu.js';
+import { cacMaTiepTheo, thuLaiKhiTrungMa } from '../../common/ma-nghiep-vu.js';
 import {
   chuoiSangTime,
   congNgay,
@@ -276,6 +273,20 @@ export class ClassSchedulesService {
    */
   async kiemTraTrungLichTrongTx(
     tx: Prisma.TransactionClient,
+    params: Parameters<ClassSchedulesService['xemTrungLichTrongTx']>[1],
+  ): Promise<TravelBufferWarningDto[]> {
+    const { xungDot, canhBao } = await this.xemTrungLichTrongTx(tx, params);
+    if (xungDot.length)
+      throw taoLoiTrungLich(
+        MaLoiTrungLich.LICH_TRUNG,
+        'Buổi học dự kiến bị trùng lịch gia sư hoặc học viên',
+        xungDot,
+      );
+    return canhBao;
+  }
+
+  async xemTrungLichTrongTx(
+    tx: Prisma.TransactionClient,
     params: {
       slots: readonly KhoangDeXuat[];
       giaSu: { id: number; hoTen: string };
@@ -284,8 +295,8 @@ export class ClassSchedulesService {
       diaDiemLop: string | null;
       excludeBuoiIds?: readonly number[];
     },
-  ): Promise<TravelBufferWarningDto[]> {
-    if (params.slots.length === 0) return [];
+  ) {
+    if (params.slots.length === 0) return { xungDot: [], canhBao: [] };
 
     const ts = await docThamSo(tx, [MA_DEM_DI_CHUYEN]);
     const demPhut = soKhongAm(MA_DEM_DI_CHUYEN, ts[MA_DEM_DI_CHUYEN]);
@@ -391,7 +402,7 @@ export class ClassSchedulesService {
     }
 
     const hocVienMap = new Map(params.hocVien.map((hv) => [hv.id, hv]));
-    const { xungDot, canhBao } = kiemTraTrungLichVaDem({
+    return kiemTraTrungLichVaDem({
       slots: params.slots,
       buoiGiaSu,
       buoiHocVien,
@@ -401,16 +412,6 @@ export class ClassSchedulesService {
       diaDiemLop: params.diaDiemLop,
       demPhut,
     });
-
-    if (xungDot.length > 0) {
-      throw taoLoiTrungLich(
-        MaLoiTrungLich.LICH_TRUNG,
-        'Buổi học dự kiến bị trùng lịch gia sư hoặc học viên',
-        xungDot,
-      );
-    }
-
-    return canhBao;
   }
 
   async generateSessions(
@@ -444,16 +445,31 @@ export class ClassSchedulesService {
             );
           }
 
-          const phanCong = await tx.phanCong.findFirst({
-            where: { lopHocId, loai: 'CHINH', hieuLucDenNgay: null },
-            orderBy: [{ hieuLucTuNgay: 'desc' }, { id: 'desc' }],
+          const homNay = homNayTaiVietNam();
+          const ngayBatDauLop = dateSangNgay(lopHoc.ngayBatDau);
+          const tuNgay =
+            dto.tuNgay ?? (homNay > ngayBatDauLop ? homNay : ngayBatDauLop);
+          const soTuan = dto.soTuan ?? 4;
+          const assignments = await tx.phanCong.findMany({
+            where: {
+              lopHocId,
+              loai: 'CHINH',
+              hieuLucTuNgay: { lt: ngaySangDate(congNgay(tuNgay, soTuan * 7)) },
+              OR: [
+                { hieuLucDenNgay: null },
+                { hieuLucDenNgay: { gt: ngaySangDate(tuNgay) } },
+              ],
+            },
+            orderBy: { giaSuId: 'asc' },
             select: {
               id: true,
               giaSuId: true,
+              hieuLucTuNgay: true,
+              hieuLucDenNgay: true,
               giaSu: { select: { id: true, hoTen: true } },
             },
           });
-          if (!phanCong) {
+          if (!assignments.length) {
             throw taoLoiTrungLich(
               MaLoiTrungLich.TRANG_THAI_KHONG_HOP_LE,
               'Lớp chưa có phân công gia sư chính đang hiệu lực',
@@ -479,7 +495,7 @@ export class ClassSchedulesService {
           }
 
           // Canonical Lock Ordering: LopHoc → GiaSu → HocVien[] (ORDER BY id ASC)
-          await tx.$queryRaw`SELECT id FROM "GiaSu" WHERE id = ${phanCong.giaSuId} FOR UPDATE`;
+          await tx.$queryRaw`SELECT id FROM "GiaSu" WHERE id IN (${Prisma.join(assignments.map((p) => p.giaSuId))}) ORDER BY id FOR UPDATE`;
 
           const ghiDanhList = await tx.ghiDanh.findMany({
             where: { lopHocId, trangThai: 'DANG_HOC' },
@@ -493,12 +509,6 @@ export class ClassSchedulesService {
             const hvIds = hocVienList.map((hv) => hv.id);
             await tx.$queryRaw`SELECT id FROM "HocVien" WHERE id IN (${Prisma.join(hvIds)}) ORDER BY id ASC FOR UPDATE`;
           }
-
-          const homNay = homNayTaiVietNam();
-          const ngayBatDauLop = dateSangNgay(lopHoc.ngayBatDau);
-          const tuNgay =
-            dto.tuNgay ?? (homNay > ngayBatDauLop ? homNay : ngayBatDauLop);
-          const soTuan = dto.soTuan ?? 4;
 
           const { denNgay, slots } = sinhSlotBuoiHoc(
             lichCoDinh.map((l) => ({
@@ -601,17 +611,41 @@ export class ClassSchedulesService {
             };
           }
 
-          const canhBao = await this.kiemTraTrungLichTrongTx(tx, {
-            slots: tatCaSlotCanGhi,
-            giaSu: phanCong.giaSu,
-            hocVien: hocVienList,
-            hinhThucLop: lopHoc.hinhThuc as HinhThucHoc,
-            diaDiemLop: lopHoc.diaDiem,
-            excludeBuoiIds: canKichHoatLai.map((x) => x.existingId),
-          });
+          const phanCongCua = (slot: SlotBuoiDuKien) => {
+            const ngay = ngaySangDate(homNayTaiVietNam(slot.thoiGianBatDau));
+            const pc = assignments.find(
+              (p) =>
+                p.hieuLucTuNgay <= ngay &&
+                (!p.hieuLucDenNgay || ngay < p.hieuLucDenNgay),
+            );
+            if (!pc)
+              throw taoLoiTrungLich(
+                MaLoiTrungLich.TRANG_THAI_KHONG_HOP_LE,
+                'Thiếu phân công chính vào ngày ' + dateSangNgay(ngay),
+              );
+            return pc;
+          };
+          const canhBao: TravelBufferWarningDto[] = [];
+          for (const phanCong of assignments) {
+            const slots = tatCaSlotCanGhi.filter(
+              (slot) => phanCongCua(slot).id === phanCong.id,
+            );
+            if (!slots.length) continue;
+            canhBao.push(
+              ...(await this.kiemTraTrungLichTrongTx(tx, {
+                slots,
+                giaSu: phanCong.giaSu,
+                hocVien: hocVienList,
+                hinhThucLop: lopHoc.hinhThuc as HinhThucHoc,
+                diaDiemLop: lopHoc.diaDiem,
+                excludeBuoiIds: canKichHoatLai.map((x) => x.existingId),
+              })),
+            );
+          }
 
           const buoiMoiRows = [];
           for (const item of canKichHoatLai) {
+            const phanCong = phanCongCua(item.slot);
             const updated = await tx.buoiHoc.update({
               where: { id: item.existingId },
               data: {
@@ -652,6 +686,7 @@ export class ClassSchedulesService {
 
             for (let i = 0; i < canTaoMoi.length; i += 1) {
               const slot = canTaoMoi[i];
+              const phanCong = phanCongCua(slot);
               const created = await tx.buoiHoc.create({
                 data: {
                   ma: cacMaBuoi[i],

@@ -309,6 +309,7 @@ export function khuVucKhop(
 
 // ---------- Tiêu chí cứng ----------
 
+export const LY_DO_THIEU_LICH = 'không đủ khung giờ dạy được';
 export function xetTieuChiCung(
   nhuCau: NhuCauGhep,
   ungVien: UngVienGhep,
@@ -337,7 +338,7 @@ export function xetTieuChiCung(
     lyDoLoai.push('địa điểm học ngoài khu vực nhận dạy');
   }
   if (soNgayKhac(khungGioKhop) < nhuCau.soBuoiMoiTuan) {
-    lyDoLoai.push('không đủ khung giờ dạy được');
+    lyDoLoai.push(LY_DO_THIEU_LICH);
   }
   if (ungVien.soLopDangDay >= soLopToiDa) {
     lyDoLoai.push('đã đủ số lớp tối đa');

@@ -112,6 +112,7 @@ export async function taiLichDay(
   giaSuIds: readonly number[],
   bayGio: Date,
   ngayMuonBatDau: Date | null = null,
+  options: { chiLichCoDinh?: boolean } = {},
 ): Promise<Map<number, LichDay>> {
   const theoGiaSu = new Map<number, LichDay & { lopIds: Set<number> }>(
     giaSuIds.map((id) => [
@@ -124,8 +125,7 @@ export async function taiLichDay(
   const trongDanhSach = { in: [...giaSuIds] };
   const homNay = homNayTaiVietNam(bayGio);
   const ngayMongMuon = ngayMuonBatDau ? dateSangNgay(ngayMuonBatDau) : null;
-  const ngayTu =
-    ngayMongMuon && ngayMongMuon > homNay ? ngayMongMuon : homNay;
+  const ngayTu = ngayMongMuon && ngayMongMuon > homNay ? ngayMongMuon : homNay;
   const mocTu = new Date(
     Math.max(bayGio.getTime(), dauNgayVietNam(ngayTu).getTime()),
   );
@@ -135,7 +135,11 @@ export async function taiLichDay(
   // hieuLucDenNgay là mốc mở '[)' như ràng buộc daterange trong migration.
   const conHieuLuc = [
     { hieuLucDenNgay: null },
-    { hieuLucDenNgay: { gt: ngaySangDate(homNay) } },
+    {
+      hieuLucDenNgay: {
+        gt: ngaySangDate(options.chiLichCoDinh ? ngayTu : homNay),
+      },
+    },
   ];
   const [phanCong, buoiHoc, daNhan] = await Promise.all([
     db.phanCong.findMany({
@@ -160,20 +164,22 @@ export async function taiLichDay(
         },
       },
     }),
-    db.buoiHoc.findMany({
-      where: {
-        giaSuThucDayId: trongDanhSach,
-        thoiGianKetThuc: { gt: mocTu },
-        thoiGianBatDau: { lt: mocDen },
-        trangThai: { notIn: [...BUOI_KHONG_CHIEM_LICH] },
-      },
-      select: {
-        giaSuThucDayId: true,
-        thoiGianBatDau: true,
-        thoiGianKetThuc: true,
-        lopHoc: { select: { hinhThuc: true, diaDiem: true } },
-      },
-    }),
+    options.chiLichCoDinh
+      ? []
+      : db.buoiHoc.findMany({
+          where: {
+            giaSuThucDayId: trongDanhSach,
+            thoiGianKetThuc: { gt: mocTu },
+            thoiGianBatDau: { lt: mocDen },
+            trangThai: { notIn: [...BUOI_KHONG_CHIEM_LICH] },
+          },
+          select: {
+            giaSuThucDayId: true,
+            thoiGianBatDau: true,
+            thoiGianKetThuc: true,
+            lopHoc: { select: { hinhThuc: true, diaDiem: true } },
+          },
+        }),
     db.deXuatGiaSu.findMany({
       where: {
         giaSuId: trongDanhSach,

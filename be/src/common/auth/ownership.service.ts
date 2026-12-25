@@ -1,3 +1,4 @@
+import { dangHieuLuc } from '../ngay-gio.js';
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -24,17 +25,16 @@ export type TaiNguyenCuaMinh =
   | 'BANG_THU_LAO';
 
 /** Học viên của phụ huynh đang đăng nhập, hoặc chính học viên dùng tài khoản riêng. */
-export const hocVienCuaMinh = (taiKhoanId: number): Prisma.HocVienWhereInput => ({
+export const hocVienCuaMinh = (
+  taiKhoanId: number,
+): Prisma.HocVienWhereInput => ({
   OR: [{ taiKhoanId }, { phuHuynh: { taiKhoanId } }],
 });
 
 export const nguoiThanhToanCuaMinh = (
   taiKhoanId: number,
 ): Prisma.NguoiThanhToanWhereInput => ({
-  OR: [
-    { phuHuynh: { taiKhoanId } },
-    { hocVien: hocVienCuaMinh(taiKhoanId) },
-  ],
+  OR: [{ phuHuynh: { taiKhoanId } }, { hocVien: hocVienCuaMinh(taiKhoanId) }],
 });
 
 /**
@@ -166,7 +166,10 @@ export class OwnershipService {
       case 'LOP_HOC':
         if (laGiaSu) {
           soBanGhi = await this.prisma.lopHoc.count({
-            where: { id, phanCong: { some: { giaSu: { taiKhoanId } } } },
+            where: {
+              id,
+              phanCong: { some: { ...dangHieuLuc(), giaSu: { taiKhoanId } } },
+            },
           });
         } else if (laPhuHuynh) {
           soBanGhi = await this.prisma.lopHoc.count({

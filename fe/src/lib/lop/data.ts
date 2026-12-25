@@ -84,6 +84,8 @@ export interface HocLieuMau {
 }
 
 export interface LopRecord {
+  doiGiaSu?: { ten: string; ngay: string; soBuoi?: number };
+  luaChonGiaSu?: import("@/api/generated/model").TutorSelectionDto;
   ma: string;
   ten: string;
   /** "Toán 8" */
@@ -121,10 +123,13 @@ export interface LopRecord {
   hocLieu?: HocLieuMau;
 }
 
-export type TrangThaiBuoi = "DA_HOC" | "SAP_TOI" | "HUY";
+export type TrangThaiBuoi = "DA_HOC" | "SAP_TOI" | "HUY" | "CHO_XAC_NHAN" | "NGHI_CO_PHEP" | "NGHI_KHONG_PHEP";
 export const TRANG_THAI_BUOI_LABEL: Record<TrangThaiBuoi, string> = {
   DA_HOC: "Đã học",
   SAP_TOI: "Sắp tới",
+  CHO_XAC_NHAN: "Chờ xác nhận",
+  NGHI_CO_PHEP: "Nghỉ có phép",
+  NGHI_KHONG_PHEP: "Nghỉ không phép",
   HUY: "Đã hủy",
 };
 
@@ -560,6 +565,12 @@ function seedBuoi(): BuoiHoc[] {
     sinhBuoiTheoLich(lop.ma, lop.lich, lop.diaDiem, lop.ngayBatDau, 1, soNgay).forEach((d) =>
       out.push(buoiTuDeXuat(d, { trangThai: "DA_HOC", noiDung: "Ôn tập theo chuyên đề", diemDanh: "Có mặt · Đã xác nhận", baoCao: "DA_GUI" })),
     );
+  }
+  // LP00815: hai buổi sắp tới để kiểm tra lịch khi đổi gia sư.
+  const lopDoi = LOP_MAU.find(l => l.ma === "LP00815")!;
+  const soTiep = out.filter(b => b.lopMa === lopDoi.ma).length + 1;
+  for (const d of sinhBuoiTheoLich(lopDoi.ma, lopDoi.lich, lopDoi.diaDiem, "2026-12-01", soTiep, 7)) {
+    out.push(buoiTuDeXuat(d));
   }
   // LP00031: hai buổi học bù của GS00012.
   out.push(
