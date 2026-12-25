@@ -53,6 +53,13 @@ describe('MatchingService', () => {
     phanCong: { findMany: vi.fn() },
     buoiHoc: { findMany: vi.fn() },
     deXuatGiaSu: { findMany: vi.fn() },
+    danhGiaGiaSu: {
+      findMany: vi.fn(),
+      findFirst: vi.fn(),
+      create: vi.fn(),
+      count: vi.fn(),
+      updateMany: vi.fn(),
+    },
   };
   const service = new MatchingService(prisma as never);
 
@@ -205,6 +212,23 @@ describe('MatchingService', () => {
           taiKhoan: { trangThai: 'HOAT_DONG' },
         },
       });
+    });
+  });
+
+  describe('AC-12: matchTutors không đọc bảng đánh giá', () => {
+    it('gia sư có hai đánh giá 1 điểm vẫn xuất hiện trong kết quả, bảng đánh giá không được đọc', async () => {
+      // Gia sư có hồ sơ tốt về mặt matching nhưng có 2 đánh giá 1 điểm ngoài hệ thống matching
+      prisma.giaSu.findMany.mockResolvedValue([giaSu(7)]);
+
+      const kq = await service.matchTutors(12, {});
+
+      // Gia sư vẫn có trong kết quả
+      expect(kq.items.map((gs) => gs.id)).toContain(7);
+
+      // Bảng đánh giá không được truy vấn
+      expect(prisma.danhGiaGiaSu.findMany).not.toHaveBeenCalled();
+      expect(prisma.danhGiaGiaSu.findFirst).not.toHaveBeenCalled();
+      expect(prisma.danhGiaGiaSu.count).not.toHaveBeenCalled();
     });
   });
 

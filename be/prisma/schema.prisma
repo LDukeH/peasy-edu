@@ -192,6 +192,7 @@ model TaiKhoan {
   giaSu             GiaSu?
   nhatKyThayDoi     NhatKyThayDoi[]
   loiMoiKetNoiDaGui LoiMoiKetNoi[]
+  danhGiaGiaSuDaGui DanhGiaGiaSu[]
 
   @@index([vaiTroId])
 }
@@ -347,6 +348,7 @@ model GiaSu {
   buoiThucDay  BuoiHoc[]
   bangThuLao   BangThuLao[]
   loiMoiKetNoi LoiMoiKetNoi[]
+  danhGiaGiaSu DanhGiaGiaSu[]
 
   @@index([nguoiDuyetId])
   @@index([trangThai, choPhepTuKetNoi])
@@ -518,6 +520,7 @@ model LopHoc {
   phanCong         PhanCong[]
   lichHocCoDinh    LichHocCoDinh[]
   buoiHoc          BuoiHoc[]
+  danhGiaGiaSu     DanhGiaGiaSu[]
 
   @@index([yeuCauId, trangThai])
   @@index([monHocId])
@@ -816,4 +819,29 @@ model LoiMoiKetNoi {
   @@index([phuHuynhId])
   @@index([hocVienId])
   @@index([monHocId])
+}
+
+model DanhGiaGiaSu {
+  id                 Int       @id @default(autoincrement())
+  ma                 String    @unique
+  lopHocId           Int
+  giaSuId            Int
+  nguoiGuiTaiKhoanId Int
+  kyThang            String    @db.VarChar(7)
+  diemChuyenMon      Int
+  diemPhuongPhap     Int
+  diemDungGio        Int
+  diemThaiDo         Int
+  nhanXet            String?
+  thoiDiemGui        DateTime  @default(now()) @db.Timestamptz(3)
+  phanHoi            String?
+  thoiDiemPhanHoi    DateTime? @db.Timestamptz(3)
+
+  lopHoc           LopHoc   @relation(fields: [lopHocId], references: [id], onDelete: Restrict)
+  giaSu            GiaSu    @relation(fields: [giaSuId], references: [id], onDelete: Restrict)
+  nguoiGuiTaiKhoan TaiKhoan @relation(fields: [nguoiGuiTaiKhoanId], references: [id], onDelete: Restrict)
+
+  @@unique([nguoiGuiTaiKhoanId, lopHocId, giaSuId, kyThang])
+  @@index([giaSuId, kyThang])
+  @@index([lopHocId])
 }

@@ -184,6 +184,12 @@ function buildBreadcrumbs(pathname: string): BreadcrumbItem[] {
       { label: ma },
     ];
   }
+  if (pathname === "/gia-dinh/danh-gia" || pathname.startsWith("/gia-dinh/danh-gia/")) {
+    return [
+      { label: "Gia đình", href: "/gia-dinh/yeu-cau" },
+      { label: "Đánh giá gia sư" },
+    ];
+  }
   if (pathname.startsWith("/gia-dinh")) {
     return [{ label: "Gia đình" }, { label: "Yêu cầu tìm gia sư" }];
   }
@@ -281,6 +287,9 @@ function buildBreadcrumbs(pathname: string): BreadcrumbItem[] {
       { label: "Cổng gia sư", href: "/gia-su" },
       { label: "Hồ sơ của tôi" },
     ];
+  }
+  if (pathname.startsWith("/gia-su/danh-gia")) {
+    return [{ label: "Cổng gia sư", href: "/gia-su" }, { label: "Đánh giá của tôi" }];
   }
   if (pathname.startsWith("/gia-su")) {
     return [{ label: "Cổng gia sư" }, { label: "Tổng quan" }];
