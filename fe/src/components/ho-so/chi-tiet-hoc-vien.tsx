@@ -504,6 +504,22 @@ function Noi({
           keyExtractor={(l) => l.ma}
           emptyTitle="Học viên chưa có lớp học chính thức"
           emptyDescription="Các lớp học được tạo sau khi phụ huynh xác nhận kết quả học thử sẽ hiển thị tại đây"
+          renderMobileCard={(l) => (
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-sm font-semibold tabular-nums text-[#116f7c]">
+                  {l.ma}
+                </span>
+                <Badge variant={l.trangThai === "Đang học" ? "success" : "neutral"}>
+                  {l.trangThai}
+                </Badge>
+              </div>
+              <p className="text-sm font-semibold text-[#172b4d]">{l.monKhoi}</p>
+              <p className="text-xs text-[#52677d]">
+                GS: {l.giaSu} · {l.lich}
+              </p>
+            </div>
+          )}
         />
       </Card>
 

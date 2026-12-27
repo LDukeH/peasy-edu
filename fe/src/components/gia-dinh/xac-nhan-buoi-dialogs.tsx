@@ -1,22 +1,32 @@
 "use client";
 
 import React, { useEffect, useId, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { useSessionsConfirm } from "@/api/generated/peasyApi";
-import { PhanHoiXacNhanPhuHuynh, TrangThaiDiemDanh } from "@/api/generated/model";
+import {
+  PhanHoiXacNhanPhuHuynh,
+  TrangThaiDiemDanh,
+  TrangThaiXacNhanBuoiHoc,
+} from "@/api/generated/model";
 import { isMockingEnabled } from "@/mocks/init";
 import { Button } from "@/components/ui/button";
+import { Notice } from "@/components/ui/notice";
+import { getApiErrorInfo } from "@/lib/matching-helpers";
 import { cn } from "@/lib/utils";
+import {
+  invalidateSessionRelatedQueries,
+  useBuoiHocApiDetail,
+  type BuoiHocApiRecord,
+} from "@/lib/buoi-hoc/api";
 import {
   TRANG_THAI_DIEM_DANH_LABEL,
   heSoHocPhiTheoDiemDanh,
   vnd,
-  type BuoiHocMockRecord,
 } from "@/lib/buoi-hoc/data";
 import {
   giaDinhPhanHoiSaiSotBuoi,
   giaDinhXacNhanBuoiDaHoc,
-  isSessionsEndpointUnimplemented,
 } from "@/lib/buoi-hoc/store";
 
 export type FamilySessionDialogMode = "d01" | "d02";
@@ -29,7 +39,7 @@ export function FamilySessionConfirmModal({
   onClose,
   onCompleted,
 }: {
-  session: BuoiHocMockRecord;
+  session: BuoiHocApiRecord;
   mode: FamilySessionDialogMode;
   phuHuynhTen: string;
   onSwitchMode: (next: FamilySessionDialogMode) => void;
@@ -37,15 +47,19 @@ export function FamilySessionConfirmModal({
   onCompleted?: (message: string) => void;
 }) {
   const titleId = useId();
+  const queryClient = useQueryClient();
   const confirmMutation = useSessionsConfirm();
+  const { session: hydrated } = useBuoiHocApiDetail(session);
+  const activeSession = hydrated ?? session;
 
   const [noiDungPhanDoi, setNoiDungPhanDoi] = useState(
-    session.noiDungPhanDoi ??
-      (session.id === 207
+    activeSession.noiDungPhanDoi ??
+      (isMockingEnabled && activeSession.id === 207
         ? "Gia đình ghi nhận Nam học 60 phút (18:30–19:30), không phải 90 phút. Nhờ trung tâm kiểm tra lại thời lượng."
         : ""),
   );
   const [phanDoiError, setPhanDoiError] = useState("");
+  const [apiError, setApiError] = useState<string | null>(null);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -61,44 +75,64 @@ export function FamilySessionConfirmModal({
     };
   }, [confirmMutation.isPending, onClose]);
 
-  const studentShort = session.hocVienTen.split(" ").slice(-1)[0] ?? session.hocVienTen;
-  const heSo = heSoHocPhiTheoDiemDanh(session.diemDanh ?? TrangThaiDiemDanh.CO_MAT);
-  const hocPhiBuoi = Math.round((session.donGiaHocPhi * heSo) / 100);
+  const studentShort =
+    activeSession.hocVienTen.split(" ").slice(-1)[0] ?? activeSession.hocVienTen;
+  const firstStudent = activeSession.students[0];
+  const heSo =
+    firstStudent?.heSoTinhPhi ??
+    heSoHocPhiTheoDiemDanh(activeSession.diemDanh ?? TrangThaiDiemDanh.CO_MAT);
+  const donGia = firstStudent?.donGiaSnapshot ?? activeSession.donGiaHocPhi;
+  const hocPhiBuoi = Math.round((donGia * heSo) / 100);
   const diemDanhLabel =
-    TRANG_THAI_DIEM_DANH_LABEL[session.diemDanh ?? TrangThaiDiemDanh.CO_MAT];
+    TRANG_THAI_DIEM_DANH_LABEL[activeSession.diemDanh ?? TrangThaiDiemDanh.CO_MAT];
+  const canSubmitAction =
+    isMockingEnabled ||
+    activeSession.trangThaiXacNhan === TrangThaiXacNhanBuoiHoc.CHUA_XAC_NHAN ||
+    activeSession.trangThaiXacNhan === null;
 
-  // Nội dung tóm tắt hiển thị trên D01 (khớp câu mẫu Figma cho Buổi 7 hoặc ghép động từ báo cáo gia sư)
   const summaryText =
-    session.id === 207 &&
-    session.noiDungDaDay.startsWith("Nhóm hạng tử để phân tích đa thức thành nhân tử")
+    isMockingEnabled &&
+    activeSession.id === 207 &&
+    activeSession.noiDungDaDay.startsWith("Nhóm hạng tử để phân tích đa thức thành nhân tử")
       ? "Nhóm hạng tử để phân tích đa thức thành nhân tử. Nam có mặt, hoàn thành 8/10 bài độc lập; cần tiếp tục chú ý đổi dấu."
-      : [session.noiDungDaDay, session.tienBoHocVien].filter(Boolean).join(" ") ||
+      : [activeSession.mucTieuBuoiHoc, activeSession.noiDungDaDay, activeSession.tienBoHocVien]
+          .filter(Boolean)
+          .join(" ") ||
         "Gia sư đã cập nhật điểm danh và báo cáo nội dung buổi học.";
 
   const handleConfirmD01 = async () => {
+    setApiError(null);
     if (!isMockingEnabled) {
       try {
         // W4-C1: Khi hanhDong = DA_XAC_NHAN tuyệt đối không gửi noiDungPhanDoi
         await confirmMutation.mutateAsync({
-          id: session.id,
+          id: activeSession.id,
           data: { hanhDong: PhanHoiXacNhanPhuHuynh.DA_XAC_NHAN },
         });
+        await invalidateSessionRelatedQueries(queryClient, {
+          sessionId: activeSession.id,
+          classId: activeSession.lopId,
+        });
+        onCompleted?.(
+          `Đã xác nhận ${activeSession.hocVienTen} hoàn thành Buổi ${activeSession.soBuoi} (${activeSession.lopMa} · ${activeSession.ngayText}).`,
+        );
+        onClose();
       } catch (err) {
-        if (!isSessionsEndpointUnimplemented(err)) {
-          // Vẫn đồng bộ store trình duyệt khi chạy độc lập không có BE
-        }
+        setApiError(getApiErrorInfo(err).message);
       }
+      return;
     }
 
-    giaDinhXacNhanBuoiDaHoc(session.id, phuHuynhTen);
+    giaDinhXacNhanBuoiDaHoc(activeSession.id, phuHuynhTen);
     onCompleted?.(
-      `Đã xác nhận ${session.hocVienTen} hoàn thành Buổi ${session.soBuoi} (${session.lopMa} · ${session.ngayText}).`,
+      `Đã xác nhận ${activeSession.hocVienTen} hoàn thành Buổi ${activeSession.soBuoi} (${activeSession.lopMa} · ${activeSession.ngayText}).`,
     );
     onClose();
   };
 
   const handleSubmitD02 = async (e: React.FormEvent) => {
     e.preventDefault();
+    setApiError(null);
     const clean = noiDungPhanDoi.trim();
     if (clean.length < 5) {
       setPhanDoiError("Vui lòng nhập nội dung cần điều chỉnh (tối thiểu 5 ký tự).");
@@ -112,22 +146,29 @@ export function FamilySessionConfirmModal({
     if (!isMockingEnabled) {
       try {
         await confirmMutation.mutateAsync({
-          id: session.id,
+          id: activeSession.id,
           data: {
             hanhDong: PhanHoiXacNhanPhuHuynh.PHAN_DOI,
             noiDungPhanDoi: clean,
           },
         });
+        await invalidateSessionRelatedQueries(queryClient, {
+          sessionId: activeSession.id,
+          classId: activeSession.lopId,
+        });
+        onCompleted?.(
+          `Đã gửi phản hồi thông tin Buổi ${activeSession.soBuoi} (${activeSession.lopMa}). Trung tâm sẽ đối chiếu với gia sư.`,
+        );
+        onClose();
       } catch (err) {
-        if (!isSessionsEndpointUnimplemented(err)) {
-          // Vẫn đồng bộ store trình duyệt khi chạy độc lập không có BE
-        }
+        setApiError(getApiErrorInfo(err).message);
       }
+      return;
     }
 
-    giaDinhPhanHoiSaiSotBuoi(session.id, clean, phuHuynhTen);
+    giaDinhPhanHoiSaiSotBuoi(activeSession.id, clean, phuHuynhTen);
     onCompleted?.(
-      `Đã gửi phản hồi thông tin Buổi ${session.soBuoi} (${session.lopMa}). Trung tâm sẽ đối chiếu với gia sư.`,
+      `Đã gửi phản hồi thông tin Buổi ${activeSession.soBuoi} (${activeSession.lopMa}). Trung tâm sẽ đối chiếu với gia sư.`,
     );
     onClose();
   };
@@ -149,7 +190,7 @@ export function FamilySessionConfirmModal({
         >
           <div className="flex items-start justify-between gap-3">
             <h2 id={titleId} className="text-lg font-bold leading-7 text-[#10213a]">
-              Xác nhận {studentShort} đã học buổi {session.soBuoi}?
+              Xác nhận {studentShort} đã học buổi {activeSession.soBuoi}?
             </h2>
             <button
               type="button"
@@ -163,31 +204,36 @@ export function FamilySessionConfirmModal({
           </div>
 
           <p className="border-b border-[#e5ecf2] pb-3.5 text-xs text-[#52677d]">
-            {phuHuynhTen} · Phụ huynh của {session.hocVienTen}
+            {phuHuynhTen} · Phụ huynh của {activeSession.hocVienTen}
           </p>
+
+          {apiError && (
+            <Notice tone="error" title="Không thể xác nhận buổi học">
+              {apiError}
+            </Notice>
+          )}
 
           <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 text-xs">
             <div className="flex flex-col gap-0.5">
               <dt className="text-[#52677d]">Lớp / gia sư</dt>
               <dd className="text-sm font-bold text-[#10213a]">
-                {session.lopMa} · {session.giaSuTen}
+                {activeSession.lopMa} · {activeSession.giaSuTen}
               </dd>
             </div>
             <div className="flex flex-col gap-0.5">
               <dt className="text-[#52677d]">Ngày học</dt>
-              <dd className="text-sm font-bold text-[#10213a]">{session.ngayText}</dd>
+              <dd className="text-sm font-bold text-[#10213a]">{activeSession.ngayText}</dd>
             </div>
             <div className="flex flex-col gap-0.5">
               <dt className="text-[#52677d]">Giờ thực tế</dt>
               <dd className="text-sm font-bold text-[#10213a]">
-                {session.gioBatDau}–{session.gioKetThuc} · Đủ {session.thoiLuongPhut} phút
+                {activeSession.gioBatDau}–{activeSession.gioKetThuc} · Đủ{" "}
+                {activeSession.thoiLuongPhut} phút
               </dd>
             </div>
             <div className="flex flex-col gap-0.5">
-              <dt className="text-[#52677d]">Báo cáo đã gửi</dt>
-              <dd className="text-sm font-bold text-[#10213a]">
-                {session.baoCaoGuiLucText ?? `${session.ngayText} · 20:10`}
-              </dd>
+              <dt className="text-[#52677d]">Điểm danh</dt>
+              <dd className="text-sm font-bold text-[#10213a]">{diemDanhLabel}</dd>
             </div>
           </dl>
 
@@ -195,37 +241,46 @@ export function FamilySessionConfirmModal({
 
           <div className="rounded-[10px] bg-[#dff3f6] px-4 py-3 text-xs leading-5 text-[#116f7c]">
             <p className="font-bold">
-              {vnd(hocPhiBuoi)} sẽ được tính vào kỳ học phí {session.kyHocPhiText}
+              {donGia > 0
+                ? `${vnd(hocPhiBuoi)} sẽ được tính vào kỳ học phí ${activeSession.kyHocPhiText}`
+                : `Buổi học được tính vào kỳ học phí ${activeSession.kyHocPhiText}`}
             </p>
             <p>Buổi học đủ điều kiện tính phí sau khi xác nhận; không thu tiền ngay tại bước này.</p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 pt-1">
-            <Button
-              type="button"
-              isLoading={confirmMutation.isPending}
-              onClick={handleConfirmD01}
-            >
-              Xác nhận đã học
-            </Button>
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            {canSubmitAction ? (
+              <button
+                type="button"
+                disabled={confirmMutation.isPending}
+                onClick={() => onSwitchMode("d02")}
+                className="px-1 py-1.5 text-xs font-bold text-[#116f7c] hover:underline cursor-pointer"
+              >
+                Phản hồi sai sót
+              </button>
+            ) : (
+              <span />
+            )}
 
-            <button
-              type="button"
-              disabled={confirmMutation.isPending}
-              onClick={() => onSwitchMode("d02")}
-              className="px-2 py-1.5 text-xs font-bold text-[#116f7c] hover:underline cursor-pointer"
-            >
-              Phản hồi sai sót →
-            </button>
-
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={confirmMutation.isPending}
-              onClick={onClose}
-            >
-              Hủy
-            </Button>
+            <div className="flex flex-wrap items-center justify-end gap-2.5">
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={confirmMutation.isPending}
+                onClick={onClose}
+              >
+                {canSubmitAction ? "Hủy" : "Đóng"}
+              </Button>
+              {canSubmitAction && (
+                <Button
+                  type="button"
+                  isLoading={confirmMutation.isPending}
+                  onClick={handleConfirmD01}
+                >
+                  Xác nhận đã học
+                </Button>
+              )}
+            </div>
           </div>
         </div>
       ) : (
@@ -254,16 +309,22 @@ export function FamilySessionConfirmModal({
 
           <div className="flex flex-col gap-0.5 text-xs text-[#52677d]">
             <p>
-              {session.lopMa} · Buổi {session.soBuoi} · {session.ngayText}
+              {activeSession.lopMa} · Buổi {activeSession.soBuoi} · {activeSession.ngayText}
             </p>
             <p>
-              {session.hocVienTen} · Gia sư {session.giaSuTen}
+              {activeSession.hocVienTen} · Gia sư {activeSession.giaSuTen}
             </p>
           </div>
 
+          {apiError && (
+            <Notice tone="error" title="Không thể gửi phản hồi">
+              {apiError}
+            </Notice>
+          )}
+
           <div className="rounded-[8px] bg-[#dff3f6] px-4 py-2.5 text-xs font-bold text-[#116f7c]">
-            Báo cáo hiện tại: {session.gioBatDau}–{session.gioKetThuc} · {session.thoiLuongPhut}{" "}
-            phút · {diemDanhLabel}
+            Báo cáo hiện tại: {activeSession.gioBatDau}–{activeSession.gioKetThuc} ·{" "}
+            {activeSession.thoiLuongPhut} phút · {diemDanhLabel}
           </div>
 
           <div className="flex flex-col gap-1.5">
@@ -301,13 +362,7 @@ export function FamilySessionConfirmModal({
             Phản hồi này chưa xác nhận buổi học. Trung tâm sẽ đối chiếu với gia sư.
           </p>
 
-          <div className="flex flex-wrap items-center gap-2.5 pt-1">
-            <Button
-              type="submit"
-              isLoading={confirmMutation.isPending}
-            >
-              Gửi phản hồi
-            </Button>
+          <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
             <Button
               type="button"
               variant="secondary"
@@ -315,6 +370,12 @@ export function FamilySessionConfirmModal({
               onClick={() => onSwitchMode("d01")}
             >
               Quay lại xác nhận
+            </Button>
+            <Button
+              type="submit"
+              isLoading={confirmMutation.isPending}
+            >
+              Gửi phản hồi
             </Button>
           </div>
         </form>
