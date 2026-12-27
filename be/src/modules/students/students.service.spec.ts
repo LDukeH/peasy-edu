@@ -196,7 +196,8 @@ describe('StudentsService', () => {
 
   describe('findAll', () => {
     it('PHU_HUYNH gửi phuHuynhId người khác vẫn bị ép điều kiện hocVienCuaMinh và sắp id desc', async () => {
-      prisma.$transaction.mockResolvedValue([[banGhiHv], 1]);
+      prisma.hocVien.findMany.mockResolvedValue([banGhiHv]);
+      prisma.hocVien.count.mockResolvedValue(1);
 
       const ketQua = await service.findAll(
         { phuHuynhId: 999, page: 1, pageSize: 20 },

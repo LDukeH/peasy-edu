@@ -122,6 +122,8 @@ describe('MatchingService', () => {
         page: 1,
         pageSize: 20,
         soGiaSuDaXet: 15,
+        phiDichVuPhanTram: 20,
+        tranThuLaoMoiBuoi: 200000,
       });
       const { select } = prisma.giaSu.findMany.mock.calls[0][0];
       for (const truong of [

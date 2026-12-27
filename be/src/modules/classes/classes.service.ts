@@ -31,6 +31,7 @@ import {
 } from '../../common/ngay-gio.js';
 import { taoBanGhiNhatKy } from '../../common/nhat-ky.js';
 import { laLoiTrungLichDb23P01 } from '../../common/prisma-errors.js';
+import { nhanTrangThai } from '../../common/utils/trang-thai-label.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import {
   HanhDongYeuCau,
@@ -120,7 +121,7 @@ export class ClassesService {
           if (yeuCau.trangThai !== TrangThaiYeuCau.DANG_HOC_THU) {
             throw taoLoiTrungLich(
               MaLoiTrungLich.TRANG_THAI_KHONG_HOP_LE,
-              `Yêu cầu phải ở trạng thái DANG_HOC_THU trước khi tạo lớp (hiện tại: ${yeuCau.trangThai})`,
+              `Yêu cầu phải ở trạng thái "${nhanTrangThai(TrangThaiYeuCau.DANG_HOC_THU)}" trước khi tạo lớp (hiện tại: "${nhanTrangThai(yeuCau.trangThai)}")`,
             );
           }
 
@@ -159,7 +160,7 @@ export class ClassesService {
           if (!deXuatDaNhan) {
             throw taoLoiTrungLich(
               MaLoiTrungLich.TRANG_THAI_KHONG_HOP_LE,
-              'Gia sư không khớp với đề xuất đã được phụ huynh CHON và gia sư NHAN',
+              'Gia sư không khớp với đề xuất đã được phụ huynh chọn và gia sư nhận lời mời',
             );
           }
 
@@ -526,7 +527,7 @@ export class ClassesService {
       }
       if (lopHoc.trangThai !== 'HOC_THU') {
         throw new ConflictException(
-          `Chỉ ghi nhận kết quả học thử khi lớp ở trạng thái HOC_THU (hiện tại: ${lopHoc.trangThai})`,
+          `Chỉ ghi nhận kết quả học thử khi lớp ở trạng thái "${nhanTrangThai('HOC_THU')}" (hiện tại: "${nhanTrangThai(lopHoc.trangThai)}")`,
         );
       }
 
@@ -552,7 +553,7 @@ export class ClassesService {
       }
       if (buoiHocThu.trangThai !== 'DA_DIEN_RA') {
         throw new ConflictException(
-          `Chỉ có thể ghi nhận kết quả khi buổi học thử ở trạng thái DA_DIEN_RA (hiện tại: ${buoiHocThu.trangThai})`,
+          `Chỉ có thể ghi nhận kết quả khi buổi học thử ở trạng thái "${nhanTrangThai('DA_DIEN_RA')}" (hiện tại: "${nhanTrangThai(buoiHocThu.trangThai)}")`,
         );
       }
 

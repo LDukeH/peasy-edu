@@ -14,7 +14,11 @@ import { VaiTro } from '../../common/enums/tai-khoan.enum.js';
 import type { HinhThucHoc } from '../../common/enums/yeu-cau.enum.js';
 import { dateSangNgay, timeSangChuoi } from '../../common/ngay-gio.js';
 import type { ClassSessionSummaryDto } from './dto/class-session-summary.dto.js';
-import type { ClassDetailDto, ClassSummaryDto } from './dto/class.dto.js';
+import type {
+  ClassDetailDto,
+  ClassPayerContactDto,
+  ClassSummaryDto,
+} from './dto/class.dto.js';
 import type { FixedScheduleDto } from './dto/fixed-schedule.dto.js';
 import type {
   ScheduleConflictErrorDto,
@@ -22,11 +26,65 @@ import type {
 } from './dto/schedule-conflict.dto.js';
 import { laLopDaDong } from './quy-tac-lop-hoc.js';
 
+const NGUOI_THANH_TOAN_SELECT = {
+  id: true,
+  phuHuynh: {
+    select: { id: true, ma: true, hoTen: true, soDienThoai: true },
+  },
+  hocVien: {
+    select: { id: true, ma: true, hoTen: true, soDienThoai: true },
+  },
+} satisfies Prisma.NguoiThanhToanSelect;
+
+function anhXaPhuHuynh(
+  ntt:
+    | {
+        id: number;
+        phuHuynh: {
+          id: number;
+          ma: string;
+          hoTen: string;
+          soDienThoai: string;
+        } | null;
+        hocVien: {
+          id: number;
+          ma: string;
+          hoTen: string;
+          soDienThoai: string | null;
+        } | null;
+      }
+    | null
+    | undefined,
+  vaiTro: VaiTro,
+): ClassPayerContactDto | null {
+  if (!ntt) return null;
+  const anSdt = vaiTro === VaiTro.GIA_SU;
+  if (ntt.phuHuynh) {
+    return {
+      id: ntt.phuHuynh.id,
+      ma: ntt.phuHuynh.ma,
+      hoTen: ntt.phuHuynh.hoTen,
+      soDienThoai: anSdt ? null : ntt.phuHuynh.soDienThoai,
+    };
+  }
+  if (ntt.hocVien) {
+    return {
+      id: ntt.hocVien.id,
+      ma: ntt.hocVien.ma,
+      hoTen: ntt.hocVien.hoTen,
+      soDienThoai: anSdt ? null : (ntt.hocVien.soDienThoai ?? null),
+    };
+  }
+  return null;
+}
+
 export const CLASS_SUMMARY_SELECT = {
   id: true,
   ma: true,
   yeuCauId: true,
-  yeuCau: { select: { ma: true } },
+  yeuCau: {
+    select: { ma: true, nguoiThanhToan: { select: NGUOI_THANH_TOAN_SELECT } },
+  },
   monHoc: { select: { id: true, ma: true, ten: true } },
   capHoc: true,
   khoiLop: true,
@@ -67,7 +125,9 @@ export const CLASS_DETAIL_SELECT = {
   id: true,
   ma: true,
   yeuCauId: true,
-  yeuCau: { select: { ma: true } },
+  yeuCau: {
+    select: { ma: true, nguoiThanhToan: { select: NGUOI_THANH_TOAN_SELECT } },
+  },
   monHoc: { select: { id: true, ma: true, ten: true } },
   nhanVienPhuTrach: { select: { id: true, ma: true, hoTen: true } },
   capHoc: true,
@@ -242,6 +302,7 @@ export function anhXaTomTatLop(
     ngayBatDau: dateSangNgay(row.ngayBatDau),
     trangThai: row.trangThai as TrangThaiLopHoc,
     giaSuHienTai: pc ? pc.giaSu : null,
+    phuHuynh: anhXaPhuHuynh(row.yeuCau.nguoiThanhToan, vaiTro),
     soHocVienDangHoc: row.ghiDanh.length,
     hocPhiMoiBuoi: anHocPhi ? null : hocPhiGoc,
     thuLaoMoiBuoi: anThuLao ? null : thuLaoGoc,
@@ -266,6 +327,7 @@ export function anhXaChiTietLop(
     maYeuCau: row.yeuCau.ma,
     monHoc: row.monHoc,
     nhanVienPhuTrach: row.nhanVienPhuTrach,
+    phuHuynh: anhXaPhuHuynh(row.yeuCau.nguoiThanhToan, vaiTro),
     capHoc: row.capHoc as CapHoc,
     khoiLop: row.khoiLop,
     hinhThuc: row.hinhThuc as HinhThucHoc,

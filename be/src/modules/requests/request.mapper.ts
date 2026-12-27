@@ -12,9 +12,18 @@ export const YEU_CAU_CHI_TIET_INCLUDE = {
   hocVien: {
     select: {
       hocVienId: true,
-      hocVien: { select: { capHoc: true } },
+      hocVien: { select: { capHoc: true, hoTen: true } },
     },
     orderBy: { hocVienId: 'asc' },
+  },
+  nguoiThanhToan: {
+    select: {
+      phuHuynh: { select: { hoTen: true, soDienThoai: true } },
+      hocVien: { select: { hoTen: true, soDienThoai: true } },
+    },
+  },
+  nhanVienPhuTrach: {
+    select: { hoTen: true },
   },
 } satisfies Prisma.YeuCauInclude;
 
@@ -22,29 +31,31 @@ export type YeuCauChiTiet = Prisma.YeuCauGetPayload<{
   include: typeof YEU_CAU_CHI_TIET_INCLUDE;
 }>;
 
-export function toRequestDto(yc: {
-  id: number;
-  ma: string;
-  nguoiThanhToanId: number;
-  monHocId: number;
-  nhanVienPhuTrachId: number | null;
-  capHoc: string;
-  khoiLop: string;
-  mucTieu: string;
-  hinhThuc: string;
-  trangThai: string;
-  ngayTiepNhan: Date;
-}): RequestDto {
+export function toRequestDto(yc: YeuCauChiTiet): RequestDto {
+  const ph = yc.nguoiThanhToan?.phuHuynh;
+  const hvDaiDien = yc.nguoiThanhToan?.hocVien;
   return {
     id: yc.id,
     ma: yc.ma,
     nguoiThanhToanId: yc.nguoiThanhToanId,
+    nguoiThanhToanTen: ph?.hoTen ?? hvDaiDien?.hoTen ?? null,
+    nguoiThanhToanSdt: ph?.soDienThoai ?? hvDaiDien?.soDienThoai ?? null,
+    hocVienIds: yc.hocVien.map((hv) => hv.hocVienId),
+    hocVienTenList: yc.hocVien.map((hv) => hv.hocVien.hoTen),
     monHocId: yc.monHocId,
     nhanVienPhuTrachId: yc.nhanVienPhuTrachId,
+    nhanVienPhuTrachTen: yc.nhanVienPhuTrach?.hoTen ?? null,
     capHoc: yc.capHoc as CapHoc,
     khoiLop: yc.khoiLop,
     mucTieu: yc.mucTieu,
     hinhThuc: yc.hinhThuc as HinhThucHoc,
+    diaChi: yc.diaChi,
+    soBuoiMoiTuan: yc.soBuoiMoiTuan,
+    thoiLuongPhut: yc.thoiLuongPhut,
+    khungGioMongMuon:
+      (yc.khungGioMongMuon as unknown as KhungGioMongMuonDto[]) ?? [],
+    nganSachMoiBuoi: yc.nganSachMoiBuoi,
+    ngayMuonBatDau: yc.ngayMuonBatDau ? dateSangNgay(yc.ngayMuonBatDau) : null,
     trangThai: yc.trangThai as TrangThaiYeuCau,
     ngayTiepNhan: yc.ngayTiepNhan,
   };
@@ -53,16 +64,9 @@ export function toRequestDto(yc: {
 export function toRequestDetailDto(yc: YeuCauChiTiet): RequestDetailDto {
   return {
     ...toRequestDto(yc),
-    hocVienIds: yc.hocVien.map((hv) => hv.hocVienId),
     kenhTiepNhan: yc.kenhTiepNhan,
-    diaChi: yc.diaChi,
-    soBuoiMoiTuan: yc.soBuoiMoiTuan,
-    thoiLuongPhut: yc.thoiLuongPhut,
-    khungGioMongMuon: (yc.khungGioMongMuon as unknown as KhungGioMongMuonDto[]) ?? [],
     hocLucHienTai: yc.hocLucHienTai,
     tieuChiGiaSu: yc.tieuChiGiaSu,
     lyDoHuy: yc.lyDoHuy,
-    nganSachMoiBuoi: yc.nganSachMoiBuoi,
-    ngayMuonBatDau: yc.ngayMuonBatDau ? dateSangNgay(yc.ngayMuonBatDau) : null,
   };
 }

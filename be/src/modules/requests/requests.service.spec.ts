@@ -404,7 +404,8 @@ describe('RequestsService', () => {
 
   describe('findAll', () => {
     it('PHU_HUYNH luôn bị ép điều kiện nguoiThanhToanCuaMinh và sắp ngayTiepNhan desc, id desc', async () => {
-      prisma.$transaction.mockResolvedValue([[banGhiYc], 1]);
+      prisma.yeuCau.findMany.mockResolvedValue([banGhiYc]);
+      prisma.yeuCau.count.mockResolvedValue(1);
 
       const ketQua = await service.findAll(
         { nguoiThanhToanId: 999, page: 1, pageSize: 20 },
@@ -426,7 +427,8 @@ describe('RequestsService', () => {
     });
 
     it('lọc chuaPhanCong=true thêm điều kiện nhanVienPhuTrachId: null, false thì không', async () => {
-      prisma.$transaction.mockResolvedValue([[], 0]);
+      prisma.yeuCau.findMany.mockResolvedValue([]);
+      prisma.yeuCau.count.mockResolvedValue(0);
 
       await service.findAll(
         { chuaPhanCong: true, page: 1, pageSize: 20 },

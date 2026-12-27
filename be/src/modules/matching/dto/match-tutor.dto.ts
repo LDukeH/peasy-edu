@@ -131,4 +131,21 @@ export class MatchTutorListDto {
     example: 15,
   })
   soGiaSuDaXet: number;
+
+  @ApiProperty({
+    description:
+      'Tỷ lệ phí dịch vụ (%) dùng để tính trần thù lao gia sư từ ngân sách phụ huynh',
+    type: 'number',
+    example: 20,
+  })
+  phiDichVuPhanTram: number;
+
+  @ApiProperty({
+    description:
+      'Trần thù lao tối đa mỗi buổi cho gia sư (= ngân sách PH × (1 − phí dịch vụ %)); null nếu YC không có ngân sách',
+    type: 'integer',
+    nullable: true,
+    example: 200000,
+  })
+  tranThuLaoMoiBuoi: number | null;
 }

@@ -162,6 +162,12 @@ export class MatchingService {
     const page = query.page ?? 1;
     const pageSize = query.pageSize ?? 20;
     const batDau = (page - 1) * pageSize;
+    const tranThuLaoMoiBuoi =
+      yeuCau.nganSachMoiBuoi !== null
+        ? Math.floor(
+            (yeuCau.nganSachMoiBuoi * (100 - thamSo.phiDichVuPhanTram)) / 100,
+          )
+        : null;
     return {
       items: duTieuChi
         .slice(batDau, batDau + pageSize)
@@ -170,6 +176,8 @@ export class MatchingService {
       page,
       pageSize,
       soGiaSuDaXet,
+      phiDichVuPhanTram: thamSo.phiDichVuPhanTram,
+      tranThuLaoMoiBuoi,
     };
   }
 

@@ -24,6 +24,7 @@ import {
 import { taoBanGhiNhatKy } from '../../common/nhat-ky.js';
 import { laLoiTrungLichDb23P01 } from '../../common/prisma-errors.js';
 import { docThamSo, soKhongAm } from '../../common/tham-so-nghiep-vu.js';
+import { nhanTrangThai } from '../../common/utils/trang-thai-label.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import {
   anhXaLichCoDinh,
@@ -440,7 +441,7 @@ export class ClassSchedulesService {
           if (lopHoc.trangThai !== 'DANG_HOC') {
             throw taoLoiTrungLich(
               MaLoiTrungLich.TRANG_THAI_KHONG_HOP_LE,
-              `Chỉ sinh buổi tự động cho lớp ở trạng thái DANG_HOC (hiện tại: ${lopHoc.trangThai})`,
+              `Chỉ sinh buổi tự động cho lớp ở trạng thái "${nhanTrangThai('DANG_HOC')}" (hiện tại: "${nhanTrangThai(lopHoc.trangThai)}")`,
             );
           }
 
