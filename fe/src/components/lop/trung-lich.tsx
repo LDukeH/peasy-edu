@@ -25,8 +25,15 @@ import {
   type XungDot,
   buoiDoiChieu,
 } from "@/lib/lop/data";
+import {
+  clearApiConflictContext,
+  readApiConflictContext,
+  splitIsoDateTimeVN,
+  type ApiConflictContext,
+} from "@/lib/lop/api";
 import { huyTrungLich, kiemTraVaLuuDeXuat, useLopState, useTrungLich } from "@/lib/lop/store";
 import { useStoreReady } from "@/lib/yeu-cau/store";
+import { isMockingEnabled } from "@/mocks/init";
 
 const inputCls = (loi: boolean) =>
   cn(
@@ -263,14 +270,151 @@ function ManHinh({ ctx, minhHoa, onBack }: { ctx: TrungLichCtx; minhHoa: boolean
   );
 }
 
-/** Màn S05 · Trùng lịch, không thể lưu — đọc ngữ cảnh do "Sinh buổi 4 tuần" để lại trong store. */
+function ManHinhApi({
+  apiCtx,
+  onClear,
+}: {
+  apiCtx: ApiConflictContext;
+  onClear: () => void;
+}) {
+  const { conflict } = apiCtx;
+  const msg = Array.isArray(conflict.message)
+    ? conflict.message.join(" ")
+    : conflict.message;
+
+  return (
+    <div className="mx-auto flex max-w-[1180px] flex-col gap-5">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-col gap-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <Chip tone="danger">S05 · {conflict.code}</Chip>
+            <Chip tone="info">{apiCtx.sourceLabel}</Chip>
+          </div>
+          <h1 className="text-[28px] font-semibold leading-[38px] text-[#172b4d]">
+            Trùng lịch, không thể lưu
+          </h1>
+          <p className="text-sm text-[#52677d]">{msg}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href={apiCtx.backHref}
+            onClick={onClear}
+            className={buttonClasses("default")}
+          >
+            {apiCtx.backLabel}
+          </Link>
+          <Link href="/dieu-phoi/lich-hoc" className={buttonClasses("outline")}>
+            Mở lịch tuần FullCalendar
+          </Link>
+        </div>
+      </div>
+
+      <Notice tone="error" title="Hệ thống đã chặn lưu toàn bộ lô (All-or-Nothing · EXCLUDE USING gist)">
+        <p>
+          Không có buổi học nào được ghi vào cơ sở dữ liệu. Hãy quay lại điều chỉnh khung giờ
+          hoặc lịch định kỳ để tránh chồng giờ, sau đó thử lưu lại.
+        </p>
+      </Notice>
+
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_340px]">
+        <Card title={`Danh sách ca bị trùng (${conflict.chiTietTrung.length})`}>
+          {conflict.chiTietTrung.length === 0 ? (
+            <p className="text-sm text-[#52677d]">
+              Trùng lịch được phát hiện ở tầng cơ sở dữ liệu (PostgreSQL 23P01). Vui lòng kiểm
+              tra lại lịch tuần của gia sư/học viên.
+            </p>
+          ) : (
+            <div className="flex flex-col gap-4">
+              {conflict.chiTietTrung.map((item, idx) => {
+                const deStart = splitIsoDateTimeVN(item.thoiGianDeXuatBatDau);
+                const deEnd = splitIsoDateTimeVN(item.thoiGianDeXuatKetThuc);
+                const trungStart = item.thoiGianTrungBatDau
+                  ? splitIsoDateTimeVN(item.thoiGianTrungBatDau)
+                  : null;
+                const trungEnd = item.thoiGianTrungKetThuc
+                  ? splitIsoDateTimeVN(item.thoiGianTrungKetThuc)
+                  : null;
+
+                return (
+                  <div
+                    key={`${item.doiTuong}-${item.doiTuongId}-${item.thoiGianDeXuatBatDau}-${idx}`}
+                    className="flex flex-col gap-2 rounded-[10px] border border-[#f2c6c6] bg-[#fffafa] p-4"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-sm font-semibold text-[#172b4d]">
+                        {item.tenDoiTuong}{" "}
+                        <span className="font-normal text-[#52677d]">
+                          ({item.doiTuong === "GIA_SU" ? "Gia sư" : "Học viên"})
+                        </span>
+                      </p>
+                      {item.maLopHoc && <Chip tone="danger">Trùng {item.maLopHoc}</Chip>}
+                    </div>
+                    <div className="grid grid-cols-1 gap-2 text-xs text-[#33465c] sm:grid-cols-2">
+                      <div className="rounded-[6px] bg-white px-3 py-2 border border-[#dce4eb]">
+                        <p className="text-[#52677d]">Khung giờ đề xuất</p>
+                        <p className="font-semibold text-[#9f2424]">
+                          {laNgayHopLe(deStart.ngay) ? thuNgayVN(deStart.ngay) : deStart.ngay} ·{" "}
+                          {khungGio(deStart.gio, deEnd.gio)}
+                        </p>
+                      </div>
+                      <div className="rounded-[6px] bg-white px-3 py-2 border border-[#dce4eb]">
+                        <p className="text-[#52677d]">Buổi đã có trong hệ thống</p>
+                        <p className="font-semibold text-[#116f7c]">
+                          {trungStart && trungEnd
+                            ? `${laNgayHopLe(trungStart.ngay) ? thuNgayVN(trungStart.ngay) : trungStart.ngay} · ${khungGio(trungStart.gio, trungEnd.gio)}`
+                            : item.maBuoiHoc ?? "Đã có lịch khác"}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </Card>
+
+        <aside className="flex flex-col gap-5">
+          <section className="flex flex-col gap-2 rounded-[12px] bg-[#fff7de] px-5 py-4 text-sm leading-[22px] text-[#7a440a]">
+            <p className="flex items-center gap-2 font-semibold">
+              <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden /> Quy tắc chống trùng 2 lớp
+            </p>
+            <p>
+              • <strong>Chặn cứng:</strong> Mọi ca chồng giờ của cùng gia sư hoặc cùng học viên đều
+              bị chặn ở cả BE lẫn DB (<code>EXCLUDE USING gist</code>).
+            </p>
+            <p>
+              • <strong>Cảnh báo di chuyển:</strong> Khác địa điểm, cách nhau dưới 30 phút chỉ cảnh
+              báo, không chặn lưu.
+            </p>
+          </section>
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+/** Màn S05 · Trùng lịch, không thể lưu — đọc ngữ cảnh lỗi 409 từ API thật hoặc mock store. */
 export function TrungLichKhongTheLuu() {
   const ready = useStoreReady();
   const router = useRouter();
   const ctx = useTrungLich();
   const [minhHoa, setMinhHoa] = useState(false);
+  const [apiCtx, setApiCtx] = useState<ApiConflictContext | null>(() =>
+    !isMockingEnabled ? readApiConflictContext() : null,
+  );
 
-  if (!ready) return null;
+  if (isMockingEnabled && !ready) return null;
+  if (!isMockingEnabled && apiCtx) {
+    return (
+      <ManHinhApi
+        apiCtx={apiCtx}
+        onClear={() => {
+          clearApiConflictContext();
+          setApiCtx(null);
+        }}
+      />
+    );
+  }
   if (ctx) {
     return (
       <ManHinh
@@ -291,12 +435,16 @@ export function TrungLichKhongTheLuu() {
     <div className="mx-auto flex max-w-[640px] flex-col gap-4">
       <KhongTimThay
         tieuDe="Không có lịch nào đang bị chặn"
-        moTa="Màn này mở khi “Sinh buổi 4 tuần” phát hiện buổi trùng giờ của cùng gia sư hoặc học viên."
+        moTa="Màn này mở khi tạo lớp hoặc “Sinh buổi 4 tuần” phát hiện buổi trùng giờ của cùng gia sư hoặc học viên (409 S05)."
         href="/dieu-phoi/lop"
         nhanLienKet="Về danh sách lớp học"
       />
       <div className="flex flex-wrap items-center justify-center gap-3 text-sm">
-        <Link href="/dieu-phoi/lop/LP00824" className={buttonClasses("outline")}>Mở LP00824 để thử sinh buổi</Link>
+        {isMockingEnabled && (
+          <Link href="/dieu-phoi/lop/LP00824" className={buttonClasses("outline")}>
+            Mở LP00824 để thử sinh buổi
+          </Link>
+        )}
         <Button variant="outline" onClick={() => setMinhHoa(true)}>Xem dữ liệu minh hoạ</Button>
       </div>
     </div>
