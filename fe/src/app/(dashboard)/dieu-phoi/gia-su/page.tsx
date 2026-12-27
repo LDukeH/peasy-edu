@@ -4,8 +4,10 @@ import React, { Suspense, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Search, ChevronLeft, ChevronRight, ArrowRight } from "lucide-react";
-import { useTutorsFindAll } from "@/api/generated/peasyApi";
+import { useTutorReviewsFindWarnings, useTutorsFindAll } from "@/api/generated/peasyApi";
 import { TrangThaiGiaSu, type TutorDto } from "@/api/generated/model";
+import { NhanCanhBao } from "@/components/danh-gia/canh-bao-gia-su";
+import { Notice } from "@/components/ui/notice";
 import { isMockingEnabled } from "@/mocks/init";
 import {
   MOCK_TUTORS_LIST,
@@ -59,6 +61,19 @@ function CoordinatorTutorsContent() {
   // Khi bật MSW mock (hoặc API chưa trả dữ liệu thật), dùng danh sách chuẩn Figma + lọc client-side đầy đủ
   const isUsingFallback =
     isMockingEnabled || !(apiData?.items && apiData.items.length > 0 && apiData.items[0]?.ma);
+
+  // One call for all warnings; skip when fallback ids could collide with real ids
+  const {
+    data: warningsData,
+    isError: warningsIsError,
+  } = useTutorReviewsFindWarnings(undefined, {
+    query: { enabled: !isMockingEnabled && !isUsingFallback },
+  });
+
+  const warningsMap = useMemo(
+    () => new Map((warningsData?.items ?? []).map((w) => [w.giaSuId, w])),
+    [warningsData],
+  );
 
   const allTutors: TutorDto[] = useMemo(() => {
     if (!isUsingFallback && apiData?.items) {
@@ -256,6 +271,13 @@ function CoordinatorTutorsContent() {
         </div>
       </div>
 
+      {/* Warning flags could not be loaded */}
+      {warningsIsError && (
+        <Notice tone="warning" small>
+          Không thể tải dữ liệu cờ cảnh báo gia sư. Cờ sẽ không hiển thị cho đến khi tải lại trang.
+        </Notice>
+      )}
+
       {/* Table of Candidates & Tutors */}
       <div className="rounded-xl border border-[#dce4eb] bg-white shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
@@ -315,14 +337,20 @@ function CoordinatorTutorsContent() {
                         {formatDateShortVN(tutor.ngayUngTuyen)}
                       </td>
                       <td className="py-3.5 px-4">
-                        <span className="inline-flex items-center gap-2 text-xs font-medium text-[#33465c]">
-                          <span
-                            className={cn(
-                              "h-2 w-2 rounded-full",
-                              TRANG_THAI_GIA_SU_DOT[tutor.trangThai],
-                            )}
-                          />
-                          {statusLabel}
+                        <span className="inline-flex flex-wrap items-center gap-2 text-xs font-medium text-[#33465c]">
+                          <span className="inline-flex items-center gap-2">
+                            <span
+                              className={cn(
+                                "h-2 w-2 rounded-full",
+                                TRANG_THAI_GIA_SU_DOT[tutor.trangThai],
+                              )}
+                            />
+                            {statusLabel}
+                          </span>
+                          {!isUsingFallback && (() => {
+                            const w = warningsMap.get(tutor.id);
+                            return w?.coCanhBao ? <NhanCanhBao canhBao={w} /> : null;
+                          })()}
                         </span>
                       </td>
                       <td className="py-3.5 px-5 text-right">

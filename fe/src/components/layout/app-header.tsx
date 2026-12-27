@@ -102,6 +102,12 @@ function buildBreadcrumbs(pathname: string): BreadcrumbItem[] {
       { label: "Tạo lớp" },
     ];
   }
+  if (/^\/dieu-phoi\/lop\/[^/]+\/doi-gia-su$/.test(pathname)) {
+    return [
+      { label: "Điều phối", href: "/dieu-phoi" },
+      { label: "Đổi gia sư" },
+    ];
+  }
   const matchLop = pathname.match(/^\/dieu-phoi\/lop\/([^/]+)$/);
   if (matchLop) {
     const ma = decodeURIComponent(matchLop[1]!);
@@ -182,6 +188,12 @@ function buildBreadcrumbs(pathname: string): BreadcrumbItem[] {
       { label: "Gia đình", href: "/gia-dinh/yeu-cau" },
       { label: "Yêu cầu tìm gia sư", href: "/gia-dinh/yeu-cau" },
       { label: ma },
+    ];
+  }
+  if (pathname === "/gia-dinh/danh-gia" || pathname.startsWith("/gia-dinh/danh-gia/")) {
+    return [
+      { label: "Gia đình", href: "/gia-dinh/yeu-cau" },
+      { label: "Đánh giá gia sư" },
     ];
   }
   if (pathname.startsWith("/gia-dinh")) {
@@ -281,6 +293,9 @@ function buildBreadcrumbs(pathname: string): BreadcrumbItem[] {
       { label: "Cổng gia sư", href: "/gia-su" },
       { label: "Hồ sơ của tôi" },
     ];
+  }
+  if (pathname.startsWith("/gia-su/danh-gia")) {
+    return [{ label: "Cổng gia sư", href: "/gia-su" }, { label: "Đánh giá của tôi" }];
   }
   if (pathname.startsWith("/gia-su")) {
     return [{ label: "Cổng gia sư" }, { label: "Tổng quan" }];

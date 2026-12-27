@@ -59,7 +59,8 @@ export function useCalendarSessions(
   enabled = true,
 ) {
   const baseParams = buildBaseParams(filters);
-  const canFetch = enabled && Boolean(filters.tuNgay && filters.denNgay);
+  // Chi tiết lớp giới hạn theo lopHocId, lịch tuần giới hạn theo ngày.
+  const canFetch = enabled && Boolean(filters.lopHocId || (filters.tuNgay && filters.denNgay));
 
   return useQuery<CalendarSessionsResult, ErrorResponseDto>({
     queryKey: [...getSessionsFindAllQueryKey(baseParams), "calendar-all"],

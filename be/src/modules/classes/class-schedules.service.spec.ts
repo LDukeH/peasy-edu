@@ -32,7 +32,7 @@ function createTxMock() {
       deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
       create: vi.fn(),
     },
-    phanCong: { findFirst: vi.fn() },
+    phanCong: { findMany: vi.fn() },
     ghiDanh: { findMany: vi.fn() },
     buoiHoc: {
       findMany: vi.fn(),
@@ -153,11 +153,15 @@ describe('ClassSchedulesService', () => {
         diaDiem: '123 Nguyễn Văn Cừ, Q.5',
         ngayBatDau: ngaySangDate('2026-12-07'),
       });
-      tx.phanCong.findFirst.mockResolvedValue({
-        id: 21,
-        giaSuId: 16,
-        giaSu: { id: 16, hoTen: 'Vũ Ngọc Hân' },
-      });
+      tx.phanCong.findMany.mockResolvedValue([
+        {
+          hieuLucTuNgay: ngaySangDate('2026-12-07'),
+          hieuLucDenNgay: null,
+          id: 21,
+          giaSuId: 16,
+          giaSu: { id: 16, hoTen: 'Vũ Ngọc Hân' },
+        },
+      ]);
       tx.lichHocCoDinh.findMany.mockResolvedValue([
         {
           id: 51,
@@ -171,6 +175,49 @@ describe('ClassSchedulesService', () => {
         { hocVien: { id: 5, hoTen: 'Nguyễn Gia Bảo' } },
       ]);
     }
+
+    it('sinh buổi theo từng phân công khi ngày bàn giao nằm giữa đợt sinh', async () => {
+      const { prisma, tx } = createTxMock();
+      setupActiveClass(tx);
+      const ngayDoi = ngaySangDate('2026-12-14');
+      tx.phanCong.findMany.mockResolvedValue([
+        {
+          id: 21,
+          giaSuId: 16,
+          giaSu: { id: 16, hoTen: 'Hân' },
+          hieuLucTuNgay: ngaySangDate('2026-12-07'),
+          hieuLucDenNgay: ngayDoi,
+        },
+        {
+          id: 22,
+          giaSuId: 17,
+          giaSu: { id: 17, hoTen: 'Bảo' },
+          hieuLucTuNgay: ngayDoi,
+          hieuLucDenNgay: null,
+        },
+      ]);
+      tx.buoiHoc.findMany.mockResolvedValue([]);
+      tx.buoiHoc.create.mockImplementation(({ data }) => ({
+        ...data,
+        id: data.phanCongThucDayId,
+        ketQuaHocThu: null,
+      }));
+      const service = new ClassSchedulesService(prisma);
+      await service.generateSessions(
+        12,
+        { tuNgay: '2026-12-07', soTuan: 2 },
+        dieuPhoiUser,
+      );
+      expect(
+        tx.buoiHoc.create.mock.calls.map(([{ data }]) => [
+          data.phanCongThucDayId,
+          data.giaSuThucDayId,
+        ]),
+      ).toEqual([
+        [21, 16],
+        [22, 17],
+      ]);
+    });
 
     it('idempotent: bỏ qua slot đã tồn tại khác HUY và tái kích hoạt slot HUY (loai = THUONG)', async () => {
       const { prisma, tx } = createTxMock();

@@ -23,6 +23,7 @@ import {
   Receipt,
   Search,
   SlidersHorizontal,
+  Star,
   User,
   UserCog,
   Users,
@@ -80,6 +81,7 @@ const PORTAL_NAV: Record<PortalVariant, { ariaLabel: string; groups: NavGroup[] 
           { label: "Chọn gia sư", href: "/gia-dinh/chon-gia-su", icon: Users },
           { label: "Lịch & báo nghỉ", href: "/gia-dinh/bao-nghi", icon: CalendarDays },
           { label: "Học phí", href: "/gia-dinh/hoc-phi", icon: Receipt },
+          { label: "Đánh giá gia sư", href: "/gia-dinh/danh-gia", icon: Star },
         ],
       },
       {
@@ -139,6 +141,7 @@ const PORTAL_NAV: Record<PortalVariant, { ariaLabel: string; groups: NavGroup[] 
           { label: "Báo nghỉ & học bù", href: "/gia-su/bao-nghi", icon: CalendarClock },
           { label: "Thù lao", href: "/gia-su/thu-lao", icon: Wallet },
           { label: "Nhận thù lao", href: "/gia-su/nhan-thu-lao", icon: Landmark },
+          { label: "Đánh giá của tôi", href: "/gia-su/danh-gia", icon: Star },
         ],
       },
     ],
