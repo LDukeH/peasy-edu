@@ -1,11 +1,14 @@
 import React from "react";
 import Link from "next/link";
-import { FolderOpen } from "lucide-react";
+import { FolderOpen, RotateCcw, SearchX } from "lucide-react";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
+export type EmptyStateVariant = "default" | "no-filter-match";
+
 export interface EmptyStateProps {
-  title: string;
+  variant?: EmptyStateVariant;
+  title?: string;
   description?: string;
   icon?: React.ReactNode;
   action?: {
@@ -13,16 +16,32 @@ export interface EmptyStateProps {
     onClick?: () => void;
     href?: string;
   };
+  /** Shortcut cho `variant="no-filter-match"` khi người dùng cần xóa bộ lọc */
+  onResetFilters?: () => void;
+  resetLabel?: string;
   className?: string;
 }
 
 export function EmptyState({
+  variant = "default",
   title,
   description,
   icon,
   action,
+  onResetFilters,
+  resetLabel = "Xóa bộ lọc",
   className,
 }: EmptyStateProps) {
+  const isNoFilterMatch = variant === "no-filter-match";
+  const resolvedTitle =
+    title ??
+    (isNoFilterMatch ? "Không tìm thấy kết quả phù hợp" : "Không có dữ liệu");
+  const resolvedDescription =
+    description ??
+    (isNoFilterMatch
+      ? "Thử thay đổi từ khóa hoặc xóa bớt bộ lọc đang áp dụng."
+      : undefined);
+
   return (
     <div
       className={cn(
@@ -30,17 +49,34 @@ export function EmptyState({
         className,
       )}
     >
-      <div className="mb-3.5 flex h-12 w-12 items-center justify-center rounded-full bg-[#eaf7fa] text-[#116f7c]">
-        {icon || <FolderOpen className="h-6 w-6 text-[#116f7c]" aria-hidden="true" />}
+      <div
+        className={cn(
+          "mb-3.5 flex h-12 w-12 items-center justify-center rounded-full",
+          isNoFilterMatch
+            ? "bg-[#eaf0f5] text-[#52677d]"
+            : "bg-[#eaf7fa] text-[#116f7c]",
+        )}
+      >
+        {icon ||
+          (isNoFilterMatch ? (
+            <SearchX className="h-6 w-6 text-[#52677d]" aria-hidden="true" />
+          ) : (
+            <FolderOpen className="h-6 w-6 text-[#116f7c]" aria-hidden="true" />
+          ))}
       </div>
-      <h3 className="mb-1 text-base font-semibold text-[#172b4d]">{title}</h3>
-      {description && (
+
+      <h3 className="mb-1 text-base font-semibold text-[#172b4d]">
+        {resolvedTitle}
+      </h3>
+
+      {resolvedDescription && (
         <p className="mb-5 max-w-md text-sm leading-relaxed text-[#52677d]">
-          {description}
+          {resolvedDescription}
         </p>
       )}
-      {action && (
-        <div>
+
+      {action ? (
+        <div className={!resolvedDescription ? "mt-4" : undefined}>
           {action.href ? (
             <Link
               href={action.href}
@@ -54,7 +90,14 @@ export function EmptyState({
             </Button>
           )}
         </div>
-      )}
+      ) : onResetFilters ? (
+        <div className={!resolvedDescription ? "mt-4" : undefined}>
+          <Button variant="secondary" onClick={onResetFilters}>
+            <RotateCcw className="h-4 w-4" aria-hidden="true" />
+            {resetLabel}
+          </Button>
+        </div>
+      ) : null}
     </div>
   );
 }

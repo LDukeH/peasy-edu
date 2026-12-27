@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useId, useMemo, useState } from "react";
 import { AlertTriangle, Clock, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -146,6 +146,8 @@ export function AvailabilityIntervalPicker({
   disabled = false,
   className,
 }: AvailabilityIntervalPickerProps) {
+  const startId = useId();
+  const endId = useId();
   const [selectedDays, setSelectedDays] = useState<number[]>([2]); // default Thứ 3 ready to add
   const [startTime, setStartTime] = useState("18:30");
   const [endTime, setEndTime] = useState("20:00");
@@ -269,7 +271,7 @@ export function AvailabilityIntervalPicker({
       <div
         className={cn(
           "flex flex-col gap-3.5 rounded-[12px] bg-[#f5f8fa] p-4 border transition-colors",
-          activeError ? "border-[#b81c1c]" : "border-[#dce4eb]",
+          activeError ? "border-[#c93b3b]" : "border-[#dce4eb]",
         )}
       >
         {/* Step 1: Weekday selector + time controls */}
@@ -302,7 +304,7 @@ export function AvailabilityIntervalPicker({
                       }
                     }}
                     className={cn(
-                      "h-9 min-w-[44px] rounded-[8px] px-2.5 text-xs font-semibold transition-colors cursor-pointer",
+                      "h-9 min-w-[44px] rounded-[8px] px-2.5 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#116f7c]/35",
                       pressed
                         ? "bg-[#116f7c] text-white"
                         : "border border-[#bac7d6] bg-white text-[#33465c] hover:bg-[#eaf0f5]",
@@ -318,18 +320,18 @@ export function AvailabilityIntervalPicker({
 
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
             <div className="flex flex-col gap-1">
-              <label className="text-xs text-[#52677d]" htmlFor="avail-start">
+              <label className="text-xs font-medium text-[#52677d]" htmlFor={startId}>
                 Giờ bắt đầu
               </label>
               <select
-                id="avail-start"
+                id={startId}
                 disabled={disabled}
                 value={startTime}
                 onChange={(e) => {
                   setStartTime(e.target.value);
                   setInlineError(null);
                 }}
-                className="min-h-[40px] rounded-[8px] border border-[#bac7d6] bg-white px-3 py-2 text-sm tabular-nums text-[#172b4d] focus:border-[#116f7c] focus:outline-none focus:ring-2 focus:ring-[#116f7c]/20"
+                className="h-10 rounded-[8px] border border-[#bac7d6] bg-white px-3 text-sm tabular-nums text-[#172b4d] focus:border-[#116f7c] focus:outline-none focus:ring-2 focus:ring-[#116f7c]/20"
               >
                 {TIME_OPTIONS.map((t) => (
                   <option key={t} value={t}>
@@ -340,18 +342,18 @@ export function AvailabilityIntervalPicker({
             </div>
 
             <div className="flex flex-col gap-1">
-              <label className="text-xs text-[#52677d]" htmlFor="avail-end">
+              <label className="text-xs font-medium text-[#52677d]" htmlFor={endId}>
                 Giờ kết thúc
               </label>
               <select
-                id="avail-end"
+                id={endId}
                 disabled={disabled}
                 value={endTime}
                 onChange={(e) => {
                   setEndTime(e.target.value);
                   setInlineError(null);
                 }}
-                className="min-h-[40px] rounded-[8px] border border-[#bac7d6] bg-white px-3 py-2 text-sm tabular-nums text-[#172b4d] focus:border-[#116f7c] focus:outline-none focus:ring-2 focus:ring-[#116f7c]/20"
+                className="h-10 rounded-[8px] border border-[#bac7d6] bg-white px-3 text-sm tabular-nums text-[#172b4d] focus:border-[#116f7c] focus:outline-none focus:ring-2 focus:ring-[#116f7c]/20"
               >
                 {TIME_OPTIONS.map((t) => (
                   <option key={t} value={t}>
@@ -450,7 +452,7 @@ export function AvailabilityIntervalPicker({
       </div>
 
       {activeError ? (
-        <p role="alert" className="text-xs leading-[18px] text-[#b81c1c]">
+        <p role="alert" className="text-xs font-medium leading-[18px] text-[#9f2424]">
           {activeError}
         </p>
       ) : shortSlots.length > 0 && minDurationMinutes ? (
