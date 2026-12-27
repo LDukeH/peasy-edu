@@ -97,7 +97,7 @@ function NoiDung({ yc, hocThu, demo }: { yc: YeuCauRecord; hocThu: HocThuRecord;
           Trung tâm sẽ liên hệ để chốt lịch mới. Lý do của bạn: {hocThu.deNghiDoiLich}
         </Notice>
       ) : daXacNhan ? (
-        <Notice tone="success" small title="✓ Đã xác nhận lịch học thử">
+        <Notice tone="success" small title="Đã xác nhận lịch học thử">
           {thuNgayGio(hocThu)}. Trung tâm đã thông báo lịch cho gia sư {gs?.ten ?? ""}.
         </Notice>
       ) : (
@@ -181,7 +181,7 @@ function NoiDung({ yc, hocThu, demo }: { yc: YeuCauRecord; hocThu: HocThuRecord;
       </div>
 
       <div>
-        <Link href={`/gia-dinh/yeu-cau/${yc.ma}`} className={buttonClasses("outline")}>← Về yêu cầu {yc.ma}</Link>
+        <Link href={`/gia-dinh/yeu-cau/${yc.ma}`} className={buttonClasses("outline")}>Về yêu cầu {yc.ma}</Link>
       </div>
 
       {isMockingEnabled && mo && (

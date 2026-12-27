@@ -143,7 +143,7 @@ export function TimGiaSuView() {
               href="/gia-dinh/ket-noi"
               className="font-semibold text-[#166534] underline underline-offset-4"
             >
-              Xem lời mời đã gửi →
+              Xem lời mời đã gửi
             </Link>
           </div>
         </Notice>

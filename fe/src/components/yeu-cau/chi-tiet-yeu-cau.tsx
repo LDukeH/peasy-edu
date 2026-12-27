@@ -89,11 +89,61 @@ function KhongTimThay({ ma }: { ma: string }) {
   );
 }
 
+function LoiTaiDuLieu({
+  ma,
+  message,
+  onRetry,
+}: {
+  ma: string;
+  message: string;
+  onRetry: () => void;
+}) {
+  return (
+    <div className="mx-auto flex max-w-[560px] flex-col gap-3 rounded-[12px] border border-[#f5c2c0] bg-white p-8 text-center">
+      <h1 className="text-xl font-semibold text-[#172b4d]">
+        Không thể tải chi tiết yêu cầu {ma}
+      </h1>
+      <p className="text-sm text-[#52677d]">{message}</p>
+      <div className="flex items-center justify-center gap-3">
+        <Button onClick={onRetry}>Thử lại</Button>
+        <Link
+          href="/dieu-phoi/yeu-cau"
+          className={cn(buttonClasses("outline"))}
+        >
+          Về danh sách yêu cầu
+        </Link>
+      </div>
+    </div>
+  );
+}
+
 export function ChiTietYeuCau({ ma }: { ma: string }) {
   const ready = useStoreReady();
-  const { record: row, staffList, isLoading } = useRequestDetailByMa(ma, { isStaff: true });
+  const {
+    record: row,
+    staffList,
+    isLoading,
+    isError,
+    error,
+    isNotFound,
+    refetch,
+  } = useRequestDetailByMa(ma, { isStaff: true });
   if (isMockingEnabled ? !ready : isLoading) {
     return <LoadingSkeleton variant="detail" />;
+  }
+  if (!isMockingEnabled && isError && !isNotFound) {
+    return (
+      <LoiTaiDuLieu
+        ma={ma}
+        message={
+          extractApiError(
+            error,
+            "Hệ thống đang gặp sự cố kết nối. Vui lòng thử tải lại.",
+          ).message
+        }
+        onRetry={refetch}
+      />
+    );
   }
   if (!row) return <KhongTimThay ma={ma} />;
   return <NoiDung key={`${row.ma}-${row.trangThai}-${row.phuTrach}`} row={row} staffList={staffList} />;

@@ -69,10 +69,10 @@ export function LenLichHocThuTheoMa({ ma }: { ma: string }) {
   const ready = useStoreReady();
   const { record: yc, isLoading: ycLoading } = useRequestDetailByMa(ma, { isStaff: true });
   const { hocThu, lop, isLoading: classLoading } = useClassForRequest(ma, yc?.apiId);
-  const { tutors: apiTutors } = useAcceptedProposalTutors(yc?.apiId);
+  const { tutors: apiTutors, isLoading: tutorsLoading } = useAcceptedProposalTutors(yc?.apiId);
 
   if (isMockingEnabled && !ready) return null;
-  if (!isMockingEnabled && (ycLoading || classLoading)) {
+  if (!isMockingEnabled && (ycLoading || classLoading || tutorsLoading)) {
     return (
       <div className="mx-auto max-w-[1180px] rounded-[12px] border border-[#dce4eb] bg-white p-8 text-sm text-[#52677d]">
         Đang tải thông tin học thử...
@@ -85,13 +85,21 @@ export function LenLichHocThuTheoMa({ ma }: { ma: string }) {
     return (
       <KhongTimThay
         tieuDe={`Yêu cầu ${yc.ma} chưa tới bước học thử`}
-        moTa={`Trạng thái hiện tại: ${TRANG_THAI_YEU_CAU_LABEL[yc.trangThai]}. Cần để phụ huynh chọn gia sư (A02) và gia sư nhận lời mời (A03) trước — khi gia sư nhận, yêu cầu mới chuyển sang Đang học thử.`}
+        moTa={`Trạng thái hiện tại: ${TRANG_THAI_YEU_CAU_LABEL[yc.trangThai]}. Cần để phụ huynh chọn gia sư và gia sư nhận lời mời trước — khi gia sư nhận, yêu cầu mới chuyển sang Đang học thử.`}
         href={`/dieu-phoi/yeu-cau/${yc.ma}`}
         nhanLienKet="Về chi tiết yêu cầu"
       />
     );
   }
-  return <NoiDung key={`${yc.ma}-${hocThu?.ma ?? "new"}`} yc={yc} hocThu={hocThu} lopDaTao={lop} apiTutors={apiTutors} />;
+  return (
+    <NoiDung
+      key={`${yc.ma}-${hocThu?.ma ?? "new"}-${apiTutors[0]?.giaSuId ?? "none"}`}
+      yc={yc}
+      hocThu={hocThu}
+      lopDaTao={lop}
+      apiTutors={apiTutors}
+    />
+  );
 }
 
 function tuUngVien(yc: YeuCauRecord, hocThu?: HocThuRecord): GiaSuUngVien[] {
@@ -129,18 +137,25 @@ function NoiDung({
   const ungVien = useMemo(() => tuUngVien(yc, hocThu), [yc, hocThu]);
   const taiNha = (yc.form?.hinhThuc ?? "TAI_NHA") === "TAI_NHA";
 
-  const [giaSuId, setGiaSuId] = useState(
-    hocThu?.giaSuId ||
-      (!isMockingEnabled && apiTutors[0] ? String(apiTutors[0].giaSuId) : ungVien[0]?.id ?? ""),
-  );
-  const gs = DANH_SACH_GIA_SU.find((g) => g.id === giaSuId);
+  const defaultTutorId = isMockingEnabled
+    ? (hocThu?.giaSuId || ungVien[0]?.id || "")
+    : (hocThu?.giaSuId || (apiTutors[0] ? String(apiTutors[0].giaSuId) : ""));
+  const [giaSuId, setGiaSuId] = useState(defaultTutorId);
+  const gs = isMockingEnabled ? DANH_SACH_GIA_SU.find((g) => g.id === giaSuId) : undefined;
   const apiGs = apiTutors.find((t) => String(t.giaSuId) === giaSuId);
   const [ngay, setNgay] = useState(hocThu?.ngay ?? "");
   const [gioBd, setGioBd] = useState(hocThu?.gioBd ?? "18:30");
   const [gioKt, setGioKt] = useState(hocThu?.gioKt ?? "20:00");
   const [diaDiem, setDiaDiem] = useState(hocThu?.diaDiem ?? (taiNha ? `Tại nhà gia đình · ${yc.diaChi}` : "Trực tuyến"));
   const [noiDung, setNoiDung] = useState(hocThu?.noiDung ?? "");
-  const [phi, setPhi] = useState(String(hocThu?.phi ?? apiTutors[0]?.thuLaoDeXuat ?? ungVien[0]?.hocPhi90 ?? 250000));
+  const [phi, setPhi] = useState(
+    String(
+      hocThu?.phi ??
+        apiTutors[0]?.thuLaoDeXuat ??
+        (isMockingEnabled ? ungVien[0]?.hocPhi90 : yc.nganSachMoiBuoi) ??
+        250000,
+    ),
+  );
   const [loi, setLoi] = useState<Record<string, string>>({});
   const [daLuu, setDaLuu] = useState(false);
 
@@ -346,17 +361,28 @@ function NoiDung({
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[1fr_330px]">
         <div ref={formRef} className="flex min-w-0 flex-col gap-5">
           <Card title="Gia sư gia đình đã chọn">
-            <SelectField variant="auth" label="Gia sư *" value={giaSuId} disabled={planLocked} error={loi.giaSu} onChange={(e) => doiGiaSu(e.target.value)}>
-              {!isMockingEnabled && apiTutors.length > 0
-                ? apiTutors.map((t) => (
-                    <option key={t.giaSuId} value={String(t.giaSuId)}>{t.maGiaSu} · {t.hoTen}</option>
-                  ))
-                : !isMockingEnabled && hocThu?.giaSuApiId
-                  ? <option value={String(hocThu.giaSuApiId)}>{hocThu.giaSuMa ?? `GS#${hocThu.giaSuApiId}`} · {hocThu.giaSuTen ?? "Gia sư"}</option>
+            {!isMockingEnabled && apiTutors.length === 0 && !hocThu?.giaSuApiId ? (
+              <Notice tone="warning" small title="Chưa có gia sư nào nhận lời mời">
+                Cần gia sư đồng ý lời mời trước khi lên lịch học thử.{" "}
+                <Link href={`/dieu-phoi/yeu-cau/${yc.ma}/ghep-gia-su`} className="font-semibold underline">
+                  Mở màn ghép gia sư
+                </Link>
+              </Notice>
+            ) : (
+              <SelectField variant="auth" label="Gia sư *" value={giaSuId} disabled={planLocked} error={loi.giaSu} onChange={(e) => doiGiaSu(e.target.value)}>
+                {!isMockingEnabled
+                  ? apiTutors.length > 0
+                    ? apiTutors.map((t) => (
+                        <option key={t.giaSuId} value={String(t.giaSuId)}>{t.maGiaSu} · {t.hoTen}</option>
+                      ))
+                    : hocThu?.giaSuApiId
+                      ? <option value={String(hocThu.giaSuApiId)}>{hocThu.giaSuMa ?? `GS#${hocThu.giaSuApiId}`} · {hocThu.giaSuTen ?? "Gia sư"}</option>
+                      : null
                   : ungVien.map((g) => (
                       <option key={g.id} value={g.id}>{maGiaSu(g.id)} · {g.ten}</option>
                     ))}
-            </SelectField>
+              </SelectField>
+            )}
             {apiGs ? (
               <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <Fact label="Trường đào tạo" value={apiGs.truongDaoTao} />
@@ -475,7 +501,7 @@ function NoiDung({
               <Button size="sm" variant="outline" className="self-start" onClick={() => ghiNhanGiaSuNhanLich(yc.ma)}>Ghi nhận gia sư đã nhận lịch</Button>
             )}
             {hocThu && (
-              <Link href={`/gia-dinh/yeu-cau/${yc.ma}/hoc-thu`} className="text-xs text-[#116f7c] hover:underline">Xem màn xác nhận của gia đình →</Link>
+              <Link href={`/gia-dinh/yeu-cau/${yc.ma}/hoc-thu`} className="text-xs text-[#116f7c] hover:underline">Xem màn xác nhận của gia đình</Link>
             )}
           </Card>
 

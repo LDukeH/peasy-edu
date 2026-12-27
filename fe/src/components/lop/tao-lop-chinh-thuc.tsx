@@ -28,7 +28,7 @@ import { Button, buttonClasses } from "@/components/ui/button";
 import { Field, SelectField, TextareaField } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
 import { extractApiError } from "@/lib/api-error";
-import { cn } from "@/lib/utils";
+import { cn, formatKhoiLop } from "@/lib/utils";
 import { Card, Chip, Dong, KhongTimThay } from "@/components/lop/ui";
 import { QuyTrinhStepper } from "@/components/yeu-cau/quy-trinh-stepper";
 import { DANH_SACH_GIA_SU } from "@/lib/yeu-cau/tutors";
@@ -122,7 +122,29 @@ function NoiDung({
   const khoa = isManagerReadOnly || (isMockingEnabled
     ? !!lopDaTao
     : !!lopDaTao && lopDaTao.trangThai === "DANG_HOC" && lopDaTao.lich.length > 0);
-  const gs = DANH_SACH_GIA_SU.find((g) => g.id === (lopDaTao?.giaSuId ?? hocThu?.giaSuId));
+  const gs = isMockingEnabled
+    ? DANH_SACH_GIA_SU.find((g) => g.id === (lopDaTao?.giaSuId ?? hocThu?.giaSuId))
+    : undefined;
+  const tutorName =
+    (lopDaTao?.giaSuTen && lopDaTao.giaSuTen !== "Chưa phân công" ? lopDaTao.giaSuTen : "") ||
+    hocThu?.giaSuTen ||
+    apiTutors[0]?.hoTen ||
+    gs?.ten ||
+    "";
+  const tutorMa =
+    (lopDaTao?.giaSuMa && lopDaTao.giaSuMa !== "—" ? lopDaTao.giaSuMa : "") ||
+    hocThu?.giaSuMa ||
+    apiTutors[0]?.maGiaSu ||
+    "";
+  const hocVienMaHienThi =
+    (lopDaTao?.hocVienMa && lopDaTao.hocVienMa !== "—" ? lopDaTao.hocVienMa : "") ||
+    (isMockingEnabled ? (yc.hocVienMa ?? `HV${yc.phuHuynhMa.slice(2)}`) : (yc.hocVienMa ?? ""));
+  const phuHuynhMaHienThi =
+    lopDaTao?.phuHuynhMa || (isMockingEnabled ? yc.phuHuynhMa : "");
+  const hocVienText = [yc.hocVien, hocVienMaHienThi, formatKhoiLop(yc.lop)]
+    .filter(Boolean)
+    .join(" · ");
+  const phuHuynhText = [yc.phuHuynh, phuHuynhMaHienThi].filter(Boolean).join(" · ");
   const form = yc.form;
   const taiNhaMacDinh = (form?.hinhThuc ?? "TAI_NHA") === "TAI_NHA";
   const diaDiemTaiNha = `Tại nhà gia đình · ${yc.diaChi}`;
@@ -149,7 +171,7 @@ function NoiDung({
   const soBuoi = soBuoiTrongThang(ngayBd, thu, gioBd, thoiLuongHopLe);
   const thangBd = laNgayHopLe(ngayBd) ? Number(ngayBd.slice(5, 7)) : null;
   const daDatHocThu = !isMockingEnabled
-    ? true
+    ? !lopDaTao || lopDaTao.trangThai === "DANG_HOC"
     : hocThu?.ketQua?.ketQua === "DAT";
   const chuaDat = !khoa && !daDatHocThu;
   const maLop = lopDaTao?.ma ?? maDuKien;
@@ -248,7 +270,7 @@ function NoiDung({
             lopMa: lopDaTao?.ma,
             giaSuTen: apiTutors[0]?.hoTen ?? gs?.ten,
           });
-          setLoiChung(`Trùng lịch (S05): ${formatScheduleConflictMessage(conflict)}`);
+          setLoiChung(`Trùng lịch: ${formatScheduleConflictMessage(conflict)}`);
           router.push("/dieu-phoi/lich-hoc/trung-lich");
         } else {
           setLoiChung(extractApiError(error, "Không thể tạo lớp hoặc lưu lịch học.").message);
@@ -278,7 +300,7 @@ function NoiDung({
       <QuyTrinhStepper step={khoa ? 4 : buocHienTai(yc.trangThai)} />
 
       {khoa && lopDaTao && (
-        <Notice tone="success" small title={`✓ Đã tạo lớp ${lopDaTao.ma} thành công`}>
+        <Notice tone="success" small title={`Đã tạo lớp ${lopDaTao.ma} thành công`}>
           Lịch định kỳ từ {ngayVN(lopDaTao.ngayBatDau)} đã được lưu. Gia đình và gia sư sẽ thấy lớp trong cổng riêng.
         </Notice>
       )}
@@ -296,11 +318,13 @@ function NoiDung({
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label="Mã lớp" value={maLop} readOnly />
               <Field label="Tên lớp *" value={ten} error={loi.ten} onChange={(e) => setTen(e.target.value)} />
-              <Field label="Học viên" value={`${yc.hocVien} · ${yc.hocVienMa ?? `HV${yc.phuHuynhMa.slice(2)}`} · Lớp ${yc.lop}`} readOnly />
-              <Field label="Phụ huynh" value={`${yc.phuHuynh} · ${yc.phuHuynhMa}`} readOnly />
+              <Field label="Học viên" value={hocVienText} readOnly />
+              <Field label="Phụ huynh" value={phuHuynhText} readOnly />
             </div>
             <div className="flex flex-col gap-0.5">
-              <p className="text-sm font-semibold text-[#172b4d]">{gs?.ten ?? "Chưa chọn gia sư"}</p>
+              <p className="text-sm font-semibold text-[#172b4d]">
+                {tutorName ? `${tutorName}${tutorMa ? ` · ${tutorMa}` : ""}` : "Chưa chọn gia sư"}
+              </p>
               <p className="text-xs text-[#52677d]">Gia sư {gs?.mon[0] ?? yc.mon} · Đã xác minh</p>
             </div>
             <Field label="Mục tiêu *" value={mucTieu} error={loi.mucTieu} onChange={(e) => setMucTieu(e.target.value)} />
@@ -356,8 +380,8 @@ function NoiDung({
         <aside className="flex flex-col gap-5">
           <Card title="Thông tin đã xác nhận">
             <dl className="flex flex-col gap-4">
-              <Dong nhan="Gia đình / gia sư" giaTri={`${yc.phuHuynh} / ${gs?.ten ?? "—"}`} />
-              <Dong nhan="Môn học" giaTri={`${yc.mon} lớp ${yc.lop} · ${thu.length} buổi / tuần`} />
+              <Dong nhan="Gia đình / gia sư" giaTri={`${yc.phuHuynh} / ${tutorName || "—"}`} />
+              <Dong nhan="Môn học" giaTri={`${yc.mon} ${formatKhoiLop(yc.lop)} · ${thu.length} buổi / tuần`} />
               <Dong
                 nhan={`Tạm tính tháng ${thangBd ?? "—"}`}
                 giaTri={soBuoi > 0 && hocPhiSo > 0 ? `${soBuoi} buổi × ${formatTien(hocPhiSo)} = ${formatTien(soBuoi * hocPhiSo)}` : "Chọn ngày bắt đầu và lịch để tính"}
@@ -377,7 +401,7 @@ function NoiDung({
               <Button onClick={luu} disabled={chuaDat}>Tạo lớp chính thức</Button>
             )}
             {hocThu && !khoa && (
-              <Link href={`/dieu-phoi/yeu-cau/${yc.ma}/hoc-thu`} className="text-xs text-[#116f7c] hover:underline">← Quay lại màn học thử</Link>
+              <Link href={`/dieu-phoi/yeu-cau/${yc.ma}/hoc-thu`} className="text-xs text-[#116f7c] hover:underline">Quay lại màn học thử</Link>
             )}
           </Card>
           <p className="text-xs text-[#52677d]">Yêu cầu: {TRANG_THAI_YEU_CAU_LABEL[yc.trangThai]} · Bắt đầu {ngayBd ? ngayVN(ngayBd) : "—"}</p>

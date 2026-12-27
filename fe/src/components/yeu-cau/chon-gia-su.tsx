@@ -4,7 +4,7 @@ import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, Circle, Phone, Mail } from "lucide-react";
+import { ArrowLeft, Check, Circle, Phone, Mail } from "lucide-react";
 import {
   getMatchingFindRequestProposalsQueryKey,
   getRequestsFindAllQueryKey,
@@ -29,7 +29,7 @@ import { TextareaField } from "@/components/ui/field";
 import { Modal } from "@/components/ui/modal";
 import { Notice } from "@/components/ui/notice";
 import { QuyTrinhStepper } from "@/components/yeu-cau/quy-trinh-stepper";
-import { cn } from "@/lib/utils";
+import { cn, formatKhoiLop } from "@/lib/utils";
 import {
   GIOI_TINH_MATCH_LABEL,
   HINH_THUC_HOC_LABEL,
@@ -150,7 +150,7 @@ function ApiFamilyCompareLoader({ maParam }: { maParam: string }) {
                   : "border-[#dce4eb] bg-white text-[#52677d] hover:text-[#172b4d]",
               )}
             >
-              {req.ma} · Lớp {req.khoiLop}
+              {req.ma} · {formatKhoiLop(req.khoiLop)}
             </Link>
           ))}
         </div>
@@ -276,7 +276,8 @@ function ApiFamilyCompareContent({
           Điều phối viên đang tìm kiếm và sàng lọc các gia sư phù hợp nhất cho yêu cầu của bạn.
         </p>
         <Link href={`/gia-dinh/yeu-cau/${requestMa}`} className={buttonClasses("outline")}>
-          ← Về chi tiết yêu cầu
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          Về chi tiết yêu cầu
         </Link>
       </div>
     );
@@ -309,11 +310,12 @@ function ApiFamilyCompareContent({
           </h1>
           <p className="text-sm text-[#52677d]">
             Đợt {latestBatch.dot} · Yêu cầu {requestMa}
-            {reqDetail ? ` · Lớp ${reqDetail.khoiLop} · ${HINH_THUC_HOC_LABEL[reqDetail.hinhThuc]}` : ""}
+            {reqDetail ? ` · ${formatKhoiLop(reqDetail.khoiLop)} · ${HINH_THUC_HOC_LABEL[reqDetail.hinhThuc]}` : ""}
           </p>
         </div>
         <Link href={`/gia-dinh/yeu-cau/${requestMa}`} className={buttonClasses("outline")}>
-          ← Chi tiết yêu cầu
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          Chi tiết yêu cầu
         </Link>
       </div>
 
@@ -393,7 +395,7 @@ function ApiFamilyCompareContent({
                   onClick={() => setProfileModal(item)}
                   className="self-start cursor-pointer text-xs font-semibold text-[#116f7c] hover:underline"
                 >
-                  Xem hồ sơ chi tiết →
+                  Xem hồ sơ chi tiết
                 </button>
               </div>
 
@@ -415,7 +417,14 @@ function ApiFamilyCompareContent({
                       onClick={() => setSelectedProposalId(item.id)}
                       className={cn(isSelected && "border-[#116f7c] bg-[#ddf2f4] text-[#116f7c]")}
                     >
-                      {isSelected ? "✓ Đang chọn" : "Chọn gia sư"}
+                      {isSelected ? (
+                        <>
+                          <Check className="h-4 w-4" aria-hidden="true" />
+                          Đang chọn
+                        </>
+                      ) : (
+                        "Chọn gia sư"
+                      )}
                     </Button>
                     <button
                       type="button"
@@ -639,7 +648,8 @@ function ApiChosenTutorStateView({
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <Link href="/gia-dinh/yeu-cau" className={buttonClasses("outline")}>
-          ← Danh sách yêu cầu
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          Danh sách yêu cầu
         </Link>
         <h1 className="text-[28px] font-semibold leading-[40px] text-[#172b4d]">
           {accepted ? `Gia sư ${g.hoTen} đã nhận lớp` : `Đã chọn ${g.hoTen}`}
@@ -660,7 +670,7 @@ function ApiChosenTutorStateView({
       </div>
 
       {accepted ? (
-        <Notice tone="success" title="✓ Gia sư đã đồng ý dạy học thử">
+        <Notice tone="success" title="Gia sư đã đồng ý dạy học thử">
           Điều phối viên sẽ liên hệ chốt lịch buổi học thử. Bạn có thể liên hệ trực tiếp gia sư bên dưới nếu cần trao đổi thêm.
         </Notice>
       ) : (
@@ -675,7 +685,7 @@ function ApiChosenTutorStateView({
           <div className="rounded-[8px] bg-[#f5f8fa] p-3.5 text-xs leading-5">
             <p className="font-semibold text-[#172b4d]">2. Ai xử lý tiếp</p>
             <p className="mt-1 text-[#33465c]">
-              Gia sư phản hồi lời mời → Trung tâm xác nhận lịch học thử chính thức với gia đình.
+              Gia sư phản hồi lời mời, sau đó trung tâm xác nhận lịch học thử chính thức với gia đình.
             </p>
           </div>
           <div className="rounded-[8px] bg-[#f5f8fa] p-3.5 text-xs leading-5">
@@ -837,7 +847,7 @@ function MockFamilyCompareLoader({ maParam }: { maParam: string }) {
             Xem danh sách yêu cầu
           </Link>
           <Link href="/dieu-phoi/yeu-cau/YC01024/ghep-gia-su" className={buttonClasses("outline")}>
-            Thử ghép gia sư ở cổng Điều phối →
+            Thử ghép gia sư ở cổng Điều phối
           </Link>
         </div>
       </div>
@@ -888,7 +898,8 @@ function MockFamilyCompareContent({ rec }: { rec: YeuCauRecord }) {
           Điều phối viên đang tìm kiếm và xếp hạng các gia sư phù hợp nhất cho yêu cầu của bạn.
         </p>
         <Link href={`/gia-dinh/yeu-cau/${rec.ma}`} className={buttonClasses("outline")}>
-          ← Về chi tiết yêu cầu
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          Về chi tiết yêu cầu
         </Link>
       </div>
     );
@@ -964,7 +975,8 @@ function MockFamilyCompareContent({ rec }: { rec: YeuCauRecord }) {
           </p>
         </div>
         <Link href={`/gia-dinh/yeu-cau/${rec.ma}`} className={buttonClasses("outline")}>
-          ← Chi tiết yêu cầu
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          Chi tiết yêu cầu
         </Link>
       </div>
 
@@ -1044,7 +1056,7 @@ function MockFamilyCompareContent({ rec }: { rec: YeuCauRecord }) {
                   onClick={() => setProfileModal({ item, tutor })}
                   className="self-start cursor-pointer text-xs font-semibold text-[#116f7c] hover:underline"
                 >
-                  Xem hồ sơ chi tiết →
+                  Xem hồ sơ chi tiết
                 </button>
               </div>
 
@@ -1062,7 +1074,14 @@ function MockFamilyCompareContent({ rec }: { rec: YeuCauRecord }) {
                       onClick={() => setSelectedId(item.id)}
                       className={cn(isSelected && "border-[#116f7c] bg-[#ddf2f4] text-[#116f7c]")}
                     >
-                      {isSelected ? "✓ Đang chọn" : "Chọn gia sư"}
+                      {isSelected ? (
+                        <>
+                          <Check className="h-4 w-4" aria-hidden="true" />
+                          Đang chọn
+                        </>
+                      ) : (
+                        "Chọn gia sư"
+                      )}
                     </Button>
                     <button
                       type="button"
@@ -1288,7 +1307,8 @@ function MockChosenTutorView({
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <Link href="/gia-dinh/yeu-cau" className={buttonClasses("outline")}>
-          ← Danh sách yêu cầu
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          Danh sách yêu cầu
         </Link>
         <h1 className="text-[28px] font-semibold leading-[40px] text-[#172b4d]">
           {accepted ? `Gia sư ${tutor.ten} đã nhận lớp` : `Đã chọn ${tutor.ten}`}
@@ -1309,7 +1329,7 @@ function MockChosenTutorView({
       </div>
 
       {accepted ? (
-        <Notice tone="success" title="✓ Gia sư đã đồng ý dạy học thử">
+        <Notice tone="success" title="Gia sư đã đồng ý dạy học thử">
           Bạn có thể liên hệ trực tiếp với gia sư bên dưới hoặc chờ điều phối viên xác nhận lịch buổi học thử.
         </Notice>
       ) : (
@@ -1324,13 +1344,13 @@ function MockChosenTutorView({
           <div className="rounded-[8px] bg-[#f5f8fa] p-3.5 text-xs leading-5">
             <p className="font-semibold text-[#172b4d]">2. Ai xử lý tiếp</p>
             <p className="mt-1 text-[#33465c]">
-              Gia sư phản hồi lời mời → Trung tâm xác nhận lịch học thử chính thức với gia đình.
+              Gia sư phản hồi lời mời, sau đó trung tâm xác nhận lịch học thử chính thức với gia đình.
             </p>
           </div>
           <div className="rounded-[8px] bg-[#f5f8fa] p-3.5 text-xs leading-5">
             <p className="font-semibold text-[#172b4d]">3. Việc bạn có thể làm</p>
             <p className="mt-1 text-[#33465c]">
-              Chờ thông báo chốt lịch hoặc chuyển sang Cổng Gia sư để kiểm thử bước phản hồi lời mời (A03).
+              Chờ thông báo chốt lịch hoặc chuyển sang Cổng Gia sư để phản hồi lời mời.
             </p>
           </div>
         </div>
@@ -1446,7 +1466,7 @@ function MockChosenTutorView({
             </Link>
             {!accepted && item.tutorId === "GS-001" && (
               <Link href={`/gia-su/loi-moi/chi-tiet?id=${item.id}`} className={buttonClasses("outline")}>
-                Demo liên vai trò: Mở lời mời Gia sư (A03) →
+                Mở lời mời gia sư
               </Link>
             )}
           </div>

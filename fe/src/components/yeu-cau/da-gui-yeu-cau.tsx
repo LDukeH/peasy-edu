@@ -225,7 +225,7 @@ export function DaGuiYeuCau({ record }: { record: YeuCauApiRecord }) {
                 href={`/gia-dinh/chon-gia-su?ma=${record.ma}`}
                 className={buttonClasses(hocThu ? "secondary" : "default")}
               >
-                {record.trangThai === "DA_DE_XUAT" ? "So sánh & chọn gia sư →" : "Xem gia sư đã chọn →"}
+                {record.trangThai === "DA_DE_XUAT" ? "So sánh & chọn gia sư" : "Xem gia sư đã chọn"}
               </Link>
             )}
             {canCancel && (

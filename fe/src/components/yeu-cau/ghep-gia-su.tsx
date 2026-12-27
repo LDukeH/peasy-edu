@@ -4,7 +4,7 @@ import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Check, ChevronDown, Info, Search, UserCheck } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Check, ChevronDown, Info, Search, UserCheck } from "lucide-react";
 import {
   getMatchingFindRequestProposalsQueryKey,
   getMatchingMatchTutorsQueryKey,
@@ -36,7 +36,7 @@ import { Notice } from "@/components/ui/notice";
 import { PageHeader } from "@/components/ui/page-header";
 import { QuyTrinhStepper } from "@/components/yeu-cau/quy-trinh-stepper";
 import { useAuthSession } from "@/hooks/use-auth-session";
-import { cn } from "@/lib/utils";
+import { cn, formatKhoiLop } from "@/lib/utils";
 import {
   CAP_HOC_LABEL,
   GIOI_TINH_MATCH_LABEL,
@@ -266,7 +266,8 @@ function ApiMatchingView({ request }: { request: RequestDetailDto }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
           <Link href={`/dieu-phoi/yeu-cau/${request.ma}`} className={buttonClasses("outline")}>
-            ← Về chi tiết yêu cầu
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            Về chi tiết yêu cầu
           </Link>
           <h1 className="text-[28px] font-semibold leading-[38px] text-[#172b4d]">
             Ghép gia sư · {request.ma}
@@ -274,7 +275,7 @@ function ApiMatchingView({ request }: { request: RequestDetailDto }) {
         </div>
         <div className="flex flex-wrap gap-2">
           <span className="rounded-md bg-[#ddf2f4] px-2.5 py-1.5 text-xs font-semibold text-[#155e75]">
-            {CAP_HOC_LABEL[request.capHoc]} · Lớp {request.khoiLop}
+            {CAP_HOC_LABEL[request.capHoc]} · {formatKhoiLop(request.khoiLop)}
           </span>
           <span className="rounded-md bg-[#eaf0f5] px-2.5 py-1.5 text-xs text-[#3d5266]">
             {HINH_THUC_HOC_LABEL[request.hinhThuc]}
@@ -312,7 +313,7 @@ function ApiMatchingView({ request }: { request: RequestDetailDto }) {
               <div className="rounded-[8px] border border-[#dce4eb] px-3 py-2">
                 <p className="text-xs text-[#52677d]">Cấp học &amp; khối lớp</p>
                 <p className="text-sm font-medium text-[#172b4d]">
-                  {CAP_HOC_LABEL[request.capHoc]} · Lớp {request.khoiLop}
+                  {CAP_HOC_LABEL[request.capHoc]} · {formatKhoiLop(request.khoiLop)}
                 </p>
               </div>
               <div className="rounded-[8px] border border-[#dce4eb] px-3 py-2">
@@ -331,6 +332,14 @@ function ApiMatchingView({ request }: { request: RequestDetailDto }) {
                 <p className="text-sm text-[#172b4d]">
                   {request.nganSachMoiBuoi ? `${vnd(request.nganSachMoiBuoi)} / ${request.thoiLuongPhut} phút` : "Chưa khai báo"}
                 </p>
+                {matchData?.tranThuLaoMoiBuoi != null && (
+                  <p className="mt-1 text-[11px] text-[#52677d]">
+                    Trần thù lao GS (sau phí {matchData.phiDichVuPhanTram}%):{" "}
+                    <span className="font-medium text-[#172b4d]">
+                      {vnd(matchData.tranThuLaoMoiBuoi)}
+                    </span>
+                  </p>
+                )}
               </div>
 
               <div className="border-t border-[#e5ecf2] pt-3 flex flex-col gap-3">
@@ -375,7 +384,7 @@ function ApiMatchingView({ request }: { request: RequestDetailDto }) {
 
               {matchData && (
                 <p className="text-sm text-[#52677d]">
-                  {matchData.soGiaSuDaXet} gia sư → {matchData.total} hồ sơ đủ điều kiện
+                  {matchData.total} / {matchData.soGiaSuDaXet} hồ sơ đủ điều kiện
                 </p>
               )}
             </section>
@@ -462,8 +471,15 @@ function ApiMatchingView({ request }: { request: RequestDetailDto }) {
                               {g.hoTen} · {g.ma}
                             </span>
                             {g.vuotNganSach && (
-                              <span className="inline-flex items-center gap-1 rounded bg-[#fff7de] px-2 py-0.5 text-[11px] font-medium text-[#7a440a]">
-                                <AlertTriangle className="h-3 w-3" aria-hidden /> Vượt ngân sách
+                              <span
+                                title={
+                                  matchData?.tranThuLaoMoiBuoi != null
+                                    ? `Thù lao mong muốn vượt trần thù lao ${vnd(matchData.tranThuLaoMoiBuoi)} (ngân sách PH sau phí dịch vụ ${matchData.phiDichVuPhanTram}%)`
+                                    : "Thù lao mong muốn vượt trần thù lao từ ngân sách phụ huynh"
+                                }
+                                className="inline-flex items-center gap-1 rounded bg-[#fff7de] px-2 py-0.5 text-[11px] font-medium text-[#7a440a]"
+                              >
+                                <AlertTriangle className="h-3 w-3" aria-hidden /> Vượt trần thù lao
                               </span>
                             )}
                           </div>
@@ -505,7 +521,7 @@ function ApiMatchingView({ request }: { request: RequestDetailDto }) {
                           onClick={() => setQuickTutor(g)}
                           className="cursor-pointer text-xs font-semibold text-[#116f7c] hover:underline"
                         >
-                          Xem hồ sơ →
+                          Xem hồ sơ
                         </button>
                       </div>
                     </dl>
@@ -825,7 +841,7 @@ function MockMatchingView({ rec }: { rec: YeuCauRecord }) {
             )}
             {rec.trangThai === "DA_DE_XUAT" && rec.phuHuynhMa === "PH00042" && (
               <Link href={`/gia-dinh/chon-gia-su?ma=${rec.ma}`} className={buttonClasses("secondary")}>
-                Xem góc nhìn Gia đình (A02) →
+                Xem góc nhìn gia đình
               </Link>
             )}
             <Link href={`/dieu-phoi/yeu-cau/${rec.ma}`} className={buttonClasses("secondary")}>
@@ -836,7 +852,7 @@ function MockMatchingView({ rec }: { rec: YeuCauRecord }) {
       />
 
       {rec.trangThai === "DA_DE_XUAT" && latestBatch && (
-        <Notice tone="success" title={`✓ Đã gửi ${latestBatch.deXuat.length} gia sư cho gia đình`}>
+        <Notice tone="success" title={`Đã gửi ${latestBatch.deXuat.length} gia sư cho gia đình`}>
           Người nhận: {rec.phuHuynh} · {rec.phuHuynhMa} · Cổng gia đình. Yêu cầu đang ở bước phụ huynh lựa chọn.
         </Notice>
       )}
@@ -938,7 +954,7 @@ function MockMatchingView({ rec }: { rec: YeuCauRecord }) {
               Áp dụng bộ lọc
             </Button>
             <p className="text-sm text-[#52677d]">
-              {DANH_SACH_GIA_SU.length} gia sư → {ketQua.length} hồ sơ đủ điều kiện
+              {ketQua.length} / {DANH_SACH_GIA_SU.length} hồ sơ đủ điều kiện
             </p>
           </section>
 
@@ -1073,7 +1089,7 @@ function MockMatchingView({ rec }: { rec: YeuCauRecord }) {
                         onClick={() => setQuickTutor(g)}
                         className="cursor-pointer text-xs font-semibold text-[#116f7c] hover:underline"
                       >
-                        Xem hồ sơ →
+                        Xem hồ sơ
                       </button>
                     </div>
                   </dl>

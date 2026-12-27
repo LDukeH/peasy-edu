@@ -3,10 +3,12 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Sparkles } from "lucide-react";
+import { StatusBadge } from "@/components/ui/badge";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
+import { PageHeader } from "@/components/ui/page-header";
 import { cn } from "@/lib/utils";
 import { Card, Chip, KhongTimThay } from "@/components/lop/ui";
 import {
@@ -71,19 +73,31 @@ function DongThoiGian({ xd, de }: { xd: XungDot; de: BuoiDeXuat }) {
         ))}
       </div>
       <div className="relative h-8" aria-hidden>
-        <div className="absolute inset-y-0 flex items-center rounded-[4px] bg-[#ddf2f4] px-2 text-xs font-semibold text-[#116f7c]" style={bar(s, e)}>
-          <span className="truncate">{xd.lopMa} · {khungGio(xd.buoi.gioBd, xd.buoi.gioKt)}</span>
-        </div>
-        <div className="absolute inset-y-0 rounded-r-[4px] bg-[#fdeeee]" style={bar(xd.tuPhut, xd.denPhut)} />
-      </div>
-      <div className="relative h-8" aria-hidden>
-        <div className="absolute inset-y-0 flex items-center whitespace-nowrap rounded-[4px] bg-[#fdeeee] px-2 text-xs font-semibold text-[#9f2424]" style={bar(xd.tuPhut, xd.denPhut)}>
-          <span className="truncate">Phần giao nhau · {khungGio(gioTuPhut(xd.tuPhut), gioTuPhut(xd.denPhut))}</span>
+        <div
+          className="absolute inset-y-0 flex items-center gap-1.5 rounded-[6px] border-2 border-[#c93b3b] bg-[#fdeeee] px-2 text-xs font-semibold text-[#9f2424]"
+          style={bar(s, e)}
+        >
+          <span className="truncate font-mono">{xd.lopMa}</span>
+          <span className="truncate tabular-nums">{khungGio(xd.buoi.gioBd, xd.buoi.gioKt)}</span>
         </div>
       </div>
+      <div className="relative h-7" aria-hidden>
+        <div
+          className="absolute inset-y-0 flex items-center whitespace-nowrap rounded-[6px] bg-[#c93b3b] px-2 text-[11px] font-semibold text-white"
+          style={bar(xd.tuPhut, xd.denPhut)}
+        >
+          <span className="truncate tabular-nums">
+            Trùng {xd.phutTrung} phút · {khungGio(gioTuPhut(xd.tuPhut), gioTuPhut(xd.denPhut))}
+          </span>
+        </div>
+      </div>
       <div className="relative h-8" aria-hidden>
-        <div className="absolute inset-y-0 flex items-center rounded-[4px] bg-[#fdeeee] px-2 text-xs font-semibold text-[#9f2424]" style={bar(bd, kt)}>
-          <span className="truncate">{de.lopMa} · {khungGio(de.gioBd, de.gioKt)}</span>
+        <div
+          className="absolute inset-y-0 flex items-center gap-1.5 rounded-[6px] border-2 border-[#c93b3b] bg-[#fdeeee] px-2 text-xs font-semibold text-[#9f2424]"
+          style={bar(bd, kt)}
+        >
+          <span className="truncate font-mono">{de.lopMa}</span>
+          <span className="truncate tabular-nums">{khungGio(de.gioBd, de.gioKt)}</span>
         </div>
       </div>
     </div>
@@ -136,11 +150,20 @@ function ManHinh({ ctx, minhHoa, onBack }: { ctx: TrungLichCtx; minhHoa: boolean
 
   return (
     <div className="mx-auto flex max-w-[1180px] flex-col gap-5">
-      <div className="grid grid-cols-1 items-center gap-3 sm:grid-cols-[1fr_auto_1fr]">
-        <Button variant="outline" className="self-start sm:justify-self-start" onClick={onBack}>← Quay lại</Button>
-        <h1 className="text-center text-[28px] font-semibold leading-[40px] text-[#172b4d]">Trùng lịch, không thể lưu</h1>
-        <div className="sm:justify-self-end"><Chip tone="warning">Cảnh báo trùng lịch</Chip></div>
-      </div>
+      <Button variant="ghost" size="sm" className="w-fit px-0 text-[#52677d] hover:bg-transparent hover:text-[#116f7c]" onClick={onBack}>
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+        Quay lại
+      </Button>
+
+      <PageHeader
+        title="Trùng lịch, không thể lưu"
+        badge={
+          <StatusBadge
+            tone={xd ? "danger" : "success"}
+            label={xd ? "Xung đột lịch học" : "Không còn xung đột"}
+          />
+        }
+      />
 
       {xd ? (
         <div role="alert" className="flex flex-col gap-1 rounded-[8px] bg-[#fdeeee] px-5 py-4 text-sm leading-[22px] text-[#9f2424]">
@@ -208,7 +231,13 @@ function ManHinh({ ctx, minhHoa, onBack }: { ctx: TrungLichCtx; minhHoa: boolean
 
         <aside className="flex flex-col gap-5">
           <Card title="Xử lý đề xuất" className="gap-4">
-            <div>{xd ? <Chip tone="danger">Bị chặn lưu</Chip> : <Chip tone="success">Có thể lưu</Chip>}</div>
+            <div>
+              {xd ? (
+                <StatusBadge tone="danger" label="Bị chặn lưu" />
+              ) : (
+                <StatusBadge tone="success" label="Có thể lưu" />
+              )}
+            </div>
             <Field label="Gia sư" value={`${ctx.giaSuMa} · ${ctx.giaSuTen}`} readOnly />
             <Field
               label="Ngày học *"
@@ -218,7 +247,9 @@ function ManHinh({ ctx, minhHoa, onBack }: { ctx: TrungLichCtx; minhHoa: boolean
               hint={laNgayHopLe(ngay) ? thuNgayVN(ngay) : undefined}
             />
             <div className="flex flex-col gap-1.5">
-              <p id="khung-gio-label" className="text-xs leading-[18px] text-[#52677d]">Khung giờ đề xuất *</p>
+              <p id="khung-gio-label" className="text-xs font-medium leading-[18px] text-[#52677d]">
+                Khung giờ đề xuất *
+              </p>
               <div className="grid grid-cols-2 gap-2" role="group" aria-labelledby="khung-gio-label">
                 <input
                   type="time"
@@ -238,24 +269,35 @@ function ManHinh({ ctx, minhHoa, onBack }: { ctx: TrungLichCtx; minhHoa: boolean
                 />
               </div>
               {xd && goiY && (
-                <p role="alert" className="text-xs leading-[18px] text-[#b81c1c]">
-                  Trùng {gioTuPhut(xd.tuPhut)}–{gioTuPhut(xd.denPhut)} · Gợi ý trống: {goiY.gioBd}–{goiY.gioKt}
-                </p>
-              )}
-              {xd && goiY && (
-                <button
-                  type="button"
-                  className="self-start text-xs font-semibold text-[#116f7c] hover:underline"
-                  onClick={() => {
-                    setGioBd(goiY.gioBd);
-                    setGioKt(goiY.gioKt);
-                  }}
-                >
-                  Dùng khung giờ gợi ý
-                </button>
+                <div className="mt-1 flex flex-col gap-2 rounded-[8px] border border-[#77c5cf]/50 bg-[#eef8f9] p-3">
+                  <p role="alert" className="text-xs leading-[18px] text-[#9f2424]">
+                    Trùng {gioTuPhut(xd.tuPhut)}–{gioTuPhut(xd.denPhut)} ({xd.phutTrung} phút)
+                  </p>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className="w-full justify-center border-[#116f7c] text-[#116f7c] hover:bg-white"
+                    onClick={() => {
+                      setGioBd(goiY.gioBd);
+                      setGioKt(goiY.gioKt);
+                      setLoi("");
+                      setThongBao(null);
+                      const daSua: BuoiDeXuat = {
+                        ...daKiem,
+                        ngay,
+                        gioBd: goiY.gioBd,
+                        gioKt: goiY.gioKt,
+                      };
+                      setDaKiem(daSua);
+                    }}
+                  >
+                    <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                    Chọn gợi ý trống ({goiY.gioBd}–{goiY.gioKt})
+                  </Button>
+                </div>
               )}
             </div>
-            {loi && <p role="alert" className="text-xs leading-[18px] text-[#b81c1c]">{loi}</p>}
+            {loi && <p role="alert" className="text-xs font-medium leading-[18px] text-[#9f2424]">{loi}</p>}
             {thongBao && <Notice tone={thongBao.tone} small>{thongBao.text}</Notice>}
             <Button onClick={kiemTra}>Kiểm tra &amp; Lưu lại</Button>
           </Card>
@@ -284,30 +326,30 @@ function ManHinhApi({
 
   return (
     <div className="mx-auto flex max-w-[1180px] flex-col gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <Chip tone="danger">S05 · {conflict.code}</Chip>
-            <Chip tone="info">{apiCtx.sourceLabel}</Chip>
-          </div>
-          <h1 className="text-[28px] font-semibold leading-[38px] text-[#172b4d]">
-            Trùng lịch, không thể lưu
-          </h1>
-          <p className="text-sm text-[#52677d]">{msg}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Link
-            href={apiCtx.backHref}
-            onClick={onClear}
-            className={buttonClasses("default")}
-          >
-            {apiCtx.backLabel}
-          </Link>
-          <Link href="/dieu-phoi/lich-hoc" className={buttonClasses("outline")}>
-            Mở lịch tuần FullCalendar
-          </Link>
-        </div>
-      </div>
+      <PageHeader
+        title="Trùng lịch, không thể lưu"
+        description={msg}
+        badge={
+          <>
+            <StatusBadge tone="danger" label={`S05 · ${conflict.code}`} />
+            <StatusBadge tone="info" label={apiCtx.sourceLabel} showDot={false} />
+          </>
+        }
+        actions={
+          <>
+            <Link
+              href={apiCtx.backHref}
+              onClick={onClear}
+              className={buttonClasses("default")}
+            >
+              {apiCtx.backLabel}
+            </Link>
+            <Link href="/dieu-phoi/lich-hoc" className={buttonClasses("secondary")}>
+              Mở lịch tuần
+            </Link>
+          </>
+        }
+      />
 
       <Notice tone="error" title="Hệ thống đã chặn lưu toàn bộ lô (All-or-Nothing · EXCLUDE USING gist)">
         <p>
@@ -350,16 +392,16 @@ function ManHinhApi({
                       {item.maLopHoc && <Chip tone="danger">Trùng {item.maLopHoc}</Chip>}
                     </div>
                     <div className="grid grid-cols-1 gap-2 text-xs text-[#33465c] sm:grid-cols-2">
-                      <div className="rounded-[6px] bg-white px-3 py-2 border border-[#dce4eb]">
-                        <p className="text-[#52677d]">Khung giờ đề xuất</p>
-                        <p className="font-semibold text-[#9f2424]">
+                      <div className="rounded-[6px] border border-[#c93b3b]/60 bg-[#fdeeee]/60 px-3 py-2">
+                        <p className="text-[#9f2424]/80">Khung giờ đề xuất (trùng lịch)</p>
+                        <p className="font-semibold tabular-nums text-[#9f2424]">
                           {laNgayHopLe(deStart.ngay) ? thuNgayVN(deStart.ngay) : deStart.ngay} ·{" "}
                           {khungGio(deStart.gio, deEnd.gio)}
                         </p>
                       </div>
-                      <div className="rounded-[6px] bg-white px-3 py-2 border border-[#dce4eb]">
-                        <p className="text-[#52677d]">Buổi đã có trong hệ thống</p>
-                        <p className="font-semibold text-[#116f7c]">
+                      <div className="rounded-[6px] border border-[#c93b3b]/60 bg-[#fdeeee]/60 px-3 py-2">
+                        <p className="text-[#9f2424]/80">Buổi đã có trong hệ thống (trùng lịch)</p>
+                        <p className="font-semibold tabular-nums text-[#9f2424]">
                           {trungStart && trungEnd
                             ? `${laNgayHopLe(trungStart.ngay) ? thuNgayVN(trungStart.ngay) : trungStart.ngay} · ${khungGio(trungStart.gio, trungEnd.gio)}`
                             : item.maBuoiHoc ?? "Đã có lịch khác"}
@@ -378,14 +420,16 @@ function ManHinhApi({
             <p className="flex items-center gap-2 font-semibold">
               <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden /> Quy tắc chống trùng 2 lớp
             </p>
-            <p>
-              • <strong>Chặn cứng:</strong> Mọi ca chồng giờ của cùng gia sư hoặc cùng học viên đều
-              bị chặn ở cả BE lẫn DB (<code>EXCLUDE USING gist</code>).
-            </p>
-            <p>
-              • <strong>Cảnh báo di chuyển:</strong> Khác địa điểm, cách nhau dưới 30 phút chỉ cảnh
-              báo, không chặn lưu.
-            </p>
+            <ul className="list-disc space-y-1.5 pl-4">
+              <li>
+                <strong>Chặn cứng:</strong> Mọi ca chồng giờ của cùng gia sư hoặc cùng học viên đều
+                bị chặn ở cả BE lẫn DB (<code className="font-mono text-xs">EXCLUDE USING gist</code>).
+              </li>
+              <li>
+                <strong>Cảnh báo di chuyển:</strong> Khác địa điểm, cách nhau dưới 30 phút chỉ cảnh
+                báo, không chặn lưu.
+              </li>
+            </ul>
           </section>
         </aside>
       </div>
