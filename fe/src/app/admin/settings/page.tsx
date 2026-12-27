@@ -105,10 +105,7 @@ function SettingsContent() {
 
   return (
     <div className="mx-auto flex max-w-[1180px] flex-col gap-6">
-      <PageHeader
-        title="Cài đặt & phân quyền"
-        description="Cấu hình thông tin liên hệ trung tâm và tra cứu ma trận phân quyền theo vai trò"
-      />
+      <PageHeader title="Cài đặt & phân quyền" />
 
       <div className="grid gap-5 lg:grid-cols-[1fr_360px] lg:items-start">
         <section className="flex flex-col gap-4 rounded-[12px] border border-[#dce4eb] bg-white p-5 sm:p-6">

@@ -53,7 +53,6 @@ function CategoriesContent() {
     <div className="mx-auto flex max-w-[1180px] flex-col gap-6">
       <PageHeader
         title="Danh mục dùng chung"
-        description="Môn học, cấp học và khu vực áp dụng thống nhất khi tiếp nhận yêu cầu và ghép gia sư"
         actions={
           <Button onClick={() => setDialog({ type: "edit" })}>
             <Plus className="h-4 w-4" aria-hidden="true" />

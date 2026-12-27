@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { Plus, RotateCcw, Search } from "lucide-react";
+import { ChevronDown, Plus } from "lucide-react";
 import {
   TrangThaiTaiKhoan,
   VaiTro,
@@ -21,6 +21,7 @@ import {
 } from "@/components/admin/account-dialogs";
 import { RoleGuard } from "@/components/auth/role-guard";
 import { DataTable, type ColumnDef } from "@/components/common/data-table";
+import { TableFilterBar } from "@/components/common/table-filter-bar";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
@@ -33,6 +34,7 @@ import {
   formatPhone,
   normalizePhone,
 } from "@/lib/auth-labels";
+import { cn } from "@/lib/utils";
 
 type Dialog =
   | { type: "create" }
@@ -42,7 +44,6 @@ type Dialog =
   | null;
 
 const FETCH_PAGE_SIZE = 100;
-const TABLE_PAGE_SIZE = 10;
 
 async function fetchAllAccounts(signal?: AbortSignal): Promise<{
   items: UserDto[];
@@ -80,7 +81,7 @@ async function fetchAllAccounts(signal?: AbortSignal): Promise<{
 
 function AccountsContent() {
   const { user: me } = useAuthSession();
-  const { data, isPending, isError, error } = useQuery({
+  const { data, isPending, isError, error, refetch } = useQuery({
     queryKey: [...getUsersFindAllQueryKey(), "all"],
     queryFn: ({ signal }) => fetchAllAccounts(signal),
   });
@@ -90,6 +91,7 @@ function AccountsContent() {
   const [roleFilter, setRoleFilter] = useState<"" | VaiTro>("");
   const [statusFilter, setStatusFilter] = useState<"" | TrangThaiTaiKhoan>("");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   const close = () => setDialog(null);
   const done = (message: string) => setDialog({ type: "result", message });
@@ -126,7 +128,16 @@ function AccountsContent() {
     });
   }, [accounts, q, roleFilter, statusFilter]);
 
-  const hasFilters = !!q.trim() || !!roleFilter || !!statusFilter;
+  const activeFilterCount =
+    (roleFilter ? 1 : 0) + (statusFilter ? 1 : 0);
+  const hasFilters = !!q.trim() || activeFilterCount > 0;
+
+  const handleResetFilters = () => {
+    setQ("");
+    setRoleFilter("");
+    setStatusFilter("");
+    setPage(1);
+  };
 
   const columns: ColumnDef<UserDto>[] = useMemo(
     () => [
@@ -140,9 +151,16 @@ function AccountsContent() {
                 <span className="font-semibold text-[#172b4d]">{a.hoTen}</span>
                 {isMe && <Badge variant="accent">Bạn</Badge>}
               </div>
-              <span className="text-xs tabular-nums text-[#52677d]">
-                {a.maDoiTuong ? `${a.maDoiTuong} — ` : ""}
-                {a.tenDangNhap}
+              <span className="text-xs text-[#52677d]">
+                {a.maDoiTuong && (
+                  <>
+                    <span className="font-mono font-medium text-[#116f7c]">
+                      {a.maDoiTuong}
+                    </span>
+                    <span className="mx-1.5 text-[#8594a8]">·</span>
+                  </>
+                )}
+                <span className="font-mono">{a.tenDangNhap}</span>
               </span>
             </div>
           );
@@ -156,7 +174,7 @@ function AccountsContent() {
       },
       {
         header: "Số điện thoại",
-        className: "tabular-nums text-[#33465c] whitespace-nowrap",
+        className: "font-mono text-[13px] tabular-nums text-[#33465c] whitespace-nowrap",
         cell: (a) => formatPhone(a.soDienThoai),
       },
       {
@@ -222,22 +240,82 @@ function AccountsContent() {
   );
 
   const pageSlice = useMemo(() => {
-    const start = (page - 1) * TABLE_PAGE_SIZE;
-    return filtered.slice(start, start + TABLE_PAGE_SIZE);
-  }, [filtered, page]);
+    const start = (page - 1) * pageSize;
+    return filtered.slice(start, start + pageSize);
+  }, [filtered, page, pageSize]);
+
+  const renderFilters = (mobile = false) => (
+    <>
+      <label
+        className={cn("relative inline-flex items-center", mobile && "w-full")}
+      >
+        <span className="sr-only">Lọc theo vai trò</span>
+        <select
+          aria-label="Lọc theo vai trò"
+          value={roleFilter}
+          onChange={(e) => {
+            setRoleFilter(e.target.value as "" | VaiTro);
+            setPage(1);
+          }}
+          className={cn(
+            "h-10 cursor-pointer appearance-none rounded-[8px] border border-[#bac7d6] bg-white pl-3 pr-8 text-sm font-medium text-[#172b4d] focus:border-[#116f7c] focus:outline-none focus:ring-2 focus:ring-[#116f7c]/20",
+            mobile ? "w-full" : "min-w-[164px]",
+          )}
+        >
+          <option value="">Tất cả vai trò</option>
+          {ALL_VAI_TRO.map((r) => (
+            <option key={r} value={r}>
+              {VAI_TRO_LABEL[r]}
+            </option>
+          ))}
+        </select>
+        <ChevronDown
+          className="pointer-events-none absolute right-2.5 h-4 w-4 text-[#52677d]"
+          aria-hidden="true"
+        />
+      </label>
+
+      <label
+        className={cn("relative inline-flex items-center", mobile && "w-full")}
+      >
+        <span className="sr-only">Lọc theo trạng thái</span>
+        <select
+          aria-label="Lọc theo trạng thái"
+          value={statusFilter}
+          onChange={(e) => {
+            setStatusFilter(e.target.value as "" | TrangThaiTaiKhoan);
+            setPage(1);
+          }}
+          className={cn(
+            "h-10 cursor-pointer appearance-none rounded-[8px] border border-[#bac7d6] bg-white pl-3 pr-8 text-sm font-medium text-[#172b4d] focus:border-[#116f7c] focus:outline-none focus:ring-2 focus:ring-[#116f7c]/20",
+            mobile ? "w-full" : "min-w-[164px]",
+          )}
+        >
+          <option value="">Tất cả trạng thái</option>
+          <option value={TrangThaiTaiKhoan.HOAT_DONG}>Hoạt động</option>
+          <option value={TrangThaiTaiKhoan.BI_KHOA}>Bị khóa</option>
+        </select>
+        <ChevronDown
+          className="pointer-events-none absolute right-2.5 h-4 w-4 text-[#52677d]"
+          aria-hidden="true"
+        />
+      </label>
+    </>
+  );
 
   return (
     <div className="mx-auto flex max-w-[1180px] flex-col gap-6">
       <PageHeader
-        title="Tài khoản hệ thống"
+        title="Quản lý tài khoản"
         badge={
           !isPending ? (
-            <Badge variant="neutral" className="tabular-nums">
-              {total} tài khoản
-            </Badge>
+            <StatusBadge
+              tone="neutral"
+              showDot={false}
+              label={`${total} tài khoản`}
+            />
           ) : undefined
         }
-        description="Tạo và quản lý quyền truy cập theo vai trò trong phạm vi nội bộ trung tâm"
         actions={
           <Button onClick={() => setDialog({ type: "create" })}>
             <Plus className="h-4 w-4" aria-hidden="true" />
@@ -252,125 +330,87 @@ function AccountsContent() {
             key={label}
             className="flex flex-col gap-1 rounded-[12px] border border-[#dce4eb] bg-white p-5"
           >
-            <p className="text-xs font-medium text-[#52677d]">{label}</p>
-            <p className="text-2xl font-semibold tabular-nums leading-8 text-[#172b4d]">
-              {isPending ? "…" : value}
+            <p className="text-[13px] font-medium text-[#52677d]">{label}</p>
+            <p className="font-display text-2xl font-bold leading-8 tracking-tight tabular-nums text-[#172b4d]">
+              {isPending ? "…" : value.toLocaleString("vi-VN")}
             </p>
           </div>
         ))}
       </div>
 
-      {isError && (
-        <Notice tone="error">
-          {extractApiError(error, "Không thể tải danh sách tài khoản.").message}
-        </Notice>
-      )}
-
-      {/* Bộ lọc tìm kiếm */}
-      <div className="flex flex-wrap items-center gap-2.5 rounded-[12px] border border-[#dce4eb] bg-white p-3">
-        <div className="relative flex min-w-[220px] flex-1 items-center">
-          <Search
-            className="pointer-events-none absolute left-3 h-4 w-4 text-[#52677d]"
-            aria-hidden="true"
-          />
-          <input
-            type="search"
-            value={q}
-            onChange={(e) => {
-              setQ(e.target.value);
-              setPage(1);
-            }}
-            placeholder="Tìm họ tên, tên đăng nhập, mã đối tượng hoặc SĐT"
-            aria-label="Tìm kiếm tài khoản"
-            className="h-9 w-full rounded-[8px] border border-[#bac7d6] bg-white pl-9 pr-3 text-[13px] text-[#172b4d] placeholder:text-[#8594a8] focus:border-[#116f7c] focus:outline-none focus:ring-2 focus:ring-[#116f7c]/20"
-          />
-        </div>
-
-        <select
-          aria-label="Lọc theo vai trò"
-          value={roleFilter}
-          onChange={(e) => {
-            setRoleFilter(e.target.value as "" | VaiTro);
-            setPage(1);
-          }}
-          className="h-9 rounded-[8px] border border-[#bac7d6] bg-white px-3 text-[13px] text-[#33465c] focus:border-[#116f7c] focus:outline-none"
-        >
-          <option value="">Tất cả vai trò</option>
-          {ALL_VAI_TRO.map((r) => (
-            <option key={r} value={r}>
-              {VAI_TRO_LABEL[r]}
-            </option>
-          ))}
-        </select>
-
-        <select
-          aria-label="Lọc theo trạng thái"
-          value={statusFilter}
-          onChange={(e) => {
-            setStatusFilter(e.target.value as "" | TrangThaiTaiKhoan);
-            setPage(1);
-          }}
-          className="h-9 rounded-[8px] border border-[#bac7d6] bg-white px-3 text-[13px] text-[#33465c] focus:border-[#116f7c] focus:outline-none"
-        >
-          <option value="">Tất cả trạng thái</option>
-          <option value={TrangThaiTaiKhoan.HOAT_DONG}>Hoạt động</option>
-          <option value={TrangThaiTaiKhoan.BI_KHOA}>Bị khóa</option>
-        </select>
-
-        {hasFilters && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setQ("");
-              setRoleFilter("");
-              setStatusFilter("");
-              setPage(1);
-            }}
-          >
-            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-            Đặt lại
-          </Button>
-        )}
-      </div>
+      <TableFilterBar
+        searchValue={q}
+        onSearchChange={(next) => {
+          setQ(next);
+          setPage(1);
+        }}
+        searchPlaceholder="Tìm họ tên, tên đăng nhập, mã đối tượng hoặc SĐT..."
+        searchAriaLabel="Tìm kiếm tài khoản"
+        filters={renderFilters(false)}
+        mobileFilters={renderFilters(true)}
+        mobileDrawerTitle="Lọc tài khoản"
+        activeFilterCount={activeFilterCount}
+        onResetFilters={handleResetFilters}
+      />
 
       <DataTable
         columns={columns}
         data={pageSlice}
         isLoading={isPending}
-        pageSize={TABLE_PAGE_SIZE}
+        error={
+          isError
+            ? extractApiError(error, "Không thể tải danh sách tài khoản.")
+                .message
+            : null
+        }
+        onRetry={() => {
+          void refetch();
+        }}
+        pageSize={pageSize}
         page={page}
         total={filtered.length}
         onPageChange={setPage}
+        onPageSizeChange={(next) => {
+          setPageSize(next);
+          setPage(1);
+        }}
+        hasActiveFilters={hasFilters}
+        onResetFilters={handleResetFilters}
         unitLabel="tài khoản"
         keyExtractor={(a) => a.id}
-        emptyTitle={
-          hasFilters
-            ? "Không tìm thấy tài khoản phù hợp"
-            : "Chưa có tài khoản nào"
-        }
-        emptyDescription={
-          hasFilters
-            ? "Thử từ khóa khác hoặc đặt lại bộ lọc vai trò/trạng thái"
-            : "Bấm Tạo tài khoản để cấp quyền cho nhân sự"
-        }
+        emptyTitle="Chưa có tài khoản nào"
+        emptyDescription="Bấm Tạo tài khoản để cấp quyền cho nhân sự"
         renderMobileCard={(a) => {
           const isMe = a.id === me?.id;
           return (
             <div className="flex flex-col gap-2.5">
               <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="text-sm font-semibold text-[#172b4d]">
-                    {a.hoTen}
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <p className="text-sm font-semibold text-[#172b4d]">
+                      {a.hoTen}
+                    </p>
+                    {isMe && <Badge variant="accent">Bạn</Badge>}
+                  </div>
+                  <p className="mt-0.5 text-xs text-[#52677d]">
+                    {a.maDoiTuong && (
+                      <span className="font-mono font-medium text-[#116f7c]">
+                        {a.maDoiTuong} ·{" "}
+                      </span>
+                    )}
+                    <span className="font-mono">{a.tenDangNhap}</span>
                   </p>
-                  <p className="text-xs text-[#52677d]">
-                    {VAI_TRO_LABEL[a.vaiTro]} — {formatPhone(a.soDienThoai)}
+                  <p className="mt-0.5 text-xs text-[#52677d]">
+                    {VAI_TRO_LABEL[a.vaiTro]} ·{" "}
+                    <span className="font-mono">
+                      {formatPhone(a.soDienThoai)}
+                    </span>
                   </p>
                 </div>
                 <StatusBadge status={a.trangThai} />
               </div>
               {!isMe && (
-                <div className="flex gap-2">
+                <div className="flex justify-end gap-2 border-t border-[#eaf0f5] pt-2">
                   <Button
                     variant="secondary"
                     size="sm"
@@ -405,7 +445,9 @@ function AccountsContent() {
       />
 
       <Notice title="Nguyên tắc an toàn truy cập">
-        Không khóa tài khoản đang đăng nhập của chính bạn. Khóa truy cập sẽ thu hồi phiên đăng nhập ngay lập tức nhưng không tự động hủy các lớp đang vận hành.
+        Không khóa tài khoản đang đăng nhập của chính bạn. Khóa truy cập sẽ thu
+        hồi phiên đăng nhập ngay lập tức nhưng không tự động hủy các lớp đang
+        vận hành.
       </Notice>
 
       {dialog?.type === "create" && (

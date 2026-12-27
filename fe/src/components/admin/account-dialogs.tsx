@@ -47,9 +47,9 @@ export function ResultDialog({
         Thao tác đã được lưu vào hệ thống.
         {message && <span className="mt-1 block">{message}</span>}
       </Notice>
-      <div className="flex gap-3">
+      <div className="flex justify-end gap-2.5 pt-1">
         <Button data-autofocus onClick={onClose}>
-          Về màn đang xem
+          Đóng
         </Button>
       </div>
     </Modal>
@@ -212,12 +212,16 @@ export function CreateAccountDialog({
           </SelectField>
         </div>
         <Notice>{VAI_TRO_SCOPE[vaiTro]}</Notice>
-        <div className="flex gap-3">
-          <Button type="submit" disabled={createMutation.isPending}>
-            {createMutation.isPending ? "Đang tạo…" : "Tạo tài khoản"}
-          </Button>
-          <Button variant="secondary" onClick={onClose}>
+        <div className="flex justify-end gap-2.5 pt-1">
+          <Button
+            variant="secondary"
+            onClick={onClose}
+            disabled={createMutation.isPending}
+          >
             Hủy
+          </Button>
+          <Button type="submit" isLoading={createMutation.isPending}>
+            Tạo tài khoản
           </Button>
         </div>
       </form>
@@ -341,12 +345,16 @@ export function EditAccountDialog({
           onChange={(e) => setMatKhau(e.target.value)}
         />
         <Notice>{VAI_TRO_SCOPE[vaiTro]}</Notice>
-        <div className="flex gap-3">
-          <Button type="submit" disabled={updateMutation.isPending}>
-            {updateMutation.isPending ? "Đang lưu…" : "Lưu thay đổi"}
-          </Button>
-          <Button variant="secondary" onClick={onClose}>
+        <div className="flex justify-end gap-2.5 pt-1">
+          <Button
+            variant="secondary"
+            onClick={onClose}
+            disabled={updateMutation.isPending}
+          >
             Hủy
+          </Button>
+          <Button type="submit" isLoading={updateMutation.isPending}>
+            Lưu thay đổi
           </Button>
         </div>
       </form>
