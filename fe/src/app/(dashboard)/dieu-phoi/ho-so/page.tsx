@@ -3,15 +3,15 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronRight, Plus, RotateCcw, Search } from "lucide-react";
+import { ChevronRight, Plus } from "lucide-react";
 import { VaiTro } from "@/api/generated/model";
 import { DataTable, type ColumnDef } from "@/components/common/data-table";
+import { TableFilterBar } from "@/components/common/table-filter-bar";
 import { TaoHoSoModal } from "@/components/ho-so/tao-ho-so-modal";
 import { Badge, ProfileStatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { useAuthSession } from "@/hooks/use-auth-session";
-import { cn } from "@/lib/utils";
 import {
   TRANG_THAI_HO_SO_LABEL,
   normalizePhone,
@@ -104,7 +104,7 @@ export default function HoSoPhuHuynhPage() {
         cell: (r) => (
           <Link
             href={`/dieu-phoi/ho-so/${r.ma}`}
-            className="font-semibold tabular-nums text-[#116f7c] hover:underline"
+            className="font-mono font-semibold tabular-nums text-[#116f7c] hover:underline"
           >
             {r.ma}
           </Link>
@@ -177,7 +177,6 @@ export default function HoSoPhuHuynhPage() {
             {hoSo.length} hồ sơ
           </Badge>
         }
-        description="Quản lý thông tin liên hệ phụ huynh, hồ sơ học viên và lịch sử lớp học"
         actions={
           !isManagerReadOnly ? (
             <Button onClick={() => setTaoMo(true)}>
@@ -188,97 +187,49 @@ export default function HoSoPhuHuynhPage() {
         }
       />
 
-      <div
-        role="tablist"
-        aria-label="Lọc theo trạng thái hồ sơ"
-        className="flex items-center gap-1 overflow-x-auto border-b border-[#dce4eb] pb-px"
-      >
-        {TABS.map((t) => {
-          const active = tab === t.key;
-          const count = tongTab(t.key);
-          return (
-            <button
-              key={t.key}
-              role="tab"
-              aria-selected={active}
-              type="button"
-              onClick={() => {
-                setTab(t.key);
-                setPage(1);
-              }}
-              className={cn(
-                "flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2.5 text-[13px] transition-colors cursor-pointer whitespace-nowrap",
-                active
-                  ? "border-[#116f7c] font-semibold text-[#116f7c]"
-                  : "border-transparent font-medium text-[#52677d] hover:text-[#172b4d]",
-              )}
-            >
-              <span>{t.label}</span>
-              <span
-                className={cn(
-                  "rounded-full px-1.5 py-0.5 text-[11px] tabular-nums",
-                  active
-                    ? "bg-[#ddf2f4] text-[#116f7c]"
-                    : "bg-[#eaf0f5] text-[#52677d]",
-                )}
-              >
-                {count}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2.5 rounded-[12px] border border-[#dce4eb] bg-white p-3">
-        <div className="relative flex min-w-[240px] flex-1 items-center">
-          <Search
-            className="pointer-events-none absolute left-3 h-4 w-4 text-[#52677d]"
-            aria-hidden="true"
-          />
-          <input
-            type="search"
-            value={keyword}
+      <TableFilterBar
+        tabs={TABS.map((t) => ({
+          value: t.key,
+          label: t.label,
+          count: tongTab(t.key),
+        }))}
+        activeTab={tab}
+        onTabChange={(v) => {
+          setTab(v as Tab);
+          setPage(1);
+        }}
+        searchValue={keyword}
+        onSearchChange={(v) => {
+          setKeyword(v);
+          setPage(1);
+        }}
+        searchPlaceholder="Tìm theo SĐT, tên phụ huynh/học viên, mã PHxxxxx hoặc HVxxxxx"
+        searchAriaLabel="Tìm kiếm hồ sơ"
+        activeFilterCount={(tab !== "ALL" ? 1 : 0) + (sort !== "NEWEST" ? 1 : 0)}
+        onResetFilters={() => {
+          setTab("ALL");
+          setKeyword("");
+          setSort("NEWEST");
+          setPage(1);
+        }}
+        filters={
+          <select
+            aria-label="Sắp xếp danh sách"
+            value={sort}
             onChange={(e) => {
-              setKeyword(e.target.value);
+              setSort(e.target.value as Sort);
               setPage(1);
             }}
-            placeholder="Tìm theo SĐT, tên phụ huynh/học viên, mã PHxxxxx hoặc HVxxxxx"
-            aria-label="Tìm kiếm hồ sơ"
-            className="h-9 w-full rounded-[8px] border border-[#bac7d6] bg-white pl-9 pr-3 text-[13px] text-[#172b4d] placeholder:text-[#8594a8] focus:border-[#116f7c] focus:outline-none focus:ring-2 focus:ring-[#116f7c]/20"
-          />
-        </div>
-
-        <select
-          aria-label="Sắp xếp danh sách"
-          value={sort}
-          onChange={(e) => {
-            setSort(e.target.value as Sort);
-            setPage(1);
-          }}
-          className="h-9 rounded-[8px] border border-[#bac7d6] bg-white px-3 text-[13px] text-[#33465c] focus:border-[#116f7c] focus:outline-none"
-        >
-          {(Object.keys(SORT_LABEL) as Sort[]).map((k) => (
-            <option key={k} value={k}>
-              {SORT_LABEL[k]}
-            </option>
-          ))}
-        </select>
-
-        {hasFilters && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setTab("ALL");
-              setKeyword("");
-              setPage(1);
-            }}
+            className="h-10 rounded-[8px] border border-[#bac7d6] bg-white px-3 text-[13px] text-[#33465c] focus:border-[#116f7c] focus:outline-none"
           >
-            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-            Đặt lại
-          </Button>
-        )}
-      </div>
+            {(Object.keys(SORT_LABEL) as Sort[]).map((k) => (
+              <option key={k} value={k}>
+                {SORT_LABEL[k]}
+              </option>
+            ))}
+          </select>
+        }
+      />
 
       <DataTable
         columns={columns}

@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { AlertTriangle, Check, CheckCircle2, Info, Search } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { AlertTriangle, Check, CheckCircle2, Info } from "lucide-react";
 import {
   useSessionsRecordAttendance,
   useSessionsResolveDispute,
@@ -18,20 +19,30 @@ import {
 } from "@/api/generated/model";
 import { useAuthSession } from "@/hooks/use-auth-session";
 import { isMockingEnabled } from "@/mocks/init";
+import { LoadingSkeleton } from "@/components/common/loading-skeleton";
+import { TableFilterBar } from "@/components/common/table-filter-bar";
 import { Button } from "@/components/ui/button";
+import { Notice } from "@/components/ui/notice";
+import { PageHeader } from "@/components/ui/page-header";
+import { getApiErrorInfo } from "@/lib/matching-helpers";
 import { cn } from "@/lib/utils";
+import {
+  formatIsoDateTimeVN,
+  invalidateSessionRelatedQueries,
+  useBuoiHocApiDetail,
+  useBuoiHocApiList,
+  type BuoiHocApiRecord,
+} from "@/lib/buoi-hoc/api";
 import {
   BEN_NGHI_LABEL,
   TRANG_THAI_BUOI_HOC_LABEL,
   TRANG_THAI_DIEM_DANH_LABEL,
-  type BuoiHocMockRecord,
+  TRANG_THAI_XAC_NHAN_LABEL,
+  type LichSuDoiChieuItem,
 } from "@/lib/buoi-hoc/data";
 import {
   dieuPhoiXacNhanDiemDanh,
-  isSessionsEndpointUnimplemented,
   resetBuoiHocData,
-  useBuoiHocList,
-  useBuoiHocStoreReady,
   useLichSuDoiChieu,
 } from "@/lib/buoi-hoc/store";
 
@@ -51,7 +62,7 @@ interface DraftEditState {
   lyDoDieuChinh: string;
 }
 
-function buildInitialDraft(s: BuoiHocMockRecord): DraftEditState {
+function buildInitialDraft(s: BuoiHocApiRecord): DraftEditState {
   return {
     diemDanh: s.diemDanh ?? TrangThaiDiemDanh.CO_MAT,
     noiDungDaDay: s.noiDungDaDay,
@@ -65,18 +76,20 @@ function buildInitialDraft(s: BuoiHocMockRecord): DraftEditState {
 }
 
 export function DieuPhoiDiemDanhView() {
-  const ready = useBuoiHocStoreReady();
   const { user } = useAuthSession();
-  const allSessions = useBuoiHocList();
-  const lichSuDoiChieu = useLichSuDoiChieu();
+  const { sessions: allSessions, ready, error: listError } = useBuoiHocApiList();
+  const mockLichSuDoiChieu = useLichSuDoiChieu();
 
   const isManagerReadOnly = user?.vaiTro === VaiTro.QUAN_LY;
   const staffName = user?.hoTen ?? "Phạm Ngọc Linh";
+  const defaultDateFilter = isMockingEnabled ? "24/11/2026" : "ALL";
 
   const [searchQ, setSearchQ] = useState("");
-  const [dateFilter, setDateFilter] = useState("24/11/2026");
+  const [dateFilter, setDateFilter] = useState(defaultDateFilter);
   const [statusFilter, setStatusFilter] = useState("ALL");
-  const [selectedId, setSelectedId] = useState<number>(207);
+  const [selectedId, setSelectedId] = useState<number | null>(
+    isMockingEnabled ? 207 : null,
+  );
   const [draftOverrides, setDraftOverrides] = useState<
     Record<number, Partial<DraftEditState>>
   >({});
@@ -144,14 +157,58 @@ export function DieuPhoiDiemDanhView() {
     };
   }, [allSessions, dateFilter]);
 
-  const selectedSession = useMemo(() => {
-    return (
-      filteredSessions.find((s) => s.id === selectedId) ??
-      allSessions.find((s) => s.id === selectedId) ??
-      filteredSessions[0] ??
-      allSessions[0]
-    );
+  const selectedSummary = useMemo(() => {
+    if (selectedId !== null) {
+      const byFiltered = filteredSessions.find((s) => s.id === selectedId);
+      if (byFiltered) return byFiltered;
+      const byAll = allSessions.find((s) => s.id === selectedId);
+      if (byAll) return byAll;
+    }
+    return filteredSessions[0] ?? allSessions[0] ?? null;
   }, [allSessions, filteredSessions, selectedId]);
+
+  const { session: selectedSession, isLoading: isDetailLoading } =
+    useBuoiHocApiDetail(selectedSummary);
+
+  const lichSuDoiChieu = useMemo<LichSuDoiChieuItem[]>(() => {
+    if (isMockingEnabled) return mockLichSuDoiChieu;
+    if (!selectedSession) return [];
+    const items: LichSuDoiChieuItem[] = [];
+    for (const conf of selectedSession.confirmations) {
+      if (conf.thoiDiemXuLy && conf.nhanVienXuLy) {
+        items.push({
+          id: `xl-${conf.id}`,
+          tieuDe: `${conf.nhanVienXuLy.hoTen} xử lý phản hồi · ${selectedSession.lopMa}`,
+          chiTiet: `${conf.lyDoXuLy ?? "Đã cập nhật"} · ${formatIsoDateTimeVN(conf.thoiDiemXuLy) ?? ""}`,
+          loai: "dieu_chinh",
+        });
+      }
+      if (conf.noiDungPhanDoi) {
+        items.push({
+          id: `pd-${conf.id}`,
+          tieuDe: `${conf.nguoiThanhToan.hoTen} phản hồi sai sót`,
+          chiTiet: `${conf.noiDungPhanDoi}${conf.thoiDiemPhanHoi ? ` · ${formatIsoDateTimeVN(conf.thoiDiemPhanHoi)}` : ""}`,
+          loai: "phan_doi",
+        });
+      } else if (conf.thoiDiemPhanHoi) {
+        items.push({
+          id: `xn-${conf.id}`,
+          tieuDe: `${conf.nguoiThanhToan.hoTen} · ${TRANG_THAI_XAC_NHAN_LABEL[conf.trangThai]}`,
+          chiTiet: formatIsoDateTimeVN(conf.thoiDiemPhanHoi) ?? "",
+          loai: "xac_nhan",
+        });
+      }
+    }
+    if (selectedSession.lyDoNghi && selectedSession.thoiDiemBaoNghiText) {
+      items.push({
+        id: `nghi-${selectedSession.id}`,
+        tieuDe: `${selectedSession.benNghi ? BEN_NGHI_LABEL[selectedSession.benNghi] : "Báo"} nghỉ · ${selectedSession.lopMa}`,
+        chiTiet: `${selectedSession.lyDoNghi} · ${selectedSession.thoiDiemBaoNghiText}`,
+        loai: "bao_nghi",
+      });
+    }
+    return items;
+  }, [mockLichSuDoiChieu, selectedSession]);
 
   const activeDraft = useMemo<DraftEditState | null>(() => {
     if (!selectedSession) return null;
@@ -194,74 +251,86 @@ export function DieuPhoiDiemDanhView() {
 
   if (!ready) {
     return (
-      <div className="mx-auto max-w-[1212px] rounded-[12px] border border-[#dce4eb] bg-white p-8 text-sm text-[#52677d]">
-        Đang tải danh sách điểm danh buổi học...
+      <div className="mx-auto max-w-[1212px] space-y-4">
+        <LoadingSkeleton variant="table-row" count={5} />
       </div>
     );
   }
 
+  const activeFilterCount =
+    (dateFilter !== defaultDateFilter ? 1 : 0) + (statusFilter !== "ALL" ? 1 : 0);
+
   return (
     <div className="mx-auto flex max-w-[1212px] flex-col gap-5">
-      {/* Thanh tìm kiếm & bộ lọc ngày / trạng thái theo Figma */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-[#dce4eb] bg-white px-4 py-3">
-        <div className="relative min-w-[240px] flex-1">
-          <Search
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8594a8]"
-            aria-hidden="true"
-          />
-          <input
-            type="text"
-            value={searchQ}
-            onChange={(e) => setSearchQ(e.target.value)}
-            placeholder="Tìm lớp, học viên hoặc gia sư..."
-            aria-label="Tìm lớp, học viên hoặc gia sư"
-            className="h-9 w-full rounded-[8px] border border-transparent bg-transparent pl-9 pr-3 text-xs text-[#172b4d] placeholder:text-[#8594a8] focus:border-[#dce4eb] focus:bg-[#fbfdfe] focus:outline-none"
-          />
-        </div>
+      <PageHeader
+        title="Điểm danh buổi học"
+        actions={
+          isMockingEnabled ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                resetBuoiHocData();
+                setDraftOverrides({});
+                setToastMsg("Đã đặt lại dữ liệu mẫu.");
+              }}
+            >
+              Đặt lại mẫu
+            </Button>
+          ) : undefined
+        }
+      />
 
-        <div className="flex flex-wrap items-center gap-2.5 text-xs">
-          <select
-            aria-label="Lọc theo ngày học"
-            value={dateFilter}
-            onChange={(e) => setDateFilter(e.target.value)}
-            className="h-9 rounded-[8px] border border-[#dce4eb] bg-white px-3 font-medium text-[#172b4d] focus:border-[#116f7c] focus:outline-none"
-          >
-            {availableDates.map((d) => (
-              <option key={d} value={d}>
-                {d}
-              </option>
-            ))}
-            <option value="ALL">Tất cả ngày</option>
-          </select>
+      {listError && (
+        <Notice tone="error" title="Không tải được danh sách buổi học">
+          {getApiErrorInfo(listError).message}
+        </Notice>
+      )}
 
-          <select
-            aria-label="Lọc theo trạng thái buổi học"
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="h-9 rounded-[8px] border border-[#dce4eb] bg-white px-3 font-medium text-[#172b4d] focus:border-[#116f7c] focus:outline-none"
-          >
-            <option value="ALL">Tất cả trạng thái</option>
-            <option value={TrangThaiBuoiHoc.DA_DIEN_RA}>Đã diễn ra</option>
-            <option value={TrangThaiBuoiHoc.CHO_XAC_NHAN}>Chờ xác nhận</option>
-            <option value="PHAN_DOI">Phản hồi sai sót (D02)</option>
-            <option value={TrangThaiBuoiHoc.CHUA_DIEN_RA}>Chưa diễn ra</option>
-            <option value={TrangThaiBuoiHoc.NGHI_CO_PHEP}>Nghỉ có phép</option>
-            <option value={TrangThaiBuoiHoc.NGHI_KHONG_PHEP}>Nghỉ không phép</option>
-          </select>
+      <TableFilterBar
+        searchValue={searchQ}
+        onSearchChange={setSearchQ}
+        searchPlaceholder="Tìm lớp, học viên hoặc gia sư..."
+        searchAriaLabel="Tìm lớp, học viên hoặc gia sư"
+        activeFilterCount={activeFilterCount}
+        onResetFilters={() => {
+          setSearchQ("");
+          setDateFilter(defaultDateFilter);
+          setStatusFilter("ALL");
+        }}
+        filters={
+          <>
+            <select
+              aria-label="Lọc theo ngày học"
+              value={dateFilter}
+              onChange={(e) => setDateFilter(e.target.value)}
+              className="h-10 rounded-[8px] border border-[#bac7d6] bg-white px-3 text-xs font-medium text-[#172b4d] focus:border-[#116f7c] focus:outline-none"
+            >
+              {availableDates.map((d) => (
+                <option key={d} value={d}>
+                  {d}
+                </option>
+              ))}
+              <option value="ALL">Tất cả ngày</option>
+            </select>
 
-          <button
-            type="button"
-            onClick={() => {
-              resetBuoiHocData();
-              setDraftOverrides({});
-              setToastMsg("Đã đặt lại dữ liệu mẫu.");
-            }}
-            className="px-2 py-1 font-semibold text-[#116f7c] hover:underline cursor-pointer"
-          >
-            Đặt lại mẫu
-          </button>
-        </div>
-      </div>
+            <select
+              aria-label="Lọc theo trạng thái buổi học"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="h-10 rounded-[8px] border border-[#bac7d6] bg-white px-3 text-xs font-medium text-[#172b4d] focus:border-[#116f7c] focus:outline-none"
+            >
+              <option value="ALL">Tất cả trạng thái</option>
+              <option value={TrangThaiBuoiHoc.DA_DIEN_RA}>Đã diễn ra</option>
+              <option value={TrangThaiBuoiHoc.CHO_XAC_NHAN}>Chờ xác nhận</option>
+              <option value="PHAN_DOI">Phản hồi sai sót</option>
+              <option value={TrangThaiBuoiHoc.CHUA_DIEN_RA}>Chưa diễn ra</option>
+              <option value={TrangThaiBuoiHoc.NGHI_CO_PHEP}>Nghỉ có phép</option>
+              <option value={TrangThaiBuoiHoc.NGHI_KHONG_PHEP}>Nghỉ không phép</option>
+            </select>
+          </>
+        }
+      />
 
       {toastMsg && (
         <div
@@ -279,7 +348,7 @@ export function DieuPhoiDiemDanhView() {
         <div className="flex flex-col gap-5">
           <section className="flex flex-col gap-4 rounded-[12px] border border-[#dce4eb] bg-white p-6">
             <div className="space-y-1">
-              <h1 className="text-base font-bold text-[#10213a]">Danh sách buổi học</h1>
+              <h2 className="text-base font-bold text-[#10213a]">Danh sách buổi học</h2>
               <p className="text-sm font-bold text-[#10213a]">
                 {stats.tong} buổi · {stats.daXacNhan} đã xác nhận · {stats.cho} chờ ·{" "}
                 {stats.doiLich} dời lịch · {stats.vangCoPhep} vắng có phép ·{" "}
@@ -293,7 +362,41 @@ export function DieuPhoiDiemDanhView() {
                 Không tìm thấy buổi học nào khớp bộ lọc hiện tại.
               </p>
             ) : (
-              <div className="overflow-x-auto rounded-[10px] border border-[#e5ecf2]">
+              <>
+                <div className="divide-y divide-[#e3e8f0] rounded-[10px] border border-[#e5ecf2] md:hidden">
+                  {filteredSessions.map((row) => {
+                    const isSelected = selectedSession?.id === row.id;
+                    return (
+                      <button
+                        key={row.id}
+                        type="button"
+                        onClick={() => setSelectedId(row.id)}
+                        className={cn(
+                          "flex w-full flex-col gap-1.5 p-3.5 text-left transition-colors cursor-pointer",
+                          isSelected ? "bg-[#eef8f9]" : "bg-white hover:bg-[#f8fbfc]",
+                        )}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-bold text-[#10213a]">
+                            {row.lopMa} · {row.hocVienTenNgan}
+                          </span>
+                          <span className="text-xs font-medium tabular-nums text-[#52677d]">
+                            {row.gioBatDau}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#33465c]">
+                          <span>GS: {row.giaSuTenNgan}</span>
+                          <span>{renderDiemDanhCell(row)}</span>
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#52677d]">
+                          <span>{TRANG_THAI_BUOI_HOC_LABEL[row.trangThaiBuoi]}</span>
+                          <span>{renderGiaDinhCell(row)}</span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="hidden overflow-x-auto rounded-[10px] border border-[#e5ecf2] md:block">
                 <table className="w-full border-collapse text-left text-xs">
                   <thead>
                     <tr className="border-b border-[#e5ecf2] bg-[#f8fafc] text-[#52677d]">
@@ -337,6 +440,7 @@ export function DieuPhoiDiemDanhView() {
                   </tbody>
                 </table>
               </div>
+              </>
             )}
 
             {/* Chú thích buổi nghỉ dưới bảng đúng theo Figma */}
@@ -374,6 +478,7 @@ export function DieuPhoiDiemDanhView() {
               draft={activeDraft}
               staffName={staffName}
               isManagerReadOnly={isManagerReadOnly}
+              isDetailLoading={isDetailLoading}
               onPatchDraft={(patch) => patchSelectedDraft(selectedSession.id, patch)}
               onResetDraft={() => clearSelectedDraft(selectedSession.id)}
               onSaved={(msg) => {
@@ -385,17 +490,21 @@ export function DieuPhoiDiemDanhView() {
 
           <section className="flex flex-col gap-3.5 rounded-[12px] border border-[#dce4eb] bg-white p-6">
             <h2 className="text-base font-bold text-[#10213a]">Lịch sử đối chiếu</h2>
-            <ul className="flex flex-col gap-3 text-xs">
-              {lichSuDoiChieu.slice(0, 8).map((entry) => (
-                <li key={entry.id} className="flex flex-col gap-0.5">
-                  <p className="flex items-center gap-1.5 font-semibold text-[#33465c]">
-                    <Check className="h-3.5 w-3.5 shrink-0 text-[#116f7c]" aria-hidden="true" />
-                    <span>{entry.tieuDe}</span>
-                  </p>
-                  <p className="pl-5 text-[#52677d]">{entry.chiTiet}</p>
-                </li>
-              ))}
-            </ul>
+            {lichSuDoiChieu.length === 0 ? (
+              <p className="text-xs text-[#52677d]">Chưa có lịch sử đối chiếu cho buổi này.</p>
+            ) : (
+              <ul className="flex flex-col gap-3 text-xs">
+                {lichSuDoiChieu.slice(0, 8).map((entry) => (
+                  <li key={entry.id} className="flex flex-col gap-0.5">
+                    <p className="flex items-center gap-1.5 font-semibold text-[#33465c]">
+                      <Check className="h-3.5 w-3.5 shrink-0 text-[#116f7c]" aria-hidden="true" />
+                      <span>{entry.tieuDe}</span>
+                    </p>
+                    <p className="pl-5 text-[#52677d]">{entry.chiTiet}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
         </aside>
       </div>
@@ -411,7 +520,7 @@ function CoordinatorSessionEditor({
   isManagerReadOnly,
   onPatchDraft,
 }: {
-  session: BuoiHocMockRecord;
+  session: BuoiHocApiRecord;
   draft: DraftEditState;
   isManagerReadOnly: boolean;
   onPatchDraft: (patch: Partial<DraftEditState>) => void;
@@ -433,7 +542,7 @@ function CoordinatorSessionEditor({
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <div>
               <p className="font-bold">
-                Phản hồi thông tin buổi học từ gia đình {session.phuHuynhTen} (D02)
+                Phản hồi thông tin buổi học từ gia đình {session.phuHuynhTen}
               </p>
               <p>“{session.noiDungPhanDoi}”</p>
             </div>
@@ -589,18 +698,21 @@ function CoordinatorSessionConfirmSidebar({
   draft,
   staffName,
   isManagerReadOnly,
+  isDetailLoading,
   onPatchDraft,
   onResetDraft,
   onSaved,
 }: {
-  session: BuoiHocMockRecord;
+  session: BuoiHocApiRecord;
   draft: DraftEditState;
   staffName: string;
   isManagerReadOnly: boolean;
+  isDetailLoading: boolean;
   onPatchDraft: (patch: Partial<DraftEditState>) => void;
   onResetDraft: () => void;
   onSaved: (msg: string) => void;
 }) {
+  const queryClient = useQueryClient();
   const [errorMsg, setErrorMsg] = useState("");
 
   const recordAttendanceMutation = useSessionsRecordAttendance();
@@ -618,8 +730,8 @@ function CoordinatorSessionConfirmSidebar({
     draft.diemDanh === TrangThaiDiemDanh.VANG_KHONG_PHEP;
 
   const tutorRecordedClock = session.baoCaoGuiLucText
-    ? session.baoCaoGuiLucText.split("·")[1]?.trim() ?? "20:10"
-    : "21:05";
+    ? session.baoCaoGuiLucText.split("·")[1]?.trim() ?? "—"
+    : `${session.gioBatDau}–${session.gioKetThuc}`;
 
   const handleSave = async () => {
     setErrorMsg("");
@@ -642,14 +754,30 @@ function CoordinatorSessionConfirmSidebar({
     }
 
     if (!isMockingEnabled) {
+      if (isDetailLoading) {
+        setErrorMsg("Đang tải chi tiết buổi học, vui lòng thử lại sau giây lát.");
+        return;
+      }
+
       try {
         if (session.trangThaiXacNhan === TrangThaiXacNhanBuoiHoc.PHAN_DOI) {
+          const disputedConf = session.confirmations.find(
+            (c) => c.trangThai === TrangThaiXacNhanBuoiHoc.PHAN_DOI,
+          );
+          const targetPayerId = disputedConf?.nguoiThanhToan.id ?? session.nguoiThanhToanId;
+          if (!targetPayerId) {
+            setErrorMsg("Không xác định được người thanh toán đang phản đối.");
+            return;
+          }
           const attendanceUnchanged =
             draft.diemDanh === session.diemDanh &&
             draft.ghiChu.trim() === session.ghiChuDiemDanh.trim();
+          const payerStudents = session.students.filter(
+            (st) => st.nguoiThanhToanId === targetPayerId,
+          );
           await resolveDisputeMutation.mutateAsync({
             id: session.id,
-            nguoiThanhToanId: session.nguoiThanhToanId,
+            nguoiThanhToanId: targetPayerId,
             data: attendanceUnchanged
               ? {
                   // W4-C1: Khi GIU_NGUYEN không được gửi mảng diemDanh
@@ -659,13 +787,13 @@ function CoordinatorSessionConfirmSidebar({
               : {
                   huongXuLy: HuongXuLyPhanDoi.DIEU_CHINH_DIEM_DANH,
                   lyDoXuLy: draft.lyDoDieuChinh.trim(),
-                  diemDanh: [
-                    {
-                      hocVienId: session.hocVienId,
-                      trangThai: draft.diemDanh,
-                      ghiChu: draft.ghiChu.trim() || null,
-                    },
-                  ],
+                  diemDanh: (payerStudents.length > 0 ? payerStudents : session.students).map(
+                    (st, idx) => ({
+                      hocVienId: st.hocVienId,
+                      trangThai: idx === 0 ? draft.diemDanh : st.trangThai,
+                      ghiChu: idx === 0 ? draft.ghiChu.trim() || null : st.ghiChu.trim() || null,
+                    }),
+                  ),
                 },
           });
         } else if (isLeave) {
@@ -681,27 +809,36 @@ function CoordinatorSessionConfirmSidebar({
             },
           });
         } else {
+          if (session.students.length === 0) {
+            setErrorMsg("Chưa tải được danh sách học viên ghi danh của lớp này.");
+            return;
+          }
           await recordAttendanceMutation.mutateAsync({
             id: session.id,
             data: {
               noiDungDaDay: draft.noiDungDaDay.trim(),
               baiTap: session.baiTapDuocGiao || null,
               nhanXet: session.tienBoHocVien || null,
-              diemDanh: [
-                {
-                  hocVienId: session.hocVienId,
-                  trangThai: draft.diemDanh,
-                  ghiChu: draft.ghiChu.trim() || null,
-                },
-              ],
+              diemDanh: session.students.map((st, idx) => ({
+                hocVienId: st.hocVienId,
+                trangThai: idx === 0 ? draft.diemDanh : st.trangThai,
+                ghiChu: idx === 0 ? draft.ghiChu.trim() || null : st.ghiChu.trim() || null,
+              })),
             },
           });
         }
+
+        await invalidateSessionRelatedQueries(queryClient, {
+          sessionId: session.id,
+          classId: session.lopId,
+        });
+        onSaved(
+          `Đã cập nhật điểm danh (${TRANG_THAI_DIEM_DANH_LABEL[draft.diemDanh]}) cho ${session.lopMa} · ${session.hocVienTen}.`,
+        );
       } catch (err) {
-        if (!isSessionsEndpointUnimplemented(err)) {
-          // Tiếp tục ghi vào store trình duyệt khi kiểm thử giao diện chưa bật BE
-        }
+        setErrorMsg(getApiErrorInfo(err).message);
       }
+      return;
     }
 
     dieuPhoiXacNhanDiemDanh({
@@ -804,7 +941,7 @@ function CoordinatorSessionConfirmSidebar({
 
 /* ==================== Helpers render ô bảng Danh sách buổi học ==================== */
 
-function renderDiemDanhCell(row: BuoiHocMockRecord) {
+function renderDiemDanhCell(row: BuoiHocApiRecord) {
   if (!row.diemDanh) {
     return <span className="text-[#52677d]">—</span>;
   }
@@ -821,7 +958,7 @@ function renderDiemDanhCell(row: BuoiHocMockRecord) {
   );
 }
 
-function renderGiaDinhCell(row: BuoiHocMockRecord) {
+function renderGiaDinhCell(row: BuoiHocApiRecord) {
   if (row.ghiChuDoiLichText) {
     return <span className="text-[#52677d]">{row.ghiChuDoiLichText}</span>;
   }

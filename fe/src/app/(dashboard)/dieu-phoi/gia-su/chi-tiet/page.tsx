@@ -1,15 +1,10 @@
 import React, { Suspense } from "react";
+import { LoadingSkeleton } from "@/components/common/loading-skeleton";
 import TutorDetailView from "@/components/dieu-phoi/tutor-detail-view";
 
 export default function CoordinatorTutorDetailPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="mx-auto max-w-7xl py-10 text-sm text-[#52677d]">
-          Đang tải chi tiết hồ sơ gia sư...
-        </div>
-      }
-    >
+    <Suspense fallback={<LoadingSkeleton variant="detail" className="max-w-7xl" />}>
       <TutorDetailView />
     </Suspense>
   );

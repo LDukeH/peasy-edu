@@ -113,6 +113,13 @@
   color: #172b4d !important;
 }
 
+.peasy-fc .peasy-fc-event--conflict {
+  background-color: #fdeeee !important;
+  border: 2px solid #c93b3b !important;
+  color: #9f2424 !important;
+  box-shadow: 0 0 0 1px rgba(201, 59, 59, 0.14);
+}
+
 .peasy-fc .peasy-fc-event--dispute {
   background-color: #fdeeee !important;
   border-color: #c93b3b !important;
