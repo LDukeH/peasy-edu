@@ -56,6 +56,9 @@ AXIOS_INSTANCE.interceptors.response.use(
         return AXIOS_INSTANCE(originalRequest);
       } catch (refreshError) {
         processQueue(refreshError as AxiosError);
+        if (typeof document !== "undefined") {
+          document.cookie = "peasy_has_session=; path=/; max-age=0; samesite=lax";
+        }
         if (typeof window !== "undefined") {
           window.dispatchEvent(new Event("auth:unauthorized"));
         }

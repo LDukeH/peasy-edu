@@ -15,6 +15,21 @@ import {
   subscribeCachedUser,
   writeCachedUser,
 } from "@/lib/auth-cache";
+import { isMockingEnabled } from "@/mocks/init";
+
+const SESSION_HINT_COOKIE = "peasy_has_session";
+
+function hasSessionHintCookie(): boolean {
+  if (typeof document === "undefined") return false;
+  return document.cookie
+    .split(";")
+    .some((part) => part.trim().startsWith(`${SESSION_HINT_COOKIE}=`));
+}
+
+export function clearSessionHintCookie(): void {
+  if (typeof document === "undefined") return;
+  document.cookie = `${SESSION_HINT_COOKIE}=; path=/; max-age=0; samesite=lax`;
+}
 
 const getServerSnapshot = (): UserDto | null => null;
 
@@ -32,32 +47,37 @@ export function useAuthSession(): {
     getServerSnapshot,
   );
 
+  const shouldFetchMe =
+    isMockingEnabled || cachedUser !== null || hasSessionHintCookie();
+
   const { data, isPending, isError } = useAuthMe({
     query: {
+      enabled: shouldFetchMe,
       retry: false,
       staleTime: 60_000,
     },
   });
 
-  const resolvedUser = isError ? null : (data ?? null);
-  const user = isPending ? cachedUser : resolvedUser;
-  const verified = !isPending;
+  const waitingForMe = shouldFetchMe && isPending;
+  const resolvedUser = !shouldFetchMe || isError ? null : (data ?? null);
+  const user = waitingForMe ? cachedUser : resolvedUser;
+  const verified = !waitingForMe;
   const ready = verified || cachedUser !== null;
 
   useEffect(() => {
-    if (isPending) return;
+    if (waitingForMe) return;
     if (resolvedUser) {
       writeCachedUser(resolvedUser);
-    } else {
+    } else if (cachedUser !== null) {
       writeCachedUser(null);
     }
-  }, [isPending, resolvedUser]);
+  }, [waitingForMe, resolvedUser, cachedUser]);
 
   return {
     ready,
     verified,
     user,
-    isLoading: isPending && !cachedUser,
+    isLoading: waitingForMe && !cachedUser,
     isAuthenticated: Boolean(user),
   };
 }
@@ -73,6 +93,7 @@ export function useSignOut() {
     } catch {
       // Kể cả khi API lỗi vẫn dọn state client và quay về /login
     } finally {
+      clearSessionHintCookie();
       writeCachedUser(null);
       broadcastAuthLogout();
       queryClient.removeQueries({
