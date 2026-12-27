@@ -3,7 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { ShieldCheck, ListChecks, TrendingUp } from "lucide-react";
+import { ShieldCheck, ListChecks, TrendingUp, ArrowRight, Check } from "lucide-react";
 import { PublicNavbar } from "@/components/layout/public-navbar";
 import { PublicFooter } from "@/components/layout/public-footer";
 import { buttonClasses } from "@/components/ui/button";
@@ -195,9 +195,10 @@ export default function HomePage() {
                 </div>
                 <Link
                   href="/dich-vu-hoc-phi"
-                  className="text-sm leading-[22px] text-[#33465c] hover:text-[#116f7c] transition-colors"
+                  className="inline-flex items-center gap-1 text-sm leading-[22px] text-[#33465c] hover:text-[#116f7c] transition-colors"
                 >
-                  Xem lộ trình &amp; học phí →
+                  Xem lộ trình &amp; học phí
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
               </div>
 
@@ -213,9 +214,10 @@ export default function HomePage() {
                 </div>
                 <Link
                   href="/dich-vu-hoc-phi"
-                  className="text-sm leading-[22px] text-[#33465c] hover:text-[#116f7c] transition-colors"
+                  className="inline-flex items-center gap-1 text-sm leading-[22px] text-[#33465c] hover:text-[#116f7c] transition-colors"
                 >
-                  Xem lộ trình &amp; học phí →
+                  Xem lộ trình &amp; học phí
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
               </div>
 
@@ -231,9 +233,10 @@ export default function HomePage() {
                 </div>
                 <Link
                   href="/dich-vu-hoc-phi"
-                  className="text-sm leading-[22px] text-[#33465c] hover:text-[#116f7c] transition-colors"
+                  className="inline-flex items-center gap-1 text-sm leading-[22px] text-[#33465c] hover:text-[#116f7c] transition-colors"
                 >
-                  Xem lộ trình &amp; học phí →
+                  Xem lộ trình &amp; học phí
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
               </div>
             </div>
@@ -278,8 +281,9 @@ export default function HomePage() {
                   key={tutor.name}
                   className="bg-white border border-[#dce4eb] rounded-[12px] p-6 flex flex-col gap-5 items-start"
                 >
-                  <p className="text-xs font-semibold leading-[18px] text-[#166534]">
-                    ✓ Bằng cấp đã xác minh
+                  <p className="inline-flex items-center gap-1 text-xs font-semibold leading-[18px] text-[#166534]">
+                    <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                    Bằng cấp đã xác minh
                   </p>
 
                   <div className="flex items-center gap-3 w-full">
@@ -420,10 +424,19 @@ export default function HomePage() {
                       năng khiếu và kỹ năng.
                     </p>
                   </div>
-                  <div>
-                    <p>✓ Báo cáo sau buổi học</p>
-                    <p>✓ Bài tập &amp; tài liệu phù hợp</p>
-                    <p>✓ Điều phối hỗ trợ lịch học</p>
+                  <div className="flex flex-col gap-1">
+                    <p className="inline-flex items-center gap-1.5">
+                      <Check className="h-3.5 w-3.5 shrink-0 text-[#116f7c]" aria-hidden="true" />
+                      Báo cáo sau buổi học
+                    </p>
+                    <p className="inline-flex items-center gap-1.5">
+                      <Check className="h-3.5 w-3.5 shrink-0 text-[#116f7c]" aria-hidden="true" />
+                      Bài tập &amp; tài liệu phù hợp
+                    </p>
+                    <p className="inline-flex items-center gap-1.5">
+                      <Check className="h-3.5 w-3.5 shrink-0 text-[#116f7c]" aria-hidden="true" />
+                      Điều phối hỗ trợ lịch học
+                    </p>
                   </div>
                 </div>
               </div>
@@ -437,10 +450,19 @@ export default function HomePage() {
                 </p>
                 <div className="text-sm leading-[22px] text-[#33465c] flex flex-col gap-5">
                   <p>/ buổi 90 phút - Gia sư 1:1 tại nhà</p>
-                  <div>
-                    <p>✓ Báo cáo sau buổi học</p>
-                    <p>✓ Bài tập &amp; tài liệu phù hợp</p>
-                    <p>✓ Điều phối hỗ trợ lịch học</p>
+                  <div className="flex flex-col gap-1">
+                    <p className="inline-flex items-center gap-1.5">
+                      <Check className="h-3.5 w-3.5 shrink-0 text-[#116f7c]" aria-hidden="true" />
+                      Báo cáo sau buổi học
+                    </p>
+                    <p className="inline-flex items-center gap-1.5">
+                      <Check className="h-3.5 w-3.5 shrink-0 text-[#116f7c]" aria-hidden="true" />
+                      Bài tập &amp; tài liệu phù hợp
+                    </p>
+                    <p className="inline-flex items-center gap-1.5">
+                      <Check className="h-3.5 w-3.5 shrink-0 text-[#116f7c]" aria-hidden="true" />
+                      Điều phối hỗ trợ lịch học
+                    </p>
                   </div>
                 </div>
               </div>
@@ -454,10 +476,19 @@ export default function HomePage() {
                 </p>
                 <div className="text-sm leading-[22px] text-[#33465c] flex flex-col gap-5">
                   <p>/ buổi 90 phút - Gia sư 1:1 tại nhà</p>
-                  <div>
-                    <p>✓ Báo cáo sau buổi học</p>
-                    <p>✓ Bài tập &amp; tài liệu phù hợp</p>
-                    <p>✓ Điều phối hỗ trợ lịch học</p>
+                  <div className="flex flex-col gap-1">
+                    <p className="inline-flex items-center gap-1.5">
+                      <Check className="h-3.5 w-3.5 shrink-0 text-[#116f7c]" aria-hidden="true" />
+                      Báo cáo sau buổi học
+                    </p>
+                    <p className="inline-flex items-center gap-1.5">
+                      <Check className="h-3.5 w-3.5 shrink-0 text-[#116f7c]" aria-hidden="true" />
+                      Bài tập &amp; tài liệu phù hợp
+                    </p>
+                    <p className="inline-flex items-center gap-1.5">
+                      <Check className="h-3.5 w-3.5 shrink-0 text-[#116f7c]" aria-hidden="true" />
+                      Điều phối hỗ trợ lịch học
+                    </p>
                   </div>
                 </div>
               </div>

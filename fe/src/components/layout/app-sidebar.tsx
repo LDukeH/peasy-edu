@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -10,6 +10,7 @@ import {
   Briefcase,
   CalendarClock,
   CalendarDays,
+  ChevronDown,
   CircleDollarSign,
   ClipboardCheck,
   FolderKanban,
@@ -20,9 +21,11 @@ import {
   LayoutDashboard,
   Link2,
   LogOut,
+  MessageSquareWarning,
   Receipt,
   Search,
   SlidersHorizontal,
+  Star,
   User,
   UserCog,
   Users,
@@ -31,7 +34,10 @@ import {
 } from "lucide-react";
 import { VaiTro } from "@/api/generated/model";
 import { LogoPeasyEdu } from "@/components/common/logo";
-import { AppHeader } from "@/components/layout/app-header";
+import {
+  AppHeader,
+  type PortalNotificationItem,
+} from "@/components/layout/app-header";
 import { useAuthSession, useSignOut } from "@/hooks/use-auth-session";
 import { VAI_TRO_LABEL, initials } from "@/lib/auth-labels";
 import { cn } from "@/lib/utils";
@@ -52,7 +58,13 @@ interface NavGroup {
   items: NavItem[];
 }
 
-const PORTAL_NAV: Record<PortalVariant, { ariaLabel: string; groups: NavGroup[] }> = {
+interface PortalNavConfig {
+  ariaLabel: string;
+  collapsibleGroups?: boolean;
+  groups: NavGroup[];
+}
+
+const PORTAL_NAV: Record<PortalVariant, PortalNavConfig> = {
   coordinator: {
     ariaLabel: "Điều hướng điều phối",
     groups: [
@@ -89,10 +101,17 @@ const PORTAL_NAV: Record<PortalVariant, { ariaLabel: string; groups: NavGroup[] 
           { label: "Kết nối trực tiếp", href: "/gia-dinh/ket-noi", icon: Link2 },
         ],
       },
+      {
+        title: "TÀI KHOẢN",
+        items: [
+          { label: "Hồ sơ cá nhân", href: "/gia-dinh/ho-so", icon: User },
+        ],
+      },
     ],
   },
   admin: {
     ariaLabel: "Điều hướng quản trị",
+    collapsibleGroups: true,
     groups: [
       {
         title: "QUẢN TRỊ HỆ THỐNG",
@@ -122,6 +141,7 @@ const PORTAL_NAV: Record<PortalVariant, { ariaLabel: string; groups: NavGroup[] 
           { label: "Điểm danh", href: "/dieu-phoi/diem-danh", icon: ClipboardCheck },
           { label: "Phụ huynh & học viên", href: "/dieu-phoi/ho-so", icon: Users },
           { label: "Gia sư", href: "/dieu-phoi/gia-su", icon: GraduationCap },
+          { label: "Khiếu nại & hỗ trợ", href: "/admin/khieu-nai", icon: MessageSquareWarning },
         ],
       },
     ],
@@ -139,11 +159,21 @@ const PORTAL_NAV: Record<PortalVariant, { ariaLabel: string; groups: NavGroup[] 
           { label: "Báo nghỉ & học bù", href: "/gia-su/bao-nghi", icon: CalendarClock },
           { label: "Thù lao", href: "/gia-su/thu-lao", icon: Wallet },
           { label: "Nhận thù lao", href: "/gia-su/nhan-thu-lao", icon: Landmark },
+          { label: "Đánh giá về tôi", href: "/gia-su/danh-gia", icon: Star },
         ],
       },
     ],
   },
 };
+
+function isNavItemActive(item: NavItem, pathname: string): boolean {
+  const prefixes = item.match ?? [item.href];
+  return item.exact
+    ? pathname === item.href
+    : prefixes.some(
+        (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+      );
+}
 
 function SidebarContent({
   portal,
@@ -155,6 +185,7 @@ function SidebarContent({
   onCloseDrawer?: () => void;
 }) {
   const pathname = usePathname();
+  const groupIdPrefix = useId();
   const { user } = useAuthSession();
   const { signOut, isPending } = useSignOut();
 
@@ -164,10 +195,66 @@ function SidebarContent({
   const isManagerViewingCoordinator =
     portal === "coordinator" && user?.vaiTro === VaiTro.QUAN_LY;
 
+  const activeGroupTitle =
+    config.groups.find((group) =>
+      group.items.some((item) => isNavItemActive(item, pathname)),
+    )?.title ?? config.groups[0]?.title;
+
+  const [accordionState, setAccordionState] = useState<{
+    path: string;
+    overrides: Record<string, boolean>;
+  }>({ path: pathname, overrides: {} });
+
+  const currentOverrides =
+    accordionState.path === pathname ? accordionState.overrides : {};
+
+  const isGroupExpanded = (groupTitle: string): boolean => {
+    if (!config.collapsibleGroups) return true;
+    return currentOverrides[groupTitle] ?? groupTitle === activeGroupTitle;
+  };
+
+  const toggleGroup = (groupTitle: string) => {
+    setAccordionState((prev) => {
+      const base = prev.path === pathname ? prev.overrides : {};
+      const wasOpen = base[groupTitle] ?? groupTitle === activeGroupTitle;
+      return {
+        path: pathname,
+        overrides: { ...base, [groupTitle]: !wasOpen },
+      };
+    });
+  };
+
+  const accountProfileHref =
+    portal === "family"
+      ? "/gia-dinh/ho-so"
+      : portal === "tutor"
+        ? "/gia-su/ho-so"
+        : undefined;
+  const isAccountProfileActive =
+    accountProfileHref !== undefined &&
+    (pathname === accountProfileHref ||
+      pathname.startsWith(`${accountProfileHref}/`));
+
+  const accountSummary = (
+    <div className="flex items-center gap-2.5">
+      <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-white/[0.12] text-xs font-semibold text-white">
+        {initials(displayName)}
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <p className="truncate text-sm font-semibold leading-5 text-white">
+          {displayName}
+        </p>
+        <p className="truncate text-xs leading-[18px] text-white/82">
+          {displayRole}
+        </p>
+      </div>
+    </div>
+  );
+
   return (
     <div className="flex h-full w-full flex-col bg-[#075568] text-white select-none">
       {/* Brand header */}
-      <div className="flex h-[64px] lg:h-[72px] shrink-0 items-center justify-between border-b border-white/[0.18] px-[14px] py-[11px]">
+      <div className="flex h-[64px] shrink-0 items-center justify-between border-b border-white/[0.18] px-[14px] py-[11px]">
         <Link
           href="/"
           onClick={onNavigate}
@@ -204,64 +291,92 @@ function SidebarContent({
             </Link>
           )}
 
-          {config.groups.map((group, groupIdx) => (
-            <React.Fragment key={group.title}>
-              {groupIdx > 0 && (
-                <div className="h-px w-full shrink-0 bg-white/[0.18]" />
-              )}
-              <div className="flex flex-col gap-1.5">
-                <p className="px-2 py-0.5 text-[11px] font-bold uppercase leading-[18px] tracking-[1.1px] text-[#a8e4ec]">
-                  {group.title}
-                </p>
-                <div className="flex flex-col gap-1">
-                  {group.items.map((item) => {
-                    const prefixes = item.match ?? [item.href];
-                    const active = item.exact
-                      ? pathname === item.href
-                      : prefixes.some(
-                          (prefix) =>
-                            pathname === prefix || pathname.startsWith(`${prefix}/`),
-                        );
-                    const Icon = item.icon;
-                    return (
-                      <Link
-                        key={item.href}
-                        href={item.href}
-                        onClick={onNavigate}
-                        aria-current={active ? "page" : undefined}
+          {config.groups.map((group, groupIdx) => {
+            const expanded = isGroupExpanded(group.title);
+            const panelId = `${groupIdPrefix}-group-${groupIdx}`;
+
+            return (
+              <React.Fragment key={group.title}>
+                {groupIdx > 0 && (
+                  <div className="h-px w-full shrink-0 bg-white/[0.18]" />
+                )}
+                <div className="flex flex-col gap-1.5">
+                  {config.collapsibleGroups ? (
+                    <button
+                      type="button"
+                      aria-expanded={expanded}
+                      aria-controls={panelId}
+                      onClick={() => toggleGroup(group.title)}
+                      className="flex w-full items-center justify-between gap-2 rounded-[6px] px-2 py-1 text-left text-[11px] font-bold uppercase leading-[18px] tracking-[1.1px] text-[#a8e4ec] hover:bg-white/[0.08] cursor-pointer transition-colors"
+                    >
+                      <span className="truncate">{group.title}</span>
+                      <ChevronDown
+                        aria-hidden="true"
                         className={cn(
-                          "flex h-[42px] items-center gap-3 rounded-[8px] pl-[14px] pr-3 text-sm transition-colors",
-                          active
-                            ? "border border-[#8fd9e3]/35 bg-[#77c5cf]/22 font-semibold leading-5 text-white"
-                            : "font-normal leading-[22px] text-white/85 hover:bg-white/10 hover:text-white",
+                          "h-3.5 w-3.5 shrink-0 transition-transform duration-150",
+                          expanded ? "rotate-0" : "-rotate-90",
                         )}
-                      >
-                        <Icon className="h-4.5 w-4.5 shrink-0" aria-hidden="true" />
-                        <span className="flex-1 truncate">{item.label}</span>
-                      </Link>
-                    );
-                  })}
+                      />
+                    </button>
+                  ) : (
+                    <p className="px-2 py-0.5 text-[11px] font-bold uppercase leading-[18px] tracking-[1.1px] text-[#a8e4ec]">
+                      {group.title}
+                    </p>
+                  )}
+
+                  {expanded && (
+                    <div id={panelId} className="flex flex-col gap-1">
+                      {group.items.map((item) => {
+                        const active = isNavItemActive(item, pathname);
+                        const Icon = item.icon;
+                        return (
+                          <Link
+                            key={item.href}
+                            href={item.href}
+                            onClick={onNavigate}
+                            aria-current={active ? "page" : undefined}
+                            className={cn(
+                              "flex h-[42px] items-center gap-3 rounded-[8px] pl-[14px] pr-3 text-sm transition-colors",
+                              active
+                                ? "border border-[#8fd9e3]/35 bg-[#77c5cf]/22 font-semibold leading-5 text-white"
+                                : "font-normal leading-[22px] text-white/85 hover:bg-white/10 hover:text-white",
+                            )}
+                          >
+                            <Icon
+                              className="h-4.5 w-4.5 shrink-0"
+                              aria-hidden="true"
+                            />
+                            <span className="flex-1 truncate">{item.label}</span>
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
-              </div>
-            </React.Fragment>
-          ))}
+              </React.Fragment>
+            );
+          })}
         </nav>
 
         {/* Account block + Sign Out */}
         <div className="flex flex-col gap-3 border-t border-white/[0.18] px-2 pt-4">
-          <div className="flex items-center gap-2.5">
-            <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-white/[0.12] text-xs font-semibold text-white">
-              {initials(displayName)}
-            </div>
-            <div className="flex min-w-0 flex-1 flex-col">
-              <p className="truncate text-sm font-semibold leading-5 text-white">
-                {displayName}
-              </p>
-              <p className="truncate text-xs leading-[18px] text-white/82">
-                {displayRole}
-              </p>
-            </div>
-          </div>
+          {accountProfileHref ? (
+            <Link
+              href={accountProfileHref}
+              onClick={onNavigate}
+              aria-current={isAccountProfileActive ? "page" : undefined}
+              className={cn(
+                "-mx-1.5 rounded-[8px] px-1.5 py-1.5 transition-colors",
+                isAccountProfileActive
+                  ? "bg-[#77c5cf]/22 ring-1 ring-[#8fd9e3]/35"
+                  : "hover:bg-white/10",
+              )}
+            >
+              {accountSummary}
+            </Link>
+          ) : (
+            accountSummary
+          )}
 
           <button
             type="button"
@@ -286,13 +401,21 @@ export function AppSidebar({ portal }: { portal: PortalVariant }) {
   );
 }
 
+export interface PortalShellProps {
+  portal: PortalVariant;
+  children: React.ReactNode;
+  unreadCount?: number;
+  notifications?: PortalNotificationItem[];
+  onMarkAllRead?: () => void;
+}
+
 export function PortalShell({
   portal,
   children,
-}: {
-  portal: PortalVariant;
-  children: React.ReactNode;
-}) {
+  unreadCount,
+  notifications,
+  onMarkAllRead,
+}: PortalShellProps) {
   const pathname = usePathname();
   const [mobileOpenForPath, setMobileOpenForPath] = useState<string | null>(
     null,
@@ -388,6 +511,9 @@ export function PortalShell({
         <AppHeader
           mobileMenuOpen={mobileOpen}
           onToggleMobileMenu={toggleMobileMenu}
+          unreadCount={unreadCount}
+          notifications={notifications}
+          onMarkAllRead={onMarkAllRead}
         />
         <main className="flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
       </div>

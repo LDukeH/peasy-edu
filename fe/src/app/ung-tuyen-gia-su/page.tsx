@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useSyncExternalStore } from "react";
+import React, { useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { CheckCircle2, FileUp, Info } from "lucide-react";
 import {
@@ -8,8 +8,12 @@ import {
   GioiTinh,
   HinhThucDay,
   LoaiHoSoNangLuc,
+  MucDichUpload,
 } from "@/api/generated/model";
-import { useTutorsApply } from "@/api/generated/peasyApi";
+import {
+  useStorageCreateUploadUrl,
+  useTutorsApply,
+} from "@/api/generated/peasyApi";
 import {
   AvailabilityIntervalPicker,
   formatAvailabilitySummary,
@@ -26,17 +30,36 @@ import {
   SelectField,
   TextareaField,
 } from "@/components/ui/field";
+import { extractApiError } from "@/lib/api-error";
 import { ALL_CAP_HOC, CAP_HOC_LABEL, isValidEmail } from "@/lib/auth-labels";
+import {
+  uploadFileToStorage,
+  validateUploadFile,
+} from "@/lib/storage-upload";
 import { useActiveSubjectCatalog } from "@/lib/subject-catalog";
 import { KHU_VUC_SUGGESTIONS } from "@/lib/tutor-helpers";
 import { cn } from "@/lib/utils";
 import { PHONE_ERROR, isValidPhone, normalizePhone } from "@/lib/yeu-cau/data";
+import { isMockingEnabled } from "@/mocks/init";
 
 type Errors = Partial<Record<string, string>>;
+type FileSlotKey = "bangCap" | "chanDung" | "cccdTruoc" | "cccdSau";
 
 export default function UngTuyenGiaSuPage() {
   const applyMutation = useTutorsApply();
+  const createUploadUrlMutation = useStorageCreateUploadUrl();
   const { subjects } = useActiveSubjectCatalog();
+
+  const [files, setFiles] = useState<Record<FileSlotKey, File | null>>({
+    bangCap: null,
+    chanDung: null,
+    cccdTruoc: null,
+    cccdSau: null,
+  });
+  const uploadedPathsRef = useRef<
+    Partial<Record<FileSlotKey, { file: File; path: string }>>
+  >({});
+  const [isUploading, setIsUploading] = useState(false);
 
   const [f, setF] = useState({
     hoTen: "",
@@ -59,10 +82,6 @@ export default function UngTuyenGiaSuPage() {
     selectedCapHoc: [CapHoc.THCS] as CapHoc[],
     lichRanh: [] as KhungGioSlot[],
     thuLaoMongMuon: null as number | null,
-    fileBangCapName: "",
-    fileCccdTruocName: "",
-    fileCccdSauName: "",
-    fileChanDungName: "",
     checkAccurate: false,
     checkVerify: false,
     checkConsent: false,
@@ -95,10 +114,10 @@ export default function UngTuyenGiaSuPage() {
     f.hinhThucDay === HinhThucDay.TAI_NHA || f.hinhThucDay === HinhThucDay.CA_HAI;
 
   const attachedCount = [
-    f.fileBangCapName,
-    f.fileCccdTruocName,
-    f.fileCccdSauName,
-    f.fileChanDungName,
+    files.bangCap,
+    files.cccdTruoc,
+    files.cccdSau,
+    files.chanDung,
   ].filter(Boolean).length;
 
   const validate = (): Errors => {
@@ -128,7 +147,7 @@ export default function UngTuyenGiaSuPage() {
     if (f.lichRanh.length === 0) {
       e.lichRanh = "Thêm ít nhất 1 khung giờ rảnh trong tuần";
     }
-    if (!f.fileBangCapName || !f.fileCccdTruocName || !f.fileCccdSauName || !f.fileChanDungName) {
+    if (!files.bangCap || !files.cccdTruoc || !files.cccdSau || !files.chanDung) {
       e.files = "Đính kèm đủ 4 tệp minh chứng (văn bằng, CCCD 2 mặt và ảnh chân dung)";
     }
     if (!f.checkAccurate || !f.checkVerify || !f.checkConsent) {
@@ -147,19 +166,60 @@ export default function UngTuyenGiaSuPage() {
     const cccdDigits = f.soCccd.replace(/\D/g, "");
     const phoneDigits = normalizePhone(f.soDienThoai);
 
+    const ensureUploaded = async (
+      slot: FileSlotKey,
+      mucDich: MucDichUpload,
+    ): Promise<string> => {
+      const file = files[slot];
+      if (!file) {
+        throw new Error("Thiếu tệp minh chứng bắt buộc.");
+      }
+      const cached = uploadedPathsRef.current[slot];
+      if (cached && cached.file === file) {
+        return cached.path;
+      }
+      const path = await uploadFileToStorage(file, mucDich, (data) =>
+        createUploadUrlMutation.mutateAsync({ data }),
+      );
+      uploadedPathsRef.current[slot] = { file, path };
+      return path;
+    };
+
     try {
+      setIsUploading(true);
+      let cccdTruocPath: string;
+      let cccdSauPath: string;
+      let chanDungPath: string;
+      let bangCapPath: string;
+
+      if (isMockingEnabled) {
+        cccdTruocPath = `ung-tuyen/mock/${files.cccdTruoc!.name}`;
+        cccdSauPath = `ung-tuyen/mock/${files.cccdSau!.name}`;
+        chanDungPath = `ung-tuyen/mock/${files.chanDung!.name}`;
+        bangCapPath = `ung-tuyen/mock/${files.bangCap!.name}`;
+      } else {
+        [cccdTruocPath, cccdSauPath, chanDungPath, bangCapPath] =
+          await Promise.all([
+            ensureUploaded("cccdTruoc", MucDichUpload.CCCD_MAT_TRUOC),
+            ensureUploaded("cccdSau", MucDichUpload.CCCD_MAT_SAU),
+            ensureUploaded("chanDung", MucDichUpload.ANH_CHAN_DUNG),
+            ensureUploaded("bangCap", MucDichUpload.GIAY_TO_NANG_LUC),
+          ]);
+      }
+      setIsUploading(false);
+
       const result = await applyMutation.mutateAsync({
         data: {
           hoTen: f.hoTen.trim(),
           ngaySinh: f.ngaySinh,
           gioiTinh: f.gioiTinh,
           soCccd: cccdDigits,
-          anhCccdMatTruoc: `tutors/pending/${f.fileCccdTruocName}`,
-          anhCccdMatSau: `tutors/pending/${f.fileCccdSauName}`,
+          anhCccdMatTruoc: cccdTruocPath,
+          anhCccdMatSau: cccdSauPath,
           soDienThoai: phoneDigits,
           email: f.email.trim(),
           diaChi: f.diaChi.trim(),
-          anhChanDung: `tutors/pending/${f.fileChanDungName}`,
+          anhChanDung: chanDungPath,
           trinhDo: f.trinhDo,
           truongDaoTao: f.truongDaoTao.trim(),
           chuyenNganh: f.chuyenNganh.trim(),
@@ -183,10 +243,10 @@ export default function UngTuyenGiaSuPage() {
           hoSoNangLuc: [
             {
               loai: LoaiHoSoNangLuc.BANG_TOT_NGHIEP,
-              ten: f.fileBangCapName,
+              ten: files.bangCap!.name,
               noiCap: f.truongDaoTao.trim(),
               ngayCap: todayIso ?? "2024-06-15",
-              tep: `tutors/pending/${f.fileBangCapName}`,
+              tep: bangCapPath,
             },
           ],
           matKhau: f.matKhau,
@@ -194,12 +254,22 @@ export default function UngTuyenGiaSuPage() {
         },
       });
       if (result?.ma) setSubmittedCode(result.ma);
-    } catch {
-      // Demo/offline fallback still acknowledges clean submission
+      setIsSubmitted(true);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch (err) {
+      setIsUploading(false);
+      if (isMockingEnabled) {
+        setIsSubmitted(true);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
+      setSubmitError(
+        extractApiError(
+          err,
+          "Không thể tải tài liệu hoặc gửi hồ sơ. Vui lòng kiểm tra lại và thử lại.",
+        ).message,
+      );
     }
-
-    setIsSubmitted(true);
-    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   return (
@@ -549,7 +619,7 @@ export default function UngTuyenGiaSuPage() {
                       4. Tài liệu minh chứng bắt buộc
                     </h2>
                     <p className="text-xs text-[#52677d]">
-                      Hỗ trợ tệp PDF, JPG hoặc PNG (tối đa 10 MB mỗi tệp)
+                      Văn bằng hỗ trợ PDF, JPG, PNG, WEBP; ảnh chân dung và CCCD hỗ trợ JPG, PNG, WEBP (tối đa 15 MB mỗi tệp)
                     </p>
                   </div>
 
@@ -558,31 +628,35 @@ export default function UngTuyenGiaSuPage() {
                       [
                         {
                           id: "file-bang",
-                          key: "fileBangCapName",
+                          slot: "bangCap" as FileSlotKey,
+                          mucDich: MucDichUpload.GIAY_TO_NANG_LUC,
                           label: "Bằng tốt nghiệp / Thẻ sinh viên *",
-                          accept: ".pdf,.jpg,.jpeg,.png",
+                          accept: ".pdf,.jpg,.jpeg,.png,.webp",
                         },
                         {
                           id: "file-chan-dung",
-                          key: "fileChanDungName",
+                          slot: "chanDung" as FileSlotKey,
+                          mucDich: MucDichUpload.ANH_CHAN_DUNG,
                           label: "Ảnh chân dung rõ mặt *",
-                          accept: ".jpg,.jpeg,.png",
+                          accept: ".jpg,.jpeg,.png,.webp",
                         },
                         {
                           id: "file-cccd-truoc",
-                          key: "fileCccdTruocName",
+                          slot: "cccdTruoc" as FileSlotKey,
+                          mucDich: MucDichUpload.CCCD_MAT_TRUOC,
                           label: "Ảnh CCCD mặt trước *",
-                          accept: ".pdf,.jpg,.jpeg,.png",
+                          accept: ".jpg,.jpeg,.png,.webp",
                         },
                         {
                           id: "file-cccd-sau",
-                          key: "fileCccdSauName",
+                          slot: "cccdSau" as FileSlotKey,
+                          mucDich: MucDichUpload.CCCD_MAT_SAU,
                           label: "Ảnh CCCD mặt sau *",
-                          accept: ".pdf,.jpg,.jpeg,.png",
+                          accept: ".jpg,.jpeg,.png,.webp",
                         },
                       ] as const
                     ).map((item) => {
-                      const chosen = f[item.key];
+                      const chosen = files[item.slot]?.name ?? "";
                       return (
                         <div key={item.id} className="flex flex-col gap-1.5">
                           <label
@@ -611,7 +685,17 @@ export default function UngTuyenGiaSuPage() {
                               className="sr-only"
                               onChange={(e) => {
                                 const file = e.target.files?.[0];
-                                if (file) setField(item.key, file.name);
+                                if (!file) return;
+                                const fileErr = validateUploadFile(file, item.mucDich);
+                                if (fileErr) {
+                                  setErrors((prev) => ({ ...prev, files: fileErr }));
+                                  e.target.value = "";
+                                  return;
+                                }
+                                delete uploadedPathsRef.current[item.slot];
+                                setFiles((prev) => ({ ...prev, [item.slot]: file }));
+                                setErrors((prev) => ({ ...prev, files: undefined }));
+                                setSubmitError("");
                               }}
                             />
                           </label>
@@ -700,9 +784,9 @@ export default function UngTuyenGiaSuPage() {
                     type="submit"
                     size="lg"
                     className="w-full"
-                    isLoading={applyMutation.isPending}
+                    isLoading={isUploading || applyMutation.isPending}
                   >
-                    Gửi hồ sơ ứng tuyển
+                    {isUploading ? "Đang tải tài liệu lên..." : "Gửi hồ sơ ứng tuyển"}
                   </Button>
                 </section>
 

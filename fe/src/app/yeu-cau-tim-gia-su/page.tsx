@@ -3,7 +3,7 @@
 import React, { Suspense, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { AlertCircle, CheckCircle2, Info } from "lucide-react";
+import { AlertCircle, CheckCircle2, Info, Minus, Plus } from "lucide-react";
 import {
   CapHoc,
   HinhThucHoc,
@@ -16,6 +16,7 @@ import {
   slotsToLegacyStrings,
   type KhungGioSlot,
 } from "@/components/common/availability-picker";
+import { ErrorState } from "@/components/common/error-state";
 import { PublicFooter } from "@/components/layout/public-footer";
 import { PublicNavbar } from "@/components/layout/public-navbar";
 import { Button, buttonClasses } from "@/components/ui/button";
@@ -28,6 +29,7 @@ import {
   SelectField,
   TextareaField,
 } from "@/components/ui/field";
+import { MoneyText } from "@/components/ui/money-text";
 import { extractApiError } from "@/lib/api-error";
 import { ALL_CAP_HOC, CAP_HOC_LABEL, isValidEmail } from "@/lib/auth-labels";
 import {
@@ -47,6 +49,34 @@ import {
 } from "@/lib/yeu-cau/store";
 
 const DURATION_PRESETS = [60, 90, 120] as const;
+
+const BUDGET_PRESETS = [200_000, 250_000, 300_000, 400_000] as const;
+const BUDGET_STEP = 50_000;
+
+const KHU_VUC_OPTIONS = [
+  "Quận 1",
+  "Quận 3",
+  "Quận 4",
+  "Quận 5",
+  "Quận 6",
+  "Quận 7",
+  "Quận 8",
+  "Quận 10",
+  "Quận 11",
+  "Quận 12",
+  "Bình Thạnh",
+  "Phú Nhuận",
+  "Tân Bình",
+  "Tân Phú",
+  "Gò Vấp",
+  "Bình Tân",
+  "TP. Thủ Đức",
+  "Huyện Bình Chánh",
+  "Huyện Nhà Bè",
+  "Huyện Hóc Môn",
+  "Huyện Củ Chi",
+  "Khu vực khác",
+] as const;
 
 type Errors = Partial<Record<string, string>>;
 
@@ -126,9 +156,21 @@ function PublicRequestIntakeContent() {
 
   const setField = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => {
     setF((prev) => ({ ...prev, [k]: v }));
-    setErrors((prev) => ({ ...prev, [k]: undefined }));
+    setErrors((prev) => ({
+      ...prev,
+      [k]: undefined,
+      ...(k === "hinhThuc" && v === "ONLINE"
+        ? { khuVuc: undefined, diaChi: undefined }
+        : {}),
+    }));
     if (k === "soDienThoai") setDuplicatePhoneConflict(false);
     setSubmitError("");
+  };
+
+  const stepBudget = (delta: number) => {
+    const current = f.nganSachMoiBuoi ?? 0;
+    const next = Math.max(0, current + delta);
+    setField("nganSachMoiBuoi", next > 0 ? next : null);
   };
 
   const handleCapHocChange = (nextCap: CapHoc) => {
@@ -185,7 +227,7 @@ function PublicRequestIntakeContent() {
     if (!selectedSubject) e.monId = "Chọn môn cần học";
     if (!f.mucTieu.trim()) e.mucTieu = "Nhập mục tiêu học tập cần đạt";
     if (needsAddress) {
-      if (!f.khuVuc.trim()) e.khuVuc = "Nhập quận/khu vực học";
+      if (!f.khuVuc.trim()) e.khuVuc = "Chọn quận/huyện học tại nhà";
       if (!f.diaChi.trim()) e.diaChi = "Nhập địa chỉ cụ thể để ghép gia sư";
     }
     if (f.khungGioSlots.length === 0) {
@@ -369,16 +411,15 @@ function PublicRequestIntakeContent() {
 
   return (
     <div className="mx-auto max-w-[1120px] flex flex-col gap-7">
-      <div className="flex flex-col gap-2">
-        <h1 className="font-display text-2xl sm:text-[32px] sm:leading-[42px] font-semibold text-[#172b4d]">
+      <div className="flex flex-col gap-1.5">
+        <h1 className="font-display text-2xl font-bold leading-8 tracking-tight text-[#172b4d]">
           Đăng ký tìm gia sư
         </h1>
         <p className="text-sm leading-[22px] text-[#52677d]">
-          Gửi yêu cầu kèm tạo tài khoản theo dõi trực tuyến. Nếu bạn đã có tài khoản, vui lòng{" "}
+          Đã có tài khoản?{" "}
           <Link href="/login" className="font-semibold text-[#116f7c] hover:underline">
-            đăng nhập tại đây
+            Đăng nhập
           </Link>
-          .
         </p>
       </div>
 
@@ -629,65 +670,77 @@ function PublicRequestIntakeContent() {
             </div>
           </section>
 
-          {/* Card 3: Hình thức & địa điểm (Ẩn Học nhóm theo OQ-05) */}
+          {/* Card 3: Hình thức & địa điểm (Radio Hình thức học trước; ONLINE ẩn Khu vực + Địa chỉ) */}
           <section className="flex flex-col gap-4 rounded-[12px] border border-[#dce4eb] bg-white p-5 sm:p-6">
             <h2 className="text-base font-semibold text-[#172b4d]">
               3. Hình thức & địa điểm học
             </h2>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {(
-                [
-                  {
-                    key: "TAI_NHA",
-                    title: "Học tại nhà (1 kèm 1)",
-                    desc: "Gia sư dạy trực tiếp tại địa chỉ đăng ký",
-                  },
-                  {
-                    key: "ONLINE",
-                    title: "Học trực tuyến (1 kèm 1)",
-                    desc: "Học từ xa linh hoạt, không cần địa chỉ nhà",
-                  },
-                ] as const
-              ).map((opt) => {
-                const checked = f.hinhThuc === opt.key;
-                return (
-                  <label
-                    key={opt.key}
-                    className={cn(
-                      "flex cursor-pointer items-start gap-3 rounded-[8px] border p-3.5 transition-colors",
-                      checked
-                        ? "border-[#116f7c] bg-[#eef8f9]"
-                        : "border-[#dce4eb] bg-white hover:bg-[#f5f8fa]",
-                    )}
-                  >
-                    <input
-                      type="radio"
-                      name="public-mode"
-                      checked={checked}
-                      onChange={() => setField("hinhThuc", opt.key)}
-                      className="mt-0.5 size-4 accent-[#116f7c]"
-                    />
-                    <span className="flex flex-col gap-0.5">
-                      <span className="text-sm font-semibold text-[#172b4d]">
-                        {opt.title}
+            <fieldset className="flex flex-col gap-2">
+              <legend className="mb-1 text-[13px] font-medium leading-[18px] text-[#33465c]">
+                Hình thức học * (1 kèm 1)
+              </legend>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {(
+                  [
+                    {
+                      key: "TAI_NHA",
+                      title: "Tại nhà",
+                      desc: "Gia sư dạy trực tiếp tại địa chỉ đăng ký",
+                    },
+                    {
+                      key: "ONLINE",
+                      title: "Trực tuyến",
+                      desc: "Học từ xa linh hoạt, không cần địa chỉ nhà",
+                    },
+                  ] as const
+                ).map((opt) => {
+                  const checked = f.hinhThuc === opt.key;
+                  return (
+                    <label
+                      key={opt.key}
+                      className={cn(
+                        "flex cursor-pointer items-start gap-3 rounded-[8px] border p-3.5 transition-colors",
+                        checked
+                          ? "border-[#116f7c] bg-[#eef8f9]"
+                          : "border-[#dce4eb] bg-white hover:bg-[#f5f8fa]",
+                      )}
+                    >
+                      <input
+                        type="radio"
+                        name="public-mode"
+                        checked={checked}
+                        onChange={() => setField("hinhThuc", opt.key)}
+                        className="mt-0.5 size-4 accent-[#116f7c]"
+                      />
+                      <span className="flex flex-col gap-0.5">
+                        <span className="text-sm font-semibold text-[#172b4d]">
+                          {opt.title}
+                        </span>
+                        <span className="text-xs text-[#52677d]">{opt.desc}</span>
                       </span>
-                      <span className="text-xs text-[#52677d]">{opt.desc}</span>
-                    </span>
-                  </label>
-                );
-              })}
-            </div>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
 
             {needsAddress && (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-[220px_1fr]">
-                <Field
-                  label="Quận / Khu vực *"
-                  placeholder="Ví dụ: Phú Nhuận"
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-[240px_1fr]">
+                <SelectField
+                  variant="auth"
+                  label="Quận / Huyện *"
                   value={f.khuVuc}
                   onChange={(e) => setField("khuVuc", e.target.value)}
                   error={errors.khuVuc}
-                />
+                >
+                  <option value="">Chọn quận / huyện</option>
+                  {KHU_VUC_OPTIONS.map((q) => (
+                    <option key={q} value={q}>
+                      {q}
+                    </option>
+                  ))}
+                </SelectField>
                 <Field
                   label="Địa chỉ học cụ thể *"
                   placeholder="Số nhà, tên đường, phường/xã"
@@ -720,41 +773,49 @@ function PublicRequestIntakeContent() {
                 <span className="text-[13px] font-medium leading-[18px] text-[#33465c]">
                   Thời lượng mỗi buổi *
                 </span>
-                <div className="flex flex-wrap items-center gap-2">
-                  {DURATION_PRESETS.map((mins) => {
-                    const active =
-                      f.durationMode === "preset" && f.thoiLuongPhut === mins;
-                    return (
-                      <button
-                        key={mins}
-                        type="button"
-                        onClick={() => {
-                          setField("durationMode", "preset");
-                          setField("thoiLuongPhut", mins);
-                        }}
-                        className={cn(
-                          "h-[42px] rounded-[8px] px-3.5 text-sm font-semibold tabular-nums transition-colors cursor-pointer",
-                          active
-                            ? "bg-[#116f7c] text-white"
-                            : "border border-[#bac7d6] bg-white text-[#33465c] hover:bg-[#f5f8fa]",
-                        )}
-                      >
-                        {mins} phút
-                      </button>
-                    );
-                  })}
-                  <button
-                    type="button"
-                    onClick={() => setField("durationMode", "custom")}
-                    className={cn(
-                      "h-[42px] rounded-[8px] px-3.5 text-sm font-semibold transition-colors cursor-pointer",
-                      f.durationMode === "custom"
-                        ? "bg-[#116f7c] text-white"
-                        : "border border-[#bac7d6] bg-white text-[#33465c] hover:bg-[#f5f8fa]",
-                    )}
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <div
+                    role="group"
+                    aria-label="Chọn thời lượng mỗi buổi"
+                    className="inline-flex flex-wrap items-center rounded-[8px] border border-[#dce4eb] bg-[#f5f8fa] p-1 gap-1"
                   >
-                    Khác
-                  </button>
+                    {DURATION_PRESETS.map((mins) => {
+                      const active =
+                        f.durationMode === "preset" && f.thoiLuongPhut === mins;
+                      return (
+                        <button
+                          key={mins}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => {
+                            setField("durationMode", "preset");
+                            setField("thoiLuongPhut", mins);
+                          }}
+                          className={cn(
+                            "h-8 rounded-[6px] px-3 text-sm font-semibold tabular-nums transition-colors cursor-pointer",
+                            active
+                              ? "bg-[#116f7c] text-white shadow-xs"
+                              : "text-[#33465c] hover:bg-white/80 hover:text-[#172b4d]",
+                          )}
+                        >
+                          {mins} phút
+                        </button>
+                      );
+                    })}
+                    <button
+                      type="button"
+                      aria-pressed={f.durationMode === "custom"}
+                      onClick={() => setField("durationMode", "custom")}
+                      className={cn(
+                        "h-8 rounded-[6px] px-3 text-sm font-semibold transition-colors cursor-pointer",
+                        f.durationMode === "custom"
+                          ? "bg-[#116f7c] text-white shadow-xs"
+                          : "text-[#33465c] hover:bg-white/80 hover:text-[#172b4d]",
+                      )}
+                    >
+                      Khác
+                    </button>
+                  </div>
                   {f.durationMode === "custom" && (
                     <div className="w-36">
                       <NumberStepperField
@@ -781,12 +842,70 @@ function PublicRequestIntakeContent() {
             />
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <CurrencyField
-                label="Ngân sách dự kiến / buổi (không bắt buộc)"
-                value={f.nganSachMoiBuoi}
-                onChange={(val) => setField("nganSachMoiBuoi", val)}
-                suffix="₫ / buổi"
-              />
+              <div className="flex flex-col gap-2">
+                <div className="flex items-end gap-1.5">
+                  <Button
+                    variant="secondary"
+                    size="icon"
+                    onClick={() => stepBudget(-BUDGET_STEP)}
+                    disabled={!f.nganSachMoiBuoi || f.nganSachMoiBuoi <= 0}
+                    aria-label="Giảm ngân sách 50.000 ₫"
+                    className="h-[42px] w-10 shrink-0"
+                  >
+                    <Minus className="h-4 w-4" aria-hidden="true" />
+                  </Button>
+                  <CurrencyField
+                    label="Ngân sách dự kiến / buổi (không bắt buộc)"
+                    value={f.nganSachMoiBuoi}
+                    onChange={(val) => setField("nganSachMoiBuoi", val)}
+                    suffix="₫ / buổi"
+                    className="flex-1"
+                  />
+                  <Button
+                    variant="secondary"
+                    size="icon"
+                    onClick={() => stepBudget(BUDGET_STEP)}
+                    aria-label="Tăng ngân sách 50.000 ₫"
+                    className="h-[42px] w-10 shrink-0"
+                  >
+                    <Plus className="h-4 w-4" aria-hidden="true" />
+                  </Button>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {BUDGET_PRESETS.map((amount) => {
+                    const active = f.nganSachMoiBuoi === amount;
+                    return (
+                      <button
+                        key={amount}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setField("nganSachMoiBuoi", amount)}
+                        className={cn(
+                          "rounded-full border px-2.5 py-1 text-xs font-semibold tabular-nums transition-colors cursor-pointer",
+                          active
+                            ? "border-[#116f7c] bg-[#ddf2f4] text-[#116f7c]"
+                            : "border-[#dce4eb] bg-[#f5f8fa] text-[#33465c] hover:bg-[#eaf0f5]",
+                        )}
+                      >
+                        {amount.toLocaleString("vi-VN")} ₫
+                      </button>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    aria-pressed={f.nganSachMoiBuoi === null}
+                    onClick={() => setField("nganSachMoiBuoi", null)}
+                    className={cn(
+                      "rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer",
+                      f.nganSachMoiBuoi === null
+                        ? "border-[#116f7c] bg-[#ddf2f4] text-[#116f7c]"
+                        : "border-[#dce4eb] bg-[#f5f8fa] text-[#33465c] hover:bg-[#eaf0f5]",
+                    )}
+                  >
+                    Thỏa thuận
+                  </button>
+                </div>
+              </div>
               <DateField
                 label="Ngày muốn bắt đầu (không bắt buộc)"
                 min={todayIso}
@@ -816,12 +935,7 @@ function PublicRequestIntakeContent() {
             )}
 
             {submitError && (
-              <p
-                role="alert"
-                className="rounded-[8px] border border-[#c93b3b]/30 bg-[#fdeeee] px-3.5 py-2.5 text-xs font-medium text-[#9f2424]"
-              >
-                {submitError}
-              </p>
+              <ErrorState variant="inline" message={submitError} />
             )}
 
             <div className="flex flex-wrap items-center gap-3">
@@ -879,10 +993,17 @@ function PublicRequestIntakeContent() {
               </div>
               <div className="flex justify-between gap-3 border-b border-[#e3e8f0] pb-2.5">
                 <dt className="text-[#52677d]">Ngân sách dự kiến</dt>
-                <dd className="text-right font-semibold tabular-nums text-[#172b4d]">
-                  {f.nganSachMoiBuoi
-                    ? `${f.nganSachMoiBuoi.toLocaleString("vi-VN")} ₫ / buổi`
-                    : "Thỏa thuận"}
+                <dd className="text-right font-semibold text-[#172b4d]">
+                  {f.nganSachMoiBuoi ? (
+                    <MoneyText
+                      amount={f.nganSachMoiBuoi}
+                      size="sm"
+                      tone="primary"
+                      suffix="/ buổi"
+                    />
+                  ) : (
+                    "Thỏa thuận"
+                  )}
                 </dd>
               </div>
               <div className="flex justify-between gap-3">

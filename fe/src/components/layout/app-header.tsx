@@ -7,10 +7,28 @@ import { Bell, Eye, Menu, X } from "lucide-react";
 import { VaiTro } from "@/api/generated/model";
 import { Badge } from "@/components/ui/badge";
 import { useAuthSession } from "@/hooks/use-auth-session";
+import { cn } from "@/lib/utils";
 
 export interface BreadcrumbItem {
   label: string;
   href?: string;
+}
+
+export interface PortalNotificationItem {
+  id: string;
+  title: string;
+  description?: string;
+  time?: string;
+  unread?: boolean;
+  href?: string;
+}
+
+export interface AppHeaderProps {
+  mobileMenuOpen: boolean;
+  onToggleMobileMenu: () => void;
+  unreadCount?: number;
+  notifications?: PortalNotificationItem[];
+  onMarkAllRead?: () => void;
 }
 
 function buildBreadcrumbs(pathname: string): BreadcrumbItem[] {
@@ -117,6 +135,13 @@ function buildBreadcrumbs(pathname: string): BreadcrumbItem[] {
       { label: "Lớp học" },
     ];
   }
+  if (pathname.startsWith("/dieu-phoi/lich-hoc/trung-lich")) {
+    return [
+      { label: "Điều phối", href: "/dieu-phoi" },
+      { label: "Lịch học", href: "/dieu-phoi/lich-hoc" },
+      { label: "Xử lý trùng lịch" },
+    ];
+  }
   if (pathname === "/dieu-phoi/lich-hoc" || pathname.startsWith("/dieu-phoi/lich-hoc/")) {
     return [
       { label: "Điều phối", href: "/dieu-phoi" },
@@ -134,6 +159,19 @@ function buildBreadcrumbs(pathname: string): BreadcrumbItem[] {
   }
 
   // Family portal
+  if (pathname === "/gia-dinh/ho-so/hoc-vien" || pathname.startsWith("/gia-dinh/ho-so/hoc-vien/")) {
+    return [
+      { label: "Gia đình", href: "/gia-dinh/yeu-cau" },
+      { label: "Hồ sơ cá nhân", href: "/gia-dinh/ho-so" },
+      { label: "Hồ sơ học viên" },
+    ];
+  }
+  if (pathname === "/gia-dinh/ho-so" || pathname.startsWith("/gia-dinh/ho-so/")) {
+    return [
+      { label: "Gia đình", href: "/gia-dinh/yeu-cau" },
+      { label: "Hồ sơ cá nhân" },
+    ];
+  }
   if (pathname === "/gia-dinh/tim-gia-su" || pathname.startsWith("/gia-dinh/tim-gia-su/")) {
     return [
       { label: "Gia đình", href: "/gia-dinh/yeu-cau" },
@@ -159,7 +197,7 @@ function buildBreadcrumbs(pathname: string): BreadcrumbItem[] {
   if (pathname === "/gia-dinh/bao-nghi" || pathname.startsWith("/gia-dinh/bao-nghi/")) {
     return [
       { label: "Gia đình", href: "/gia-dinh/yeu-cau" },
-      { label: "Lịch và báo nghỉ" },
+      { label: "Lịch & báo nghỉ" },
     ];
   }
   if (pathname === "/gia-dinh/chon-gia-su" || pathname.startsWith("/gia-dinh/chon-gia-su/")) {
@@ -203,7 +241,7 @@ function buildBreadcrumbs(pathname: string): BreadcrumbItem[] {
     return [{ label: "Tài chính", href: "/admin/tai-chinh/tong-quan" }, { label: "Tổng quan" }];
   }
   if (pathname.startsWith("/admin/tai-chinh/bao-cao")) {
-    return [{ label: "Tài chính", href: "/admin/tai-chinh/tong-quan" }, { label: "Báo cáo" }];
+    return [{ label: "Tài chính", href: "/admin/tai-chinh/tong-quan" }, { label: "Báo cáo trung tâm" }];
   }
   if (pathname.startsWith("/admin/tai-chinh/cong-no")) {
     return [{ label: "Tài chính", href: "/admin/tai-chinh/tong-quan" }, { label: "Công nợ phụ huynh" }];
@@ -220,6 +258,12 @@ function buildBreadcrumbs(pathname: string): BreadcrumbItem[] {
   }
   if (pathname.startsWith("/admin/tai-chinh/thu-lao")) {
     return [{ label: "Tài chính", href: "/admin/tai-chinh/tong-quan" }, { label: "Thù lao gia sư" }];
+  }
+  if (pathname.startsWith("/admin/khieu-nai")) {
+    return [
+      { label: "Giám sát vận hành", href: "/dieu-phoi/yeu-cau" },
+      { label: "Khiếu nại & hỗ trợ" },
+    ];
   }
   if (pathname.startsWith("/admin/accounts")) {
     return [{ label: "Quản trị hệ thống" }, { label: "Tài khoản" }];
@@ -238,6 +282,9 @@ function buildBreadcrumbs(pathname: string): BreadcrumbItem[] {
   }
 
   // Tutor portal
+  if (pathname.startsWith("/gia-su/danh-gia")) {
+    return [{ label: "Cổng gia sư", href: "/gia-su" }, { label: "Đánh giá về tôi" }];
+  }
   if (pathname.startsWith("/gia-su/nhan-thu-lao")) {
     return [{ label: "Cổng gia sư", href: "/gia-su" }, { label: "Nhận thù lao" }];
   }
@@ -292,10 +339,10 @@ function buildBreadcrumbs(pathname: string): BreadcrumbItem[] {
 export function AppHeader({
   mobileMenuOpen,
   onToggleMobileMenu,
-}: {
-  mobileMenuOpen: boolean;
-  onToggleMobileMenu: () => void;
-}) {
+  unreadCount,
+  notifications = [],
+  onMarkAllRead,
+}: AppHeaderProps) {
   const pathname = usePathname();
   const { user } = useAuthSession();
   const [notifOpen, setNotifOpen] = useState(false);
@@ -304,6 +351,10 @@ export function AppHeader({
   const crumbs = buildBreadcrumbs(pathname);
   const isManagerReadOnlyOnOps =
     user?.vaiTro === VaiTro.QUAN_LY && pathname.startsWith("/dieu-phoi");
+
+  const resolvedUnreadCount =
+    unreadCount ?? notifications.filter((item) => item.unread).length;
+  const badgeText = resolvedUnreadCount > 99 ? "99+" : String(resolvedUnreadCount);
 
   useEffect(() => {
     if (!notifOpen) return;
@@ -324,14 +375,14 @@ export function AppHeader({
   }, [notifOpen]);
 
   return (
-    <header className="sticky top-0 z-30 flex print:hidden h-[64px] lg:h-[72px] shrink-0 items-center justify-between gap-3 border-b border-[#dce4eb] bg-white px-4 sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-30 flex h-[64px] shrink-0 items-center justify-between gap-3 border-b border-[#dce4eb] bg-white px-4 sm:px-6 lg:px-8 print:hidden">
       <div className="flex min-w-0 items-center gap-3">
         <button
           type="button"
           onClick={onToggleMobileMenu}
           aria-expanded={mobileMenuOpen}
           aria-label={mobileMenuOpen ? "Đóng menu điều hướng" : "Mở menu điều hướng"}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] border border-[#dce4eb] bg-white text-[#172b4d] hover:bg-[#f5f8fa] lg:hidden cursor-pointer"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] border border-[#dce4eb] bg-white text-[#172b4d] hover:bg-[#f5f8fa] lg:hidden cursor-pointer transition-colors"
         >
           {mobileMenuOpen ? (
             <X className="h-5 w-5" aria-hidden="true" />
@@ -341,13 +392,19 @@ export function AppHeader({
         </button>
 
         <nav aria-label="Breadcrumb" className="min-w-0">
-          <ol className="flex flex-wrap items-center gap-1.5 text-[13px] leading-[18px]">
+          <ol className="flex flex-wrap items-center gap-2 text-sm leading-[22px]">
             {crumbs.map((item, idx) => {
               const isLast = idx === crumbs.length - 1;
               return (
-                <li key={`${item.label}-${idx}`} className="flex items-center gap-1.5 min-w-0">
+                <li
+                  key={`${item.label}-${idx}`}
+                  className="flex min-w-0 items-center gap-2"
+                >
                   {idx > 0 && (
-                    <span aria-hidden="true" className="text-[#8594a8] select-none">
+                    <span
+                      aria-hidden="true"
+                      className="text-[#bac7d6] select-none"
+                    >
                       /
                     </span>
                   )}
@@ -356,8 +413,8 @@ export function AppHeader({
                       aria-current={isLast ? "page" : undefined}
                       className={
                         isLast
-                          ? "truncate font-semibold text-[#172b4d]"
-                          : "truncate font-medium text-[#52677d]"
+                          ? "truncate font-semibold leading-5 text-[#172b4d]"
+                          : "truncate font-normal text-[#52677d]"
                       }
                     >
                       {item.label}
@@ -365,7 +422,7 @@ export function AppHeader({
                   ) : (
                     <Link
                       href={item.href}
-                      className="truncate font-medium text-[#52677d] hover:text-[#116f7c] hover:underline underline-offset-4 transition-colors"
+                      className="truncate font-normal text-[#52677d] hover:text-[#116f7c] hover:underline underline-offset-4 transition-colors"
                     >
                       {item.label}
                     </Link>
@@ -390,33 +447,125 @@ export function AppHeader({
             type="button"
             aria-haspopup="dialog"
             aria-expanded={notifOpen}
-            aria-label="Thông báo"
+            aria-label={
+              resolvedUnreadCount > 0
+                ? `Thông báo (${resolvedUnreadCount} chưa đọc)`
+                : "Thông báo"
+            }
             onClick={() => setNotifOpen((v) => !v)}
-            className="flex h-9 items-center gap-2 rounded-[8px] border border-[#dce4eb] bg-white px-3 text-xs font-medium text-[#33465c] hover:bg-[#f5f8fa] cursor-pointer transition-colors"
+            className="relative flex size-10 items-center justify-center rounded-[8px] border border-[#dce4eb] bg-[#f5f8fa] text-[#33465c] hover:bg-[#eaf0f5] cursor-pointer transition-colors"
           >
-            <Bell className="h-4 w-4 text-[#52677d]" aria-hidden="true" />
-            <span className="hidden sm:inline">Thông báo</span>
+            <Bell className="h-5 w-5" aria-hidden="true" />
+            {resolvedUnreadCount > 0 && (
+              <span
+                aria-hidden="true"
+                className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-white bg-[#c93b3b] px-1 text-[10px] font-bold leading-none text-white tabular-nums"
+              >
+                {badgeText}
+              </span>
+            )}
           </button>
 
           {notifOpen && (
             <div
               role="dialog"
               aria-label="Thông báo"
-              className="absolute right-0 mt-2 w-[300px] rounded-[12px] border border-[#dce4eb] bg-white p-4 shadow-md z-50 flex flex-col gap-2"
+              className="absolute right-0 z-50 mt-2 flex w-[340px] max-w-[calc(100vw-32px)] flex-col overflow-hidden rounded-[12px] border border-[#dce4eb] bg-white shadow-lg"
             >
-              <div className="flex items-center justify-between">
-                <p className="text-sm font-semibold text-[#172b4d]">Thông báo</p>
-                <button
-                  type="button"
-                  onClick={() => setNotifOpen(false)}
-                  className="text-xs font-medium text-[#52677d] hover:text-[#172b4d] cursor-pointer"
-                >
-                  Đóng
-                </button>
+              <div className="flex items-center justify-between gap-2 border-b border-[#dce4eb] px-4 py-3">
+                <div className="flex items-center gap-2">
+                  <p className="text-sm font-semibold text-[#172b4d]">
+                    Thông báo
+                  </p>
+                  {resolvedUnreadCount > 0 && (
+                    <span className="rounded-full bg-[#fdeeee] px-2 py-0.5 text-[11px] font-semibold text-[#9f2424] tabular-nums">
+                      {resolvedUnreadCount} mới
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  {resolvedUnreadCount > 0 && onMarkAllRead && (
+                    <button
+                      type="button"
+                      onClick={onMarkAllRead}
+                      className="text-xs font-semibold text-[#116f7c] hover:underline cursor-pointer"
+                    >
+                      Đánh dấu đã đọc
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setNotifOpen(false)}
+                    aria-label="Đóng thông báo"
+                    className="flex h-7 w-7 items-center justify-center rounded-[6px] text-[#52677d] hover:bg-[#f5f8fa] hover:text-[#172b4d] cursor-pointer transition-colors"
+                  >
+                    <X className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
               </div>
-              <p className="py-3 text-xs leading-[18px] text-[#52677d]">
-                Chưa có thông báo mới cho tài khoản của bạn.
-              </p>
+
+              {notifications.length > 0 ? (
+                <ul className="max-h-[320px] divide-y divide-[#e3e8f0] overflow-y-auto">
+                  {notifications.map((item) => {
+                    const body = (
+                      <div
+                        className={cn(
+                          "flex items-start gap-2.5 px-4 py-3 transition-colors hover:bg-[#f5f8fa]",
+                          item.unread && "bg-[#eef8f9]/60",
+                        )}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            "mt-1.5 h-2 w-2 shrink-0 rounded-full",
+                            item.unread ? "bg-[#116f7c]" : "bg-transparent",
+                          )}
+                        />
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[13px] font-semibold leading-[18px] text-[#172b4d]">
+                            {item.title}
+                          </p>
+                          {item.description && (
+                            <p className="mt-0.5 text-xs leading-[18px] text-[#52677d]">
+                              {item.description}
+                            </p>
+                          )}
+                          {item.time && (
+                            <p className="mt-1 text-[11px] text-[#52677d] tabular-nums">
+                              {item.time}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    );
+
+                    return (
+                      <li key={item.id}>
+                        {item.href ? (
+                          <Link
+                            href={item.href}
+                            onClick={() => setNotifOpen(false)}
+                            className="block"
+                          >
+                            {body}
+                          </Link>
+                        ) : (
+                          body
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <div className="flex flex-col items-center justify-center gap-2 px-5 py-8 text-center">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#eaf0f5] text-[#52677d]">
+                    <Bell className="h-5 w-5" aria-hidden="true" />
+                  </div>
+                  <p className="text-xs font-medium leading-[18px] text-[#52677d]">
+                    Chưa có thông báo mới.
+                  </p>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -424,3 +573,5 @@ export function AppHeader({
     </header>
   );
 }
+
+export const PortalTopbar = AppHeader;
