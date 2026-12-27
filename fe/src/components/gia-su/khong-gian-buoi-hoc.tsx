@@ -3,25 +3,36 @@
 import React, { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { Check, FileText, Trash2, Upload } from "lucide-react";
 import { useSessionsRecordAttendance } from "@/api/generated/peasyApi";
-import { HinhThucHoc, TrangThaiDiemDanh, TrangThaiXacNhanBuoiHoc } from "@/api/generated/model";
+import {
+  HinhThucHoc,
+  TrangThaiBuoiHoc,
+  TrangThaiDiemDanh,
+  TrangThaiXacNhanBuoiHoc,
+} from "@/api/generated/model";
 import { useAuthSession } from "@/hooks/use-auth-session";
 import { isMockingEnabled } from "@/mocks/init";
+import { LoadingSkeleton } from "@/components/common/loading-skeleton";
 import { Button } from "@/components/ui/button";
+import { Notice } from "@/components/ui/notice";
+import { getApiErrorInfo } from "@/lib/matching-helpers";
 import { cn } from "@/lib/utils";
+import {
+  invalidateSessionRelatedQueries,
+  useBuoiHocApiDetail,
+  useBuoiHocApiList,
+  type BuoiHocApiRecord,
+} from "@/lib/buoi-hoc/api";
 import {
   DUNG_LUONG_HOC_LIEU_TOI_DA_MB,
   TRANG_THAI_XAC_NHAN_LABEL,
-  type BuoiHocMockRecord,
   type TepHocLieu,
 } from "@/lib/buoi-hoc/data";
 import {
   guiBaoCaoBuoiChoGiaDinh,
-  isSessionsEndpointUnimplemented,
   luuNhapBaoCaoBuoi,
-  useBuoiHocList,
-  useBuoiHocStoreReady,
 } from "@/lib/buoi-hoc/store";
 
 const DIEM_DANH_OPTIONS: Array<{ value: TrangThaiDiemDanh; label: string }> = [
@@ -31,39 +42,63 @@ const DIEM_DANH_OPTIONS: Array<{ value: TrangThaiDiemDanh; label: string }> = [
 ];
 
 export function KhongGianBuoiHocWorkspace() {
-  const ready = useBuoiHocStoreReady();
   const searchParams = useSearchParams();
   const maParam = searchParams.get("ma") ?? "";
-  const allSessions = useBuoiHocList();
+  const idParam = Number(searchParams.get("id"));
+  const { sessions: allSessions, ready, error: listError } = useBuoiHocApiList();
 
-  // Lọc các buổi của gia sư Nguyễn Minh Anh (GS00018) đã hoặc đang diễn ra để mở không gian buổi học
-  const tutorSessions = useMemo(
-    () =>
-      allSessions.filter(
+  const tutorSessions = useMemo(() => {
+    if (isMockingEnabled) {
+      return allSessions.filter(
         (b) =>
           b.giaSuMa === "GS00018" &&
           (b.ma === "BH000207" || b.ma === "BH000208" || b.trangThaiBaoCao !== "CHUA_LUU"),
-      ),
-    [allSessions],
-  );
+      );
+    }
+    return [...allSessions].sort((a, b) =>
+      b.thoiGianBatDauIso.localeCompare(a.thoiGianBatDauIso),
+    );
+  }, [allSessions]);
 
-  const selectedSession = useMemo(() => {
+  const selectedSummary = useMemo(() => {
     if (maParam) {
       const matched = allSessions.find((b) => b.ma.toUpperCase() === maParam.toUpperCase());
       if (matched) return matched;
     }
-    return tutorSessions.find((b) => b.ma === "BH000207") ?? tutorSessions[0] ?? allSessions[0];
-  }, [allSessions, tutorSessions, maParam]);
+    if (Number.isFinite(idParam) && idParam > 0) {
+      const matched = allSessions.find((b) => b.id === idParam);
+      if (matched) return matched;
+    }
+    if (isMockingEnabled) {
+      return tutorSessions.find((b) => b.ma === "BH000207") ?? tutorSessions[0] ?? allSessions[0] ?? null;
+    }
+    const active = tutorSessions.find(
+      (b) =>
+        b.trangThaiBuoi === TrangThaiBuoiHoc.CHO_XAC_NHAN ||
+        b.trangThaiBuoi === TrangThaiBuoiHoc.CHUA_DIEN_RA ||
+        b.trangThaiBuoi === TrangThaiBuoiHoc.DA_DIEN_RA,
+    );
+    return active ?? tutorSessions[0] ?? null;
+  }, [allSessions, tutorSessions, maParam, idParam]);
+
+  const { session: selectedSession, isLoading: isDetailLoading } =
+    useBuoiHocApiDetail(selectedSummary);
 
   if (!ready) {
+    return <LoadingSkeleton variant="detail" />;
+  }
+
+  if (listError) {
     return (
-      <div className="mx-auto max-w-[1180px] rounded-[12px] border border-[#dce4eb] bg-white p-8 text-sm text-[#52677d]">
-        Đang tải không gian buổi học...
+      <div className="mx-auto max-w-[720px]">
+        <Notice tone="error" title="Không tải được danh sách buổi học">
+          {getApiErrorInfo(listError).message}
+        </Notice>
       </div>
     );
   }
 
-  if (!selectedSession) {
+  if (!selectedSummary) {
     return (
       <div className="mx-auto max-w-[640px] rounded-[12px] border border-[#dce4eb] bg-white p-8 text-center">
         <h1 className="text-lg font-semibold text-[#172b4d]">Chưa có buổi học nào cần cập nhật</h1>
@@ -80,7 +115,7 @@ export function KhongGianBuoiHocWorkspace() {
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="font-medium text-[#52677d]">Chọn buổi học:</span>
           {tutorSessions.map((b) => {
-            const active = b.id === selectedSession.id;
+            const active = b.id === selectedSummary.id;
             return (
               <Link
                 key={b.id}
@@ -99,12 +134,19 @@ export function KhongGianBuoiHocWorkspace() {
         </div>
       )}
 
-      <SessionEditorForm key={selectedSession.id} session={selectedSession} />
+      {!isMockingEnabled && isDetailLoading ? (
+        <LoadingSkeleton variant="detail" />
+      ) : (
+        selectedSession && (
+          <SessionEditorForm key={selectedSession.id} session={selectedSession} />
+        )
+      )}
     </div>
   );
 }
 
-function SessionEditorForm({ session }: { session: BuoiHocMockRecord }) {
+function SessionEditorForm({ session }: { session: BuoiHocApiRecord }) {
+  const queryClient = useQueryClient();
   const { user } = useAuthSession();
   const tutorName = user?.hoTen ?? session.giaSuTen;
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -122,19 +164,27 @@ function SessionEditorForm({ session }: { session: BuoiHocMockRecord }) {
   const [hanHoanThanh, setHanHoanThanh] = useState(session.hanHoanThanhBaiTap);
   const [hocLieu, setHocLieu] = useState<TepHocLieu[]>(session.hocLieu);
 
-  // Mặc định trên Buổi 7 (khi đang ở trạng thái nháp và mục tiêu trống) hiển thị nhắc trường bắt buộc đúng theo Figma
+  // Chỉ hiện cảnh báo mẫu sẵn ở chế độ mock Figma
   const [attemptedSubmit, setAttemptedSubmit] = useState(
-    session.trangThaiBaoCao === "NHAP" && !session.mucTieuBuoiHoc.trim(),
+    isMockingEnabled && session.trangThaiBaoCao === "NHAP" && !session.mucTieuBuoiHoc.trim(),
   );
   const [fileError, setFileError] = useState("");
-  const [apiNotice, setApiNotice] = useState("");
+  const [apiError, setApiError] = useState<string | null>(null);
   const [justSubmitted, setJustSubmitted] = useState(false);
 
-  // Theo contract W4-C1: Khi đã khóa tài chính thì không được sửa; hoặc khi đã gửi và PH đã xác nhận
-  const isLocked =
-    session.daKhoaTaiChinh ||
-    (session.trangThaiBaoCao === "DA_GUI" &&
-      session.trangThaiXacNhan === TrangThaiXacNhanBuoiHoc.DA_XAC_NHAN);
+  // Theo contract W4-C1: khóa khi đã khóa tài chính, buổi nghỉ/hủy, hoặc đã có XacNhanBuoiHoc rời CHUA_XAC_NHAN
+  const isLocked = isMockingEnabled
+    ? session.daKhoaTaiChinh ||
+      (session.trangThaiBaoCao === "DA_GUI" &&
+        session.trangThaiXacNhan === TrangThaiXacNhanBuoiHoc.DA_XAC_NHAN)
+    : session.daKhoaTaiChinh ||
+      session.trangThaiBuoi === TrangThaiBuoiHoc.NGHI_CO_PHEP ||
+      session.trangThaiBuoi === TrangThaiBuoiHoc.NGHI_KHONG_PHEP ||
+      session.trangThaiBuoi === TrangThaiBuoiHoc.HUY ||
+      (session.trangThaiBuoi === TrangThaiBuoiHoc.DA_DIEN_RA &&
+        session.confirmations.some(
+          (c) => c.trangThai !== TrangThaiXacNhanBuoiHoc.CHUA_XAC_NHAN,
+        ));
 
   const missingFields: string[] = [];
   if (!mucTieu.trim()) missingFields.push("Mục tiêu buổi học *");
@@ -193,7 +243,7 @@ function SessionEditorForm({ session }: { session: BuoiHocMockRecord }) {
   const handleSubmitReport = async () => {
     if (isLocked) return;
     setAttemptedSubmit(true);
-    setApiNotice("");
+    setApiError(null);
     if (missingFields.length > 0) return;
 
     const payload = {
@@ -209,6 +259,10 @@ function SessionEditorForm({ session }: { session: BuoiHocMockRecord }) {
     };
 
     if (!isMockingEnabled) {
+      if (session.students.length === 0) {
+        setApiError("Chưa tải được danh sách học viên ghi danh của lớp này.");
+        return;
+      }
       try {
         const gopNoiDung = `[Mục tiêu] ${mucTieu.trim()}\n${noiDung.trim()}`.slice(0, 2000);
         const gopNhanXet = keHoachTiep.trim()
@@ -226,21 +280,22 @@ function SessionEditorForm({ session }: { session: BuoiHocMockRecord }) {
             noiDungDaDay: gopNoiDung,
             baiTap: gopBaiTap,
             nhanXet: gopNhanXet,
-            diemDanh: [
-              {
-                hocVienId: session.hocVienId,
-                trangThai: diemDanh,
-                ghiChu: thoiGianThucTe.trim() || null,
-              },
-            ],
+            diemDanh: session.students.map((st, idx) => ({
+              hocVienId: st.hocVienId,
+              trangThai: idx === 0 ? diemDanh : st.trangThai,
+              ghiChu: idx === 0 ? thoiGianThucTe.trim() || null : st.ghiChu.trim() || null,
+            })),
           },
         });
+        await invalidateSessionRelatedQueries(queryClient, {
+          sessionId: session.id,
+          classId: session.lopId,
+        });
+        setJustSubmitted(true);
       } catch (err) {
-        if (!isSessionsEndpointUnimplemented(err)) {
-          // Khi chạy local không có BE hoặc chưa đăng nhập session thật, vẫn lưu đồng bộ vào store demo và báo nhẹ
-          setApiNotice("Đã lưu báo cáo trên dữ liệu trình duyệt (chế độ kiểm thử giao diện).");
-        }
+        setApiError(getApiErrorInfo(err).message);
       }
+      return;
     }
 
     guiBaoCaoBuoiChoGiaDinh(session.id, payload, tutorName);
@@ -560,7 +615,7 @@ function SessionEditorForm({ session }: { session: BuoiHocMockRecord }) {
                 <dd className="text-sm font-medium text-[#172b4d]">{session.phuHuynhTen}</dd>
               </div>
               <div className="flex flex-col gap-0.5">
-                <dt className="text-[#52677d]">Buổi trước · 19/11</dt>
+                <dt className="text-[#52677d]">{isMockingEnabled ? "Buổi trước · 19/11" : "Buổi trước"}</dt>
                 <dd className="text-sm font-medium text-[#172b4d]">{session.buoiTruocTomTat}</dd>
               </div>
               <div className="flex flex-col gap-0.5">
@@ -605,6 +660,12 @@ function SessionEditorForm({ session }: { session: BuoiHocMockRecord }) {
         </aside>
       </div>
 
+      {apiError && (
+        <Notice tone="error" title="Không thể gửi báo cáo buổi học">
+          {apiError}
+        </Notice>
+      )}
+
       {/* Thanh hành động cuối trang theo Figma */}
       <div className="flex flex-wrap items-center gap-3 rounded-[12px] border border-[#dce4eb] bg-white px-5 py-3.5">
         <Button
@@ -616,19 +677,21 @@ function SessionEditorForm({ session }: { session: BuoiHocMockRecord }) {
           Gửi báo cáo cho gia đình
         </Button>
 
-        <Button
-          type="button"
-          variant="secondary"
-          disabled={isLocked}
-          onClick={handleSaveDraft}
-        >
-          Lưu bản nháp
-        </Button>
+        {isMockingEnabled && (
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={isLocked}
+            onClick={handleSaveDraft}
+          >
+            Lưu bản nháp
+          </Button>
+        )}
 
         {isLocked ? (
           <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#166534]">
             <Check className="h-3.5 w-3.5" aria-hidden="true" />
-            Báo cáo buổi này đã được gia đình xác nhận (chế độ chỉ xem).
+            Buổi học này đã khóa chỉnh sửa (chế độ chỉ xem).
           </span>
         ) : justSubmitted || session.trangThaiBaoCao === "DA_GUI" ? (
           <span
@@ -643,18 +706,17 @@ function SessionEditorForm({ session }: { session: BuoiHocMockRecord }) {
           <span
             role="status"
             className={cn(
-              "text-xs font-medium",
+              "inline-flex items-center gap-1.5 text-xs font-medium",
               missingFields.length > 0 ? "text-[#c93b3b]" : "text-[#166534]",
             )}
           >
-            ✓ Đã lưu nháp lúc {session.luuNhapLucText}
+            <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            Đã lưu nháp lúc {session.luuNhapLucText}
             {missingFields.length > 0
               ? ` · Còn ${missingFields.length} trường bắt buộc: ${missingFields[0]}`
               : " · Đã đủ thông tin để gửi cho gia đình"}
           </span>
         ) : null}
-
-        {apiNotice && <span className="text-xs text-[#52677d]">{apiNotice}</span>}
       </div>
     </div>
   );

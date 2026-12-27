@@ -11,26 +11,27 @@ import {
   useTutorsReplaceAvailability,
   useTutorsUpdate,
 } from "@/api/generated/peasyApi";
-import { isMockingEnabled } from "@/mocks/init";
 import {
   HinhThucDay,
   MucDichUpload,
   type LichRanhInputDto,
   type TutorDetailDto,
 } from "@/api/generated/model";
+import { LoadingSkeleton } from "@/components/common/loading-skeleton";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { extractApiError } from "@/lib/api-error";
+import { uploadFileToStorage } from "@/lib/storage-upload";
 import { formatVND } from "@/lib/utils";
 import {
   DAY_COLUMNS,
   HINH_THUC_DAY_LABEL,
-  MOCK_TUTOR_DETAILS,
   STANDARD_TIME_SLOTS,
   TRANG_THAI_GIA_SU_LABEL,
   formatDateShortVN,
   formatTutorSubjectsSummary,
 } from "@/lib/tutor-helpers";
+import { isMockingEnabled } from "@/mocks/init";
 import { cn } from "@/lib/utils";
 
 type SlotKey = `${number}-${string}-${string}`;
@@ -39,8 +40,8 @@ function toSlotKey(thu: number, start: string, end: string): SlotKey {
   return `${thu}-${start}-${end}`;
 }
 
-// Các ca đã có lớp cố định (khớp minh họa Figma LP00824)
-const BUSY_CLASS_SLOTS: Partial<Record<SlotKey, string>> = {
+// Các ca đã có lớp cố định (chỉ dùng khi bật chế độ mock)
+const MOCK_BUSY_CLASS_SLOTS: Partial<Record<SlotKey, string>> = {
   "2-18:30-20:00": "LP00824",
   "4-18:30-20:00": "LP00824",
   "5-18:30-20:00": "Đã có lớp",
@@ -53,14 +54,7 @@ export default function TutorProfileEditPage() {
     isError,
     error,
     refetch,
-  } = useTutorsFindMe({
-    query: { enabled: !isMockingEnabled },
-  });
-
-  if (isMockingEnabled) {
-    const mockTutor = MOCK_TUTOR_DETAILS[18];
-    return <TutorProfileEditForm key={mockTutor.ma} tutor={mockTutor} />;
-  }
+  } = useTutorsFindMe();
 
   if (isError) {
     return (
@@ -76,11 +70,7 @@ export default function TutorProfileEditPage() {
   }
 
   if (isLoading || !meData?.ma) {
-    return (
-      <div className="mx-auto max-w-7xl rounded-xl border border-[#dce4eb] bg-white p-8 text-sm text-[#52677d]">
-        Đang tải hồ sơ gia sư...
-      </div>
-    );
+    return <LoadingSkeleton variant="detail" className="max-w-7xl" />;
   }
 
   return <TutorProfileEditForm key={meData.ma} tutor={meData} />;
@@ -129,11 +119,12 @@ function TutorProfileEditForm({ tutor }: { tutor: TutorDetailDto }) {
     message: string;
   } | null>(null);
 
+  const [isUploadingDoc, setIsUploadingDoc] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const toggleSlot = (thu: number, gioBatDau: string, gioKetThuc: string) => {
     const key = toSlotKey(thu, gioBatDau, gioKetThuc);
-    if (BUSY_CLASS_SLOTS[key]) return;
+    if (isMockingEnabled && MOCK_BUSY_CLASS_SLOTS[key]) return;
     setSelectedSlots((prev) => {
       const next = new Set(prev);
       if (next.has(key)) next.delete(key);
@@ -147,31 +138,30 @@ function TutorProfileEditForm({ tutor }: { tutor: TutorDetailDto }) {
     if (!file) return;
 
     setSaveNotice(null);
+    setIsUploadingDoc(true);
     try {
-      const res = await createUploadUrlMutation.mutateAsync({
-        data: {
-          mucDich: MucDichUpload.GIAY_TO_NANG_LUC,
-          loaiTep: file.type || "application/pdf",
-          kichThuoc: Math.max(1, file.size),
-        },
+      await uploadFileToStorage(
+        file,
+        MucDichUpload.GIAY_TO_NANG_LUC,
+        (data) => createUploadUrlMutation.mutateAsync({ data }),
+      );
+      setUploadedDocs((prev) => [...prev, { name: file.name, status: "Mới tải lên" }]);
+      setSaveNotice({
+        tone: "info",
+        message: `Đã tải tài liệu "${file.name}" lên hệ thống lưu trữ. Nhân sự điều phối sẽ đối chiếu trong vòng 24 giờ.`,
       });
-      if (res.uploadUrl) {
-        await fetch(res.uploadUrl, {
-          method: "PUT",
-          headers: { "Content-Type": file.type || "application/pdf" },
-          body: file,
-        }).catch(() => {});
-      }
-    } catch {
-      // Fallback in mock/offline mode
+    } catch (err) {
+      setSaveNotice({
+        tone: "error",
+        message: extractApiError(
+          err,
+          `Không thể tải tài liệu "${file.name}" lên hệ thống lưu trữ.`,
+        ).message,
+      });
+    } finally {
+      setIsUploadingDoc(false);
+      e.target.value = "";
     }
-
-    setUploadedDocs((prev) => [...prev, { name: file.name, status: "Mới tải lên" }]);
-    setSaveNotice({
-      tone: "info",
-      message: `Đã đính kèm tài liệu "${file.name}". Nhân sự điều phối sẽ đối chiếu trong vòng 24 giờ.`,
-    });
-    e.target.value = "";
   };
 
   const handleSaveAll = async () => {
@@ -216,14 +206,11 @@ function TutorProfileEditForm({ tutor }: { tutor: TutorDetailDto }) {
 
       await queryClient.invalidateQueries({ queryKey: getTutorsFindMeQueryKey() });
     } catch (err) {
-      if (!isMockingEnabled) {
-        setSaveNotice({
-          tone: "error",
-          message: extractApiError(err, "Không thể lưu thay đổi hồ sơ. Vui lòng thử lại.").message,
-        });
-        return;
-      }
-      // Graceful fallback for mock/demo mode
+      setSaveNotice({
+        tone: "error",
+        message: extractApiError(err, "Không thể lưu thay đổi hồ sơ. Vui lòng thử lại.").message,
+      });
+      return;
     }
 
     setSaveNotice({
@@ -386,10 +373,12 @@ function TutorProfileEditForm({ tutor }: { tutor: TutorDetailDto }) {
               />
             </div>
 
-            <p className="text-xs font-semibold text-[#116f7c] flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-[#116f7c]" />
-              Đã xác minh ngày {formatDateShortVN(tutor.ngayDuyet ?? "2024-08-12")}
-            </p>
+            {tutor.ngayDuyet && (
+              <p className="text-xs font-semibold text-[#116f7c] flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-[#116f7c]" />
+                Đã xác minh ngày {formatDateShortVN(tutor.ngayDuyet)}
+              </p>
+            )}
 
             <div className="flex flex-wrap items-center gap-3 pt-1 text-xs text-[#33465c]">
               {uploadedDocs.map((doc, i) => (
@@ -401,17 +390,17 @@ function TutorProfileEditForm({ tutor }: { tutor: TutorDetailDto }) {
               <input
                 ref={fileInputRef}
                 type="file"
-                accept=".pdf,.jpg,.jpeg,.png"
+                accept=".pdf,.jpg,.jpeg,.png,.webp"
                 onChange={handleAddDocument}
                 className="hidden"
               />
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                disabled={createUploadUrlMutation.isPending}
-                className="inline-flex items-center gap-1 font-semibold text-[#116f7c] hover:underline cursor-pointer"
+                disabled={isUploadingDoc}
+                className="inline-flex items-center gap-1 font-semibold text-[#116f7c] hover:underline cursor-pointer disabled:opacity-50"
               >
-                <span>Thêm tài liệu</span>
+                <span>{isUploadingDoc ? "Đang tải lên..." : "Thêm tài liệu"}</span>
                 <Plus className="h-3.5 w-3.5" />
               </button>
             </div>
@@ -464,7 +453,7 @@ function TutorProfileEditForm({ tutor }: { tutor: TutorDetailDto }) {
                       </td>
                       {DAY_COLUMNS.map((day) => {
                         const key = toSlotKey(day.thu, slot.gioBatDau, slot.gioKetThuc);
-                        const busyLabel = BUSY_CLASS_SLOTS[key];
+                        const busyLabel = isMockingEnabled ? MOCK_BUSY_CLASS_SLOTS[key] : undefined;
                         const isChecked = selectedSlots.has(key);
 
                         if (busyLabel) {

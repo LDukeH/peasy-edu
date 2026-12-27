@@ -6,6 +6,7 @@ import { useSessionsReportLeave } from "@/api/generated/peasyApi";
 import { BenNghi, TrangThaiBuoiHoc } from "@/api/generated/model";
 import { useAuthSession } from "@/hooks/use-auth-session";
 import { isMockingEnabled } from "@/mocks/init";
+import { LoadingSkeleton } from "@/components/common/loading-skeleton";
 import { Button } from "@/components/ui/button";
 import { Field, TextareaField } from "@/components/ui/field";
 import { Modal } from "@/components/ui/modal";
@@ -115,8 +116,8 @@ export function GiaSuBaoNghiHocBuView() {
 
   if (!ready) {
     return (
-      <div className="mx-auto max-w-[1120px] rounded-[12px] border border-[#dce4eb] bg-white p-8 text-sm text-[#52677d]">
-        Đang tải danh sách buổi dạy sắp tới...
+      <div className="mx-auto max-w-[1120px] space-y-4">
+        <LoadingSkeleton variant="table-row" count={4} />
       </div>
     );
   }
