@@ -265,7 +265,7 @@ export function GhiNhanThanhToanModal({
 
         {soTien ? (
           <Notice tone="brand" small>
-            Trạng thái phiếu tự đổi: {trangThaiHienTai} → {trangThaiSauKhiThu}.{" "}
+            Trạng thái phiếu tự đổi: {trangThaiHienTai} sang {trangThaiSauKhiThu}.{" "}
             {daThuDu
               ? "Sau khi ghi nhận, tổng thu hợp lệ bằng tổng phiếu và số còn nợ là 0 ₫."
               : `Sau khi ghi nhận, số còn nợ là ${formatVND(conLaiSauKhiThu)}.`}

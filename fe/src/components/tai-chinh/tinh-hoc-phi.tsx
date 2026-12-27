@@ -76,15 +76,23 @@ export function TinhHocPhi() {
     { kyThang: ky, trangThai: TrangThaiBangThuLao.NHAP, page: 1, pageSize: 1 },
     { query: { enabled: ky !== "" } },
   );
-  const soPhieuPhatHanh = hocPhiKy.data && nhapKy.data ? hocPhiKy.data.total - nhapKy.data.total : null;
-  const phaiThuPhatHanh =
-    hocPhiKy.data && nhapKy.data
-      ? hocPhiKy.data.tongHop.tongTien - nhapKy.data.tongHop.tongTien
+  const hocPhiSynced = !hocPhiKy.isFetching && !nhapKy.isFetching;
+  const thuLaoSynced = !thuLaoKy.isFetching && !thuLaoNhapKy.isFetching;
+  const soPhieuPhatHanh =
+    hocPhiSynced && hocPhiKy.data && nhapKy.data
+      ? Math.max(0, hocPhiKy.data.total - nhapKy.data.total)
       : null;
-  const soBangChot = thuLaoKy.data && thuLaoNhapKy.data ? thuLaoKy.data.total - thuLaoNhapKy.data.total : null;
+  const phaiThuPhatHanh =
+    hocPhiSynced && hocPhiKy.data && nhapKy.data
+      ? Math.max(0, hocPhiKy.data.tongHop.tongTien - nhapKy.data.tongHop.tongTien)
+      : null;
+  const soBangChot =
+    thuLaoSynced && thuLaoKy.data && thuLaoNhapKy.data
+      ? Math.max(0, thuLaoKy.data.total - thuLaoNhapKy.data.total)
+      : null;
   const thucNhanChot =
-    thuLaoKy.data && thuLaoNhapKy.data
-      ? thuLaoKy.data.tongHop.thucNhan - thuLaoNhapKy.data.tongHop.thucNhan
+    thuLaoSynced && thuLaoKy.data && thuLaoNhapKy.data
+      ? Math.max(0, thuLaoKy.data.tongHop.thucNhan - thuLaoNhapKy.data.tongHop.thucNhan)
       : null;
 
   const doiKy = (next: string) => {
@@ -110,10 +118,7 @@ export function TinhHocPhi() {
 
   return (
     <div className="mx-auto flex max-w-[1180px] flex-col gap-6">
-      <PageHeader
-        title="Học phí"
-        description="Tính học phí và thù lao theo tháng từ các buổi đã được xác nhận, rồi rà soát và phát hành phiếu"
-      />
+      <PageHeader title="Học phí" />
 
       <div className="grid items-start gap-6 lg:grid-cols-[1fr_340px]">
       <Card
@@ -186,7 +191,7 @@ export function TinhHocPhi() {
       <XemTruocPhieuNhap key={ky} ky={ky} />
 
       <Card
-        title="Quy tắc tính tiền (Bảng 18)"
+        title="Quy tắc tính tiền"
         description="Chỉ buổi đã được phụ huynh xác nhận (hoặc tự xác nhận sau 48 giờ) mới đủ điều kiện được tính."
         bodyClassName="p-0"
       >
@@ -385,7 +390,6 @@ function XemTruocPhieuNhap({ ky }: { ky: string }) {
   return (
     <Card
       title={`Phiếu nháp ${ky ? formatKyThang(ky) : ""}`.trim()}
-      description="Xem trước kết quả tính phí trước khi rà soát và phát hành"
       actions={
         <Button variant="secondary" size="sm" onClick={xuat} disabled={!nhap.data || nhap.data.items.length === 0}>
           <Download className="h-3.5 w-3.5" aria-hidden="true" />

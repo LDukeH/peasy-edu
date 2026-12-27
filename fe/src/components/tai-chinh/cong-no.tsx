@@ -13,10 +13,12 @@ import { Check, Copy, Phone, Wallet } from "lucide-react";
 import { TrangThaiPhieuHocPhi, type InvoiceSummaryDto } from "@/api/generated/model";
 import { useBillingFindAll } from "@/api/generated/peasyApi";
 import { DataTable, type ColumnDef } from "@/components/common/data-table";
-import { Badge } from "@/components/ui/badge";
+import { TableFilterBar } from "@/components/common/table-filter-bar";
+import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Field, SelectField, TextareaField } from "@/components/ui/field";
+import { TextareaField } from "@/components/ui/field";
 import { Modal } from "@/components/ui/modal";
+import { MoneyText } from "@/components/ui/money-text";
 import { useAuthSession } from "@/hooks/use-auth-session";
 import { formatGioNgay, useDaGanKet, useDemoStore } from "@/lib/tai-chinh/demo-store";
 import { Notice } from "@/components/ui/notice";
@@ -129,7 +131,7 @@ export function CongNoPhuHuynh() {
         <div className="flex min-w-0 flex-col">
           <Link
             href={`/admin/tai-chinh/phieu-hoc-phi/${p.id}`}
-            className="font-semibold tabular-nums text-[#116f7c] hover:underline"
+            className="font-mono font-semibold tabular-nums text-[#116f7c] hover:underline"
             onClick={(e) => e.stopPropagation()}
           >
             {p.ma}
@@ -141,8 +143,8 @@ export function CongNoPhuHuynh() {
     {
       header: "Còn nợ",
       headerClassName: "text-right",
-      className: "text-right font-semibold tabular-nums text-[#9f2424]",
-      cell: (p) => formatVND(p.conNo),
+      className: "text-right",
+      cell: (p) => <MoneyText amount={p.conNo} tone="overdue" size="table" />,
     },
     {
       header: "Hạn / Quá hạn",
@@ -181,13 +183,13 @@ export function CongNoPhuHuynh() {
       header: "Cảnh báo",
       cell: (p) =>
         daGanKet && xoaNo[p.id] ? (
-          <Badge variant="info">Đề nghị xóa nợ · chờ duyệt</Badge>
+          <StatusBadge tone="info" label="Đề nghị xóa nợ · chờ duyệt" />
         ) : p.soNgay > NGUONG_TAM_DUNG_LOP ? (
-          <Badge variant="destructive">Sẽ tạm dừng lớp sau 3 ngày thông báo</Badge>
+          <StatusBadge tone="danger" label="Sẽ tạm dừng lớp sau 3 ngày" />
         ) : p.soNgay >= NGUONG_GOI_DIEN ? (
-          <Badge variant="warning">Cần gọi điện</Badge>
+          <StatusBadge tone="warning" label="Cần gọi điện" />
         ) : (
-          <Badge variant="neutral">Nhắc nợ</Badge>
+          <StatusBadge tone="neutral" label="Nhắc nợ" />
         ),
     },
     {
@@ -212,7 +214,6 @@ export function CongNoPhuHuynh() {
     <div className="mx-auto flex max-w-[1180px] flex-col gap-6">
       <PageHeader
         title="Công nợ phụ huynh"
-        description="Theo dõi phiếu quá hạn theo tuổi nợ và xử lý nhắc nợ"
         actions={<Badge variant="neutral">Không tính lãi phạt</Badge>}
       />
 
@@ -247,37 +248,40 @@ export function CongNoPhuHuynh() {
       )}
 
       <Card title="Danh sách công nợ">
-        <form
-          onSubmit={(e) => e.preventDefault()}
-          className="mb-4 grid gap-3 sm:grid-cols-[1fr_220px] sm:items-end"
-        >
-          <Field
-            variant="dialog"
-            label="Tìm kiếm"
-            placeholder="Tìm mã phiếu hoặc phụ huynh…"
-            maxLength={100}
-            value={searchInput}
-            onChange={(e) => {
-              setSearchInput(e.target.value);
-              setPage(1);
-            }}
-          />
-          <SelectField
-            label="Tuổi nợ"
-            value={tuoi}
-            onChange={(e) => {
-              setTuoi(e.target.value as "" | NhomTuoiNo);
-              setPage(1);
-            }}
-          >
-            <option value="">Tất cả quá hạn</option>
-            {NHOM_TUOI_NO.map((n) => (
-              <option key={n.key} value={n.key}>
-                {n.label.replace("Quá hạn ", "")}
-              </option>
-            ))}
-          </SelectField>
-        </form>
+        <TableFilterBar
+          className="mb-4 border-0 p-0"
+          searchValue={searchInput}
+          onSearchChange={(v) => {
+            setSearchInput(v);
+            setPage(1);
+          }}
+          searchPlaceholder="Tìm mã phiếu hoặc phụ huynh…"
+          searchAriaLabel="Tìm kiếm công nợ"
+          activeFilterCount={tuoi ? 1 : 0}
+          onResetFilters={() => {
+            setSearchInput("");
+            setTuoi("");
+            setPage(1);
+          }}
+          filters={
+            <select
+              aria-label="Tuổi nợ"
+              value={tuoi}
+              onChange={(e) => {
+                setTuoi(e.target.value as "" | NhomTuoiNo);
+                setPage(1);
+              }}
+              className="h-10 rounded-[8px] border border-[#bac7d6] bg-white px-3 text-[13px] text-[#33465c] focus:border-[#116f7c] focus:outline-none"
+            >
+              <option value="">Tất cả quá hạn</option>
+              {NHOM_TUOI_NO.map((n) => (
+                <option key={n.key} value={n.key}>
+                  {n.label.replace("Quá hạn ", "")}
+                </option>
+              ))}
+            </select>
+          }
+        />
 
         {quaHan.isError ? (
           <ApiErrorNotice error={quaHan.error} fallback="Không tải được công nợ: vui lòng thử lại." />
@@ -304,10 +308,8 @@ export function CongNoPhuHuynh() {
             renderMobileCard={(p) => (
               <div className="flex flex-col gap-1.5">
                 <div className="flex items-start justify-between gap-2">
-                  <span className="text-sm font-semibold tabular-nums text-[#116f7c]">{p.ma}</span>
-                  <span className="text-sm font-semibold tabular-nums text-[#9f2424]">
-                    {formatVND(p.conNo)}
-                  </span>
+                  <span className="font-mono text-sm font-semibold tabular-nums text-[#116f7c]">{p.ma}</span>
+                  <MoneyText amount={p.conNo} tone="overdue" size="table" />
                 </div>
                 <span className="text-sm text-[#172b4d]">{p.nguoiThanhToan.hoTen}</span>
                 <span className="text-xs text-[#52677d]">
