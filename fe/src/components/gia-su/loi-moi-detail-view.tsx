@@ -545,7 +545,7 @@ function MockInvitationDetailContent({ item }: { item: MockLoiMoiItem }) {
           </Link>
         </div>
         {yeuCau.phuHuynhMa === "PH00042" && (
-          <Link href={`/gia-dinh/chon-gia-su?ma=${yeuCau.ma}`} className={buttonClasses("outline")}>
+          <Link href={`/gia-dinh/yeu-cau/${yeuCau.ma}/chon-gia-su`} className={buttonClasses("outline")}>
             Xem lại phía Gia đình
           </Link>
         )}

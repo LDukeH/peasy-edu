@@ -2,7 +2,7 @@
 
 import React, { useRef, useState } from "react";
 import Link from "next/link";
-import { Plus, Check, Lock } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   getTutorsFindMeQueryKey,
@@ -17,6 +17,11 @@ import {
   type LichRanhInputDto,
   type TutorDetailDto,
 } from "@/api/generated/model";
+import {
+  AvailabilityIntervalPicker,
+  sortSlots,
+  type KhungGioSlot,
+} from "@/components/common/availability-picker";
 import { LoadingSkeleton } from "@/components/common/loading-skeleton";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
@@ -24,28 +29,12 @@ import { extractApiError } from "@/lib/api-error";
 import { uploadFileToStorage } from "@/lib/storage-upload";
 import { formatVND } from "@/lib/utils";
 import {
-  DAY_COLUMNS,
   HINH_THUC_DAY_LABEL,
-  STANDARD_TIME_SLOTS,
   TRANG_THAI_GIA_SU_LABEL,
   formatDateShortVN,
   formatTutorSubjectsSummary,
 } from "@/lib/tutor-helpers";
-import { isMockingEnabled } from "@/mocks/init";
 import { cn } from "@/lib/utils";
-
-type SlotKey = `${number}-${string}-${string}`;
-
-function toSlotKey(thu: number, start: string, end: string): SlotKey {
-  return `${thu}-${start}-${end}`;
-}
-
-// Các ca đã có lớp cố định (chỉ dùng khi bật chế độ mock)
-const MOCK_BUSY_CLASS_SLOTS: Partial<Record<SlotKey, string>> = {
-  "2-18:30-20:00": "LP00824",
-  "4-18:30-20:00": "LP00824",
-  "5-18:30-20:00": "Đã có lớp",
-};
 
 export default function TutorProfileEditPage() {
   const {
@@ -99,13 +88,15 @@ function TutorProfileEditForm({ tutor }: { tutor: TutorDetailDto }) {
   );
   const [canAcceptNewClass, setCanAcceptNewClass] = useState(true);
 
-  const [selectedSlots, setSelectedSlots] = useState<Set<SlotKey>>(() => {
-    const initial = new Set<SlotKey>();
-    tutor.lichRanh.forEach((slot) => {
-      initial.add(toSlotKey(slot.thu, slot.gioBatDau, slot.gioKetThuc));
-    });
-    return initial;
-  });
+  const [availabilitySlots, setAvailabilitySlots] = useState<KhungGioSlot[]>(() =>
+    sortSlots(
+      tutor.lichRanh.map((slot) => ({
+        thu: slot.thu,
+        gioBatDau: slot.gioBatDau,
+        gioKetThuc: slot.gioKetThuc,
+      })),
+    ),
+  );
 
   const [uploadedDocs, setUploadedDocs] = useState<{ name: string; status: string }[]>(() =>
     tutor.hoSoNangLuc.map((doc) => ({
@@ -121,17 +112,6 @@ function TutorProfileEditForm({ tutor }: { tutor: TutorDetailDto }) {
 
   const [isUploadingDoc, setIsUploadingDoc] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  const toggleSlot = (thu: number, gioBatDau: string, gioKetThuc: string) => {
-    const key = toSlotKey(thu, gioBatDau, gioKetThuc);
-    if (isMockingEnabled && MOCK_BUSY_CLASS_SLOTS[key]) return;
-    setSelectedSlots((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
-  };
 
   const handleAddDocument = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -174,14 +154,11 @@ function TutorProfileEditForm({ tutor }: { tutor: TutorDetailDto }) {
 
     const feeNumber = Number(desiredFee.replace(/\D/g, "")) || 250000;
 
-    const lichRanhPayload: LichRanhInputDto[] = Array.from(selectedSlots).map((key) => {
-      const [thuStr, gioBatDau, gioKetThuc] = key.split("-");
-      return {
-        thu: Number(thuStr),
-        gioBatDau,
-        gioKetThuc,
-      };
-    });
+    const lichRanhPayload: LichRanhInputDto[] = availabilitySlots.map((slot) => ({
+      thu: slot.thu,
+      gioBatDau: slot.gioBatDau,
+      gioKetThuc: slot.gioKetThuc,
+    }));
 
     try {
       await updateTutorMutation.mutateAsync({
@@ -414,7 +391,7 @@ function TutorProfileEditForm({ tutor }: { tutor: TutorDetailDto }) {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-base font-bold text-[#10213a]">Lịch khả dụng hàng tuần</h2>
               <span className="text-xs text-[#52677d]">
-                Đang chọn <strong className="text-[#116f7c]">{selectedSlots.size}</strong> khung
+                Đang chọn <strong className="text-[#116f7c]">{availabilitySlots.length}</strong> khung
                 giờ rảnh
               </span>
             </div>
@@ -426,75 +403,16 @@ function TutorProfileEditForm({ tutor }: { tutor: TutorDetailDto }) {
                 onChange={(e) => setCanAcceptNewClass(e.target.checked)}
                 className="h-4 w-4 rounded accent-[#116f7c] cursor-pointer"
               />
-              <span>
-                Có thể nhận lớp mới · <span className="text-[#7b95ae]">— Không khả dụng</span>
-              </span>
+              <span>Có thể nhận lớp mới</span>
             </label>
 
-            <div className="overflow-x-auto rounded-xl border border-[#e5e7eb]">
-              <table className="w-full text-center border-collapse text-xs">
-                <thead>
-                  <tr className="bg-[#f8fafc] border-b border-[#e5e7eb] text-[#52677d]">
-                    <th className="py-3 px-4 text-left font-semibold text-[#10213a]">
-                      Khung giờ
-                    </th>
-                    {DAY_COLUMNS.map((day) => (
-                      <th key={day.thu} className="py-3 px-2 font-semibold">
-                        {day.label}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#eef2f6]">
-                  {STANDARD_TIME_SLOTS.map((slot) => (
-                    <tr key={slot.label}>
-                      <td className="py-3.5 px-4 text-left font-semibold text-[#10213a] whitespace-nowrap">
-                        {slot.label}
-                      </td>
-                      {DAY_COLUMNS.map((day) => {
-                        const key = toSlotKey(day.thu, slot.gioBatDau, slot.gioKetThuc);
-                        const busyLabel = isMockingEnabled ? MOCK_BUSY_CLASS_SLOTS[key] : undefined;
-                        const isChecked = selectedSlots.has(key);
-
-                        if (busyLabel) {
-                          return (
-                            <td key={day.thu} className="py-3.5 px-2">
-                              <span
-                                title="Khung giờ đã có lịch dạy cố định"
-                                className="inline-flex items-center gap-1 rounded bg-[#eef2f6] px-1.5 py-0.5 text-[11px] font-medium text-[#52677d]"
-                              >
-                                <Lock className="h-2.5 w-2.5" />
-                                {busyLabel}
-                              </span>
-                            </td>
-                          );
-                        }
-
-                        return (
-                          <td key={day.thu} className="py-3.5 px-2">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                toggleSlot(day.thu, slot.gioBatDau, slot.gioKetThuc)
-                              }
-                              aria-label={`${day.fullLabel} ${slot.label}`}
-                              className={cn(
-                                "mx-auto flex h-5 w-5 items-center justify-center rounded transition-colors cursor-pointer",
-                                isChecked
-                                  ? "bg-[#116f7c] text-white"
-                                  : "text-[#94a3b8] hover:bg-[#ddf2f4]/60 hover:text-[#116f7c]",
-                              )}
-                            >
-                              {isChecked ? <Check className="h-3.5 w-3.5 stroke-[2.5]" /> : "—"}
-                            </button>
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <AvailabilityIntervalPicker
+              label=""
+              value={availabilitySlots}
+              onChange={setAvailabilitySlots}
+              disabled={isSaving}
+              hint="Hỗ trợ mọi khung giờ từ 06:00 đến 22:30 (có thể thêm nhiều ca trong cùng một ngày). Bấm vào khung giờ để sửa hoặc × để xóa."
+            />
           </div>
         </div>
 

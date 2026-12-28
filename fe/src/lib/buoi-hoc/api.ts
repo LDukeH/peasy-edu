@@ -420,7 +420,7 @@ export function useBuoiHocApiList(params?: SessionsFindAllParams) {
   );
   const classesQ = useClassesFindAll(
     { page: 1, pageSize: 100 },
-    { query: { enabled } },
+    { query: { enabled, staleTime: 60_000 } },
   );
 
   const sessions = useMemo<BuoiHocApiRecord[]>(() => {
