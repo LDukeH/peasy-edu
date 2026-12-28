@@ -1,4 +1,3 @@
-import { dangHieuLuc } from '../ngay-gio.js';
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -165,10 +164,24 @@ export class OwnershipService {
         break;
       case 'LOP_HOC':
         if (laGiaSu) {
+          const ngayHomNay = ngaySangDate(homNayTaiVietNam());
           soBanGhi = await this.prisma.lopHoc.count({
             where: {
               id,
-              phanCong: { some: { ...dangHieuLuc(), giaSu: { taiKhoanId } } },
+              OR: [
+                {
+                  phanCong: {
+                    some: {
+                      giaSu: { taiKhoanId },
+                      OR: [
+                        { hieuLucDenNgay: null },
+                        { hieuLucDenNgay: { gt: ngayHomNay } },
+                      ],
+                    },
+                  },
+                },
+                { buoiHoc: { some: { giaSuThucDay: { taiKhoanId } } } },
+              ],
             },
           });
         } else if (laPhuHuynh) {

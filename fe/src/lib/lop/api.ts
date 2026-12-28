@@ -18,7 +18,6 @@ import {
 import {
   useClassesFindAll,
   useClassesFindOne,
-  useClassSchedulesFindSchedules,
   useMatchingFindRequestProposals,
   useSessionsFindAll,
 } from "@/api/generated/peasyApi";
@@ -144,9 +143,9 @@ export function mapClassSummaryToLop(c: ClassSummaryDto): LopApiRecord {
     tienDoMucTieu: 0,
     hocVienMa: `${c.soHocVienDangHoc} HV`,
     hocVienTen: `${c.soHocVienDangHoc} học viên`,
-    phuHuynhMa: "",
-    phuHuynhTen: c.maYeuCau,
-    soDienThoai: "—",
+    phuHuynhMa: c.phuHuynh?.ma ?? "",
+    phuHuynhTen: c.phuHuynh?.hoTen ?? "—",
+    soDienThoai: c.phuHuynh?.soDienThoai ?? "—",
     giaSuId: c.giaSuHienTai ? String(c.giaSuHienTai.id) : "",
     giaSuMa: c.giaSuHienTai?.ma ?? "—",
     giaSuTen: c.giaSuHienTai?.hoTen ?? "Chưa phân công",
@@ -174,6 +173,25 @@ export function mapClassDetailToLop(c: ClassDetailDto): LopApiRecord {
   const student = firstEnrollment?.hocVien;
   const tutor = c.phanCongHienTai?.giaSu;
   const trialStart = c.buoiHocThu ? splitIsoDateTimeVN(c.buoiHocThu.thoiGianBatDau) : null;
+  const lichSu: { title: string; note: string }[] = [];
+  if (c.maYeuCau) {
+    lichSu.push({
+      title: `Tạo từ yêu cầu ${c.maYeuCau}`,
+      note: c.nhanVienPhuTrach?.hoTen ? `Phụ trách: ${c.nhanVienPhuTrach.hoTen}` : "Yêu cầu tìm gia sư",
+    });
+  }
+  if (c.buoiHocThu && trialStart) {
+    lichSu.push({
+      title: `Buổi học thử ${c.buoiHocThu.ma}`,
+      note: `${trialStart.ngay} · ${trialStart.gio}`,
+    });
+  }
+  if (c.ngayBatDau) {
+    lichSu.push({
+      title: c.trangThai === TrangThaiLopHoc.HOC_THU ? `Mở lớp học thử ${c.ma}` : `Khai giảng lớp ${c.ma}`,
+      note: `Bắt đầu từ ${c.ngayBatDau}`,
+    });
+  }
   return {
     apiId: c.id,
     yeuCauApiId: c.yeuCauId,
@@ -189,9 +207,9 @@ export function mapClassDetailToLop(c: ClassDetailDto): LopApiRecord {
     tienDoMucTieu: 0,
     hocVienMa: student?.ma ?? "—",
     hocVienTen: student?.hoTen ?? `${c.ghiDanh.length} học viên`,
-    phuHuynhMa: "",
-    phuHuynhTen: c.maYeuCau,
-    soDienThoai: tutor?.soDienThoai ?? "—",
+    phuHuynhMa: c.phuHuynh?.ma ?? "",
+    phuHuynhTen: c.phuHuynh?.hoTen ?? "—",
+    soDienThoai: c.phuHuynh?.soDienThoai ?? "—",
     giaSuId: tutor ? String(tutor.id) : "",
     giaSuMa: tutor?.ma ?? "—",
     giaSuTen: tutor?.hoTen ?? "Chưa phân công",
@@ -213,7 +231,7 @@ export function mapClassDetailToLop(c: ClassDetailDto): LopApiRecord {
     nguonYeuCau: c.maYeuCau,
     nguonHocThu: c.buoiHocThu?.ma,
     ngayTao: c.ngayBatDau,
-    lichSu: [],
+    lichSu,
   };
 }
 
@@ -264,12 +282,21 @@ export function mapClassDetailToHocThu(c: ClassDetailDto): HocThuApiRecord | nul
   };
 }
 
-/** Trích lỗi 409 ScheduleConflictErrorDto từ AxiosError nếu có. */
+const SCHEDULE_CONFLICT_CODES = new Set(["LICH_TRUNG", "LICH_TRUNG_DB"]);
+
+/** Trích lỗi 409 ScheduleConflictErrorDto (đúng mã trùng lịch) từ AxiosError nếu có. */
 export function extractScheduleConflict(error: unknown): ScheduleConflictErrorDto | null {
   if (!isAxiosError<ScheduleConflictErrorDto>(error)) return null;
   if (error.response?.status !== 409) return null;
   const data = error.response.data;
-  if (data && typeof data === "object" && "code" in data && Array.isArray(data.chiTietTrung)) {
+  if (
+    data &&
+    typeof data === "object" &&
+    "code" in data &&
+    typeof data.code === "string" &&
+    SCHEDULE_CONFLICT_CODES.has(data.code) &&
+    Array.isArray(data.chiTietTrung)
+  ) {
     return data;
   }
   return null;
@@ -299,7 +326,7 @@ export function useLopDetailByMa(ma: string) {
   const mockLop = useLop(ma);
   const enabled = !isMockingEnabled;
 
-  const searchQ = useClassesFindAll({ search: ma, page: 1, pageSize: 20 }, { query: { enabled } });
+  const searchQ = useClassesFindAll({ search: ma, page: 1, pageSize: 5 }, { query: { enabled } });
   const matched = useMemo(
     () => (searchQ.data?.items ?? []).find((c) => c.ma.toUpperCase() === ma.toUpperCase()) ?? null,
     [searchQ.data, ma],
@@ -307,21 +334,12 @@ export function useLopDetailByMa(ma: string) {
   const classId = matched?.id ?? 0;
 
   const detailQ = useClassesFindOne(classId, { query: { enabled: enabled && classId > 0 } });
-  const schedulesQ = useClassSchedulesFindSchedules(classId, undefined, {
-    query: { enabled: enabled && classId > 0 },
-  });
 
   const lop = useMemo<LopApiRecord | null>(() => {
     if (!enabled) return mockLop ?? null;
     if (!detailQ.data) return null;
-    const mapped = mapClassDetailToLop(detailQ.data);
-    if (schedulesQ.data?.lichCoDinh) {
-      mapped.lich = schedulesQ.data.lichCoDinh
-        .filter((l) => l.hieuLucDenNgay === null)
-        .map((l) => ({ thu: l.thu, gioBd: l.gioBatDau, gioKt: l.gioKetThuc }));
-    }
-    return mapped;
-  }, [enabled, mockLop, detailQ.data, schedulesQ.data]);
+    return mapClassDetailToLop(detailQ.data);
+  }, [enabled, mockLop, detailQ.data]);
 
   const trialSession = useMemo<BuoiHoc | null>(() => {
     if (!enabled || !detailQ.data) return null;
@@ -343,7 +361,11 @@ export function useClassForRequest(yeuCauMa: string, yeuCauId?: number) {
   const mockHocThu = useHocThu(yeuCauMa);
   const enabled = !isMockingEnabled;
 
-  const listQ = useClassesFindAll({ page: 1, pageSize: 100 }, { query: { enabled } });
+  const listParams =
+    typeof yeuCauId === "number" && yeuCauId > 0
+      ? { yeuCauId, page: 1, pageSize: 5 }
+      : { search: yeuCauMa, page: 1, pageSize: 5 };
+  const listQ = useClassesFindAll(listParams, { query: { enabled } });
   const matchedSummary = useMemo(() => {
     if (!enabled) return null;
     const items = listQ.data?.items ?? [];

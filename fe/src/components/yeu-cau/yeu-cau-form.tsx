@@ -2,23 +2,25 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
-import { Info } from "lucide-react";
+import { Info, Minus, Plus } from "lucide-react";
 import { CapHoc, VaiTro } from "@/api/generated/model";
 import {
   AvailabilityIntervalPicker,
   formatAvailabilitySummary,
   slotsToLegacyStrings,
+  timeToMinutes,
   type KhungGioSlot,
 } from "@/components/common/availability-picker";
+import { ErrorState } from "@/components/common/error-state";
 import { Button, buttonClasses } from "@/components/ui/button";
 import {
   CurrencyField,
   DateField,
   Field,
-  NumberStepperField,
   SelectField,
   TextareaField,
 } from "@/components/ui/field";
+import { MoneyText } from "@/components/ui/money-text";
 import { PageHeader } from "@/components/ui/page-header";
 import { useAuthSession } from "@/hooks/use-auth-session";
 import { ALL_CAP_HOC, CAP_HOC_LABEL } from "@/lib/auth-labels";
@@ -41,7 +43,33 @@ import {
 
 const NEW_PARENT = "__new__";
 const NEW_STUDENT = "__new_student__";
-const DURATION_PRESETS = [60, 90, 120] as const;
+const BUDGET_PRESETS = [200_000, 250_000, 300_000, 400_000] as const;
+const BUDGET_STEP = 50_000;
+
+const KHU_VUC_OPTIONS = [
+  "Quận 1",
+  "Quận 3",
+  "Quận 4",
+  "Quận 5",
+  "Quận 6",
+  "Quận 7",
+  "Quận 8",
+  "Quận 10",
+  "Quận 11",
+  "Quận 12",
+  "Bình Thạnh",
+  "Phú Nhuận",
+  "Tân Bình",
+  "Tân Phú",
+  "Gò Vấp",
+  "Bình Tân",
+  "TP. Thủ Đức",
+  "Huyện Bình Chánh",
+  "Huyện Nhà Bè",
+  "Huyện Hóc Môn",
+  "Huyện Củ Chi",
+  "Khu vực khác",
+] as const;
 
 type Errors = Partial<Record<string, string>>;
 
@@ -86,7 +114,8 @@ export function YeuCauFormView({
 
   const familyProfile = useMemo(() => {
     if (coordinator) return undefined;
-    if (!isMockingEnabled && apiFamilyParent) {
+    if (!isMockingEnabled) {
+      if (!apiFamilyParent) return undefined;
       return {
         ma: apiFamilyParent.ma,
         hoTen: apiFamilyParent.hoTen,
@@ -109,7 +138,9 @@ export function YeuCauFormView({
     return hoSo.find((h) => h.ma === TAI_KHOAN_GIA_DINH.ma);
   }, [coordinator, apiFamilyParent, apiFamilyStudents, hoSo, user]);
   const [f, setF] = useState({
-    phuHuynhMa: coordinator ? (hoSo[0]?.ma ?? NEW_PARENT) : (familyProfile?.ma ?? TAI_KHOAN_GIA_DINH.ma),
+    phuHuynhMa: coordinator
+      ? (hoSo[0]?.ma ?? NEW_PARENT)
+      : (familyProfile?.ma ?? (isMockingEnabled ? TAI_KHOAN_GIA_DINH.ma : "")),
     moiHoTen: "",
     moiSdt: "",
     moiEmail: "",
@@ -127,9 +158,6 @@ export function YeuCauFormView({
     hinhThuc: "TAI_NHA" as "TAI_NHA" | "ONLINE",
     khuVuc: "",
     diaChi: "",
-    soBuoiMoiTuan: 2,
-    durationMode: "preset" as "preset" | "custom",
-    thoiLuongPhut: 90,
     batDau: "",
     khungGioSlots: [] as KhungGioSlot[],
     nganSachMoiBuoi: null as number | null,
@@ -162,8 +190,23 @@ export function YeuCauFormView({
 
   const setField = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => {
     setF((prev) => ({ ...prev, [k]: v }));
-    setErrors((prev) => ({ ...prev, [k]: undefined }));
+    setErrors((prev) => ({
+      ...prev,
+      [k]: undefined,
+      ...(k === "hinhThuc" && v === "ONLINE"
+        ? { khuVuc: undefined, diaChi: undefined }
+        : {}),
+    }));
+    if (k === "hinhThuc" && v === "ONLINE") {
+      setTouched((prev) => ({ ...prev, khuVuc: false, diaChi: false }));
+    }
     setSubmitError("");
+  };
+
+  const stepBudget = (delta: number) => {
+    const current = f.nganSachMoiBuoi ?? 0;
+    const next = Math.max(0, current + delta);
+    setField("nganSachMoiBuoi", next > 0 ? next : null);
   };
 
   const handleCapHocChange = (nextCap: CapHoc) => {
@@ -276,14 +319,8 @@ export function YeuCauFormView({
       e.mucTieu = "Mô tả ngắn gọn mục tiêu học tập cần đạt";
     }
     if (needsAddress) {
-      if (!f.khuVuc.trim()) e.khuVuc = "Nhập quận/huyện học tại nhà";
+      if (!f.khuVuc.trim()) e.khuVuc = "Chọn quận/huyện học tại nhà";
       if (!f.diaChi.trim()) e.diaChi = "Nhập số nhà, tên đường để ghép gia sư đúng khu vực";
-    }
-    if (f.soBuoiMoiTuan < 1 || f.soBuoiMoiTuan > 7) {
-      e.soBuoiMoiTuan = "Số buổi mỗi tuần từ 1 đến 7 buổi";
-    }
-    if (f.thoiLuongPhut < 30 || f.thoiLuongPhut > 240) {
-      e.thoiLuongPhut = "Thời lượng mỗi buổi từ 30 đến 240 phút";
     }
     if (f.khungGioSlots.length === 0) {
       e.khungGioSlots = "Thêm ít nhất 1 khung giờ học trong tuần";
@@ -301,6 +338,37 @@ export function YeuCauFormView({
     const nextErrs = validateAll();
     setErrors((prev) => ({ ...prev, [field]: nextErrs[field] }));
   };
+
+  const scheduleMetrics = useMemo(() => {
+    const durations = f.khungGioSlots
+      .map((s) => timeToMinutes(s.gioKetThuc) - timeToMinutes(s.gioBatDau))
+      .filter((d) => d > 0);
+    if (durations.length === 0) {
+      return {
+        soBuoiMoiTuan: 0,
+        thoiLuongPhut: 90,
+        minDuration: 0,
+        maxDuration: 0,
+      };
+    }
+    const counts = new Map<number, number>();
+    let modeDuration = durations[0]!;
+    let bestCount = 0;
+    for (const d of durations) {
+      const nextCount = (counts.get(d) ?? 0) + 1;
+      counts.set(d, nextCount);
+      if (nextCount > bestCount) {
+        bestCount = nextCount;
+        modeDuration = d;
+      }
+    }
+    return {
+      soBuoiMoiTuan: Math.min(7, Math.max(1, f.khungGioSlots.length)),
+      thoiLuongPhut: Math.min(1440, Math.max(1, modeDuration)),
+      minDuration: Math.min(...durations),
+      maxDuration: Math.max(...durations),
+    };
+  }, [f.khungGioSlots]);
 
   const handleSubmit = async (ev: React.FormEvent) => {
     ev.preventDefault();
@@ -320,8 +388,8 @@ export function YeuCauFormView({
       tieuChiGiaSu: f.tieuChiGiaSu.trim(),
       khuVuc: needsAddress ? f.khuVuc.trim() : "",
       hinhThuc: f.hinhThuc,
-      soBuoiMoiTuan: f.soBuoiMoiTuan,
-      thoiLuongPhut: f.thoiLuongPhut,
+      soBuoiMoiTuan: scheduleMetrics.soBuoiMoiTuan || 1,
+      thoiLuongPhut: scheduleMetrics.thoiLuongPhut,
       khungGioSlots: f.khungGioSlots,
       khungGio: slotsToLegacyStrings(f.khungGioSlots),
       batDau: f.batDau,
@@ -381,11 +449,6 @@ export function YeuCauFormView({
       <PageHeader
         title={
           coordinator ? "Tạo yêu cầu hộ phụ huynh" : "Tạo yêu cầu tìm gia sư"
-        }
-        description={
-          coordinator
-            ? "Ghi nhận nhu cầu học tập từ phụ huynh qua kênh liên hệ để đưa vào hàng đợi điều phối"
-            : "Điền nhu cầu học tập và khung giờ phù hợp để điều phối viên đề xuất tối đa 3 gia sư"
         }
       />
 
@@ -665,13 +728,13 @@ export function YeuCauFormView({
                   [
                     {
                       key: "TAI_NHA",
-                      title: "Học tại nhà",
-                      desc: "Gia sư đến dạy trực tiếp tại địa chỉ của gia đình",
+                      title: "Tại nhà",
+                      desc: "Gia sư dạy trực tiếp tại địa chỉ của gia đình",
                     },
                     {
                       key: "ONLINE",
-                      title: "Học trực tuyến",
-                      desc: "Học qua nền tảng trực tuyến, không giới hạn khu vực",
+                      title: "Trực tuyến",
+                      desc: "Học trực tuyến, không giới hạn khu vực",
                     },
                   ] as const
                 ).map((opt) => {
@@ -706,15 +769,22 @@ export function YeuCauFormView({
             </fieldset>
 
             {needsAddress && (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-[220px_1fr]">
-                <Field
-                  label="Quận / Khu vực *"
-                  placeholder="Ví dụ: Bình Thạnh"
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-[240px_1fr]">
+                <SelectField
+                  variant="auth"
+                  label="Quận / Huyện *"
                   value={f.khuVuc}
                   onChange={(e) => setField("khuVuc", e.target.value)}
                   onBlur={() => markTouched("khuVuc")}
                   error={touched.khuVuc || errors.khuVuc ? errors.khuVuc : undefined}
-                />
+                >
+                  <option value="">Chọn quận / huyện</option>
+                  {KHU_VUC_OPTIONS.map((q) => (
+                    <option key={q} value={q}>
+                      {q}
+                    </option>
+                  ))}
+                </SelectField>
                 <Field
                   label="Địa chỉ học cụ thể *"
                   placeholder="Số nhà, tên đường, phường/xã"
@@ -734,94 +804,78 @@ export function YeuCauFormView({
               4. Lịch học & ngân sách
             </h2>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <NumberStepperField
-                label="Số buổi mỗi tuần *"
-                value={f.soBuoiMoiTuan}
-                onChange={(n) => setField("soBuoiMoiTuan", n)}
-                min={1}
-                max={7}
-                suffix="buổi/tuần"
-                error={errors.soBuoiMoiTuan}
-              />
+            <AvailabilityIntervalPicker
+              label="Lịch học mong muốn *"
+              value={f.khungGioSlots}
+              onChange={(slots) => setField("khungGioSlots", slots)}
+              error={errors.khungGioSlots}
+            />
 
-              <div className="flex flex-col gap-1.5 sm:col-span-2">
-                <span className="text-[13px] font-medium leading-[18px] text-[#33465c]">
-                  Thời lượng mỗi buổi *
-                </span>
-                <div className="flex flex-wrap items-center gap-2">
-                  {DURATION_PRESETS.map((mins) => {
-                    const active =
-                      f.durationMode === "preset" && f.thoiLuongPhut === mins;
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="flex flex-col gap-2">
+                <div className="flex items-end gap-1.5">
+                  <Button
+                    variant="secondary"
+                    size="icon"
+                    onClick={() => stepBudget(-BUDGET_STEP)}
+                    disabled={!f.nganSachMoiBuoi || f.nganSachMoiBuoi <= 0}
+                    aria-label="Giảm ngân sách 50.000 ₫"
+                    className="h-[42px] w-10 shrink-0"
+                  >
+                    <Minus className="h-4 w-4" aria-hidden="true" />
+                  </Button>
+                  <CurrencyField
+                    label="Ngân sách dự kiến / buổi (không bắt buộc)"
+                    value={f.nganSachMoiBuoi}
+                    onChange={(val) => setField("nganSachMoiBuoi", val)}
+                    suffix="₫ / buổi"
+                    className="flex-1"
+                  />
+                  <Button
+                    variant="secondary"
+                    size="icon"
+                    onClick={() => stepBudget(BUDGET_STEP)}
+                    aria-label="Tăng ngân sách 50.000 ₫"
+                    className="h-[42px] w-10 shrink-0"
+                  >
+                    <Plus className="h-4 w-4" aria-hidden="true" />
+                  </Button>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {BUDGET_PRESETS.map((amount) => {
+                    const active = f.nganSachMoiBuoi === amount;
                     return (
                       <button
-                        key={mins}
+                        key={amount}
                         type="button"
-                        onClick={() => {
-                          setField("durationMode", "preset");
-                          setField("thoiLuongPhut", mins);
-                        }}
+                        aria-pressed={active}
+                        onClick={() => setField("nganSachMoiBuoi", amount)}
                         className={cn(
-                          "h-[42px] rounded-[8px] px-3.5 text-sm font-semibold tabular-nums transition-colors cursor-pointer",
+                          "rounded-full border px-2.5 py-1 text-xs font-semibold tabular-nums transition-colors cursor-pointer",
                           active
-                            ? "bg-[#116f7c] text-white"
-                            : "border border-[#bac7d6] bg-white text-[#33465c] hover:bg-[#f5f8fa]",
+                            ? "border-[#116f7c] bg-[#ddf2f4] text-[#116f7c]"
+                            : "border-[#dce4eb] bg-[#f5f8fa] text-[#33465c] hover:bg-[#eaf0f5]",
                         )}
                       >
-                        {mins} phút
+                        {amount.toLocaleString("vi-VN")} ₫
                       </button>
                     );
                   })}
                   <button
                     type="button"
-                    onClick={() => setField("durationMode", "custom")}
+                    aria-pressed={f.nganSachMoiBuoi === null}
+                    onClick={() => setField("nganSachMoiBuoi", null)}
                     className={cn(
-                      "h-[42px] rounded-[8px] px-3.5 text-sm font-semibold transition-colors cursor-pointer",
-                      f.durationMode === "custom"
-                        ? "bg-[#116f7c] text-white"
-                        : "border border-[#bac7d6] bg-white text-[#33465c] hover:bg-[#f5f8fa]",
+                      "rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer",
+                      f.nganSachMoiBuoi === null
+                        ? "border-[#116f7c] bg-[#ddf2f4] text-[#116f7c]"
+                        : "border-[#dce4eb] bg-[#f5f8fa] text-[#33465c] hover:bg-[#eaf0f5]",
                     )}
                   >
-                    Khác
+                    Thỏa thuận
                   </button>
-                  {f.durationMode === "custom" && (
-                    <div className="w-36">
-                      <NumberStepperField
-                        label="Số phút"
-                        value={f.thoiLuongPhut}
-                        onChange={(n) => setField("thoiLuongPhut", n)}
-                        min={30}
-                        max={240}
-                        step={15}
-                        suffix="phút"
-                      />
-                    </div>
-                  )}
                 </div>
-                {errors.thoiLuongPhut && (
-                  <p role="alert" className="text-xs text-[#b81c1c]">
-                    {errors.thoiLuongPhut}
-                  </p>
-                )}
               </div>
-            </div>
-
-            <AvailabilityIntervalPicker
-              label="Lịch học mong muốn *"
-              value={f.khungGioSlots}
-              onChange={(slots) => setField("khungGioSlots", slots)}
-              minDurationMinutes={f.thoiLuongPhut}
-              error={errors.khungGioSlots}
-            />
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <CurrencyField
-                label="Ngân sách dự kiến / buổi (không bắt buộc)"
-                value={f.nganSachMoiBuoi}
-                onChange={(val) => setField("nganSachMoiBuoi", val)}
-                suffix="₫ / buổi"
-                hint="Để trống nếu gia đình cần trung tâm tư vấn mức học phí phù hợp"
-              />
 
               <DateField
                 label="Ngày muốn bắt đầu (không bắt buộc)"
@@ -854,12 +908,7 @@ export function YeuCauFormView({
             )}
 
             {submitError && (
-              <p
-                role="alert"
-                className="rounded-[8px] border border-[#c93b3b]/30 bg-[#fdeeee] px-3.5 py-2.5 text-xs font-medium text-[#9f2424]"
-              >
-                {submitError}
-              </p>
+              <ErrorState variant="inline" message={submitError} />
             )}
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -903,7 +952,11 @@ export function YeuCauFormView({
               <div className="flex justify-between gap-3 border-b border-[#e3e8f0] pb-2.5">
                 <dt className="text-[#52677d]">Thời lượng</dt>
                 <dd className="text-right font-semibold tabular-nums text-[#172b4d]">
-                  {f.soBuoiMoiTuan} buổi/tuần, {f.thoiLuongPhut} phút/buổi
+                  {f.khungGioSlots.length === 0
+                    ? "Chưa chọn"
+                    : scheduleMetrics.minDuration === scheduleMetrics.maxDuration
+                      ? `${f.khungGioSlots.length} buổi/tuần, ${scheduleMetrics.minDuration} phút/buổi`
+                      : `${f.khungGioSlots.length} buổi/tuần (${scheduleMetrics.minDuration}–${scheduleMetrics.maxDuration} phút/buổi)`}
                 </dd>
               </div>
               <div className="flex flex-col gap-1 border-b border-[#e3e8f0] pb-2.5">
@@ -914,10 +967,17 @@ export function YeuCauFormView({
               </div>
               <div className="flex justify-between gap-3 border-b border-[#e3e8f0] pb-2.5">
                 <dt className="text-[#52677d]">Ngân sách dự kiến</dt>
-                <dd className="text-right font-semibold tabular-nums text-[#172b4d]">
-                  {f.nganSachMoiBuoi
-                    ? `${f.nganSachMoiBuoi.toLocaleString("vi-VN")} ₫ / buổi`
-                    : "Thỏa thuận"}
+                <dd className="text-right font-semibold text-[#172b4d]">
+                  {f.nganSachMoiBuoi ? (
+                    <MoneyText
+                      amount={f.nganSachMoiBuoi}
+                      size="sm"
+                      tone="primary"
+                      suffix="/ buổi"
+                    />
+                  ) : (
+                    "Thỏa thuận"
+                  )}
                 </dd>
               </div>
               <div className="flex justify-between gap-3">

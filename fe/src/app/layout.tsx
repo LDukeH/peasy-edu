@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
-import { Be_Vietnam_Pro, Fredoka, Inter } from "next/font/google";
+import { Be_Vietnam_Pro, Fredoka, Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { AppProviders } from "@/providers/app-providers";
 
 const inter = Inter({
   variable: "--font-inter",
   subsets: ["latin", "vietnamese"],
+  weight: ["400", "500", "600", "700"],
 });
 
 const beVietnamPro = Be_Vietnam_Pro({
@@ -18,6 +19,12 @@ const fredoka = Fredoka({
   variable: "--font-fredoka",
   subsets: ["latin"],
   weight: ["700"],
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  variable: "--font-jetbrains-mono",
+  subsets: ["latin", "vietnamese"],
+  weight: ["500", "600"],
 });
 
 export const metadata: Metadata = {
@@ -33,7 +40,7 @@ export default function RootLayout({
   return (
     <html
       lang="vi"
-      className={`${inter.variable} ${beVietnamPro.variable} ${fredoka.variable} h-full antialiased`}
+      className={`${inter.variable} ${beVietnamPro.variable} ${fredoka.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col font-sans bg-background text-foreground">
         <a

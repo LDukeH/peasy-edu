@@ -13,20 +13,22 @@
  */
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { Fragment, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import {
   ArrowLeft,
   Ban,
+  BookOpen,
   Check,
+  CheckCircle2,
   ChevronDown,
-  ChevronRight,
-  Copy,
+  ChevronUp,
   Pencil,
   Printer,
   Send,
   Wallet,
 } from "lucide-react";
 import {
+  TrangThaiDiemDanh,
   TrangThaiPhieuHocPhi,
   TrangThaiPhieuThu,
   type InvoiceDetailDto,
@@ -40,18 +42,20 @@ import {
   usePaymentsCancel,
 } from "@/api/generated/peasyApi";
 import { EmptyState } from "@/components/common/empty-state";
+import { ErrorState } from "@/components/common/error-state";
 import { LoadingSkeleton } from "@/components/common/loading-skeleton";
-import { Badge } from "@/components/ui/badge";
+import { PaymentQRBox } from "@/components/common/payment-qr-box";
+import { Badge, StatusBadge, type StatusTone } from "@/components/ui/badge";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { DateField, Field, TextareaField } from "@/components/ui/field";
 import { ConfirmDialog, Modal } from "@/components/ui/modal";
+import { MoneyText } from "@/components/ui/money-text";
 import { Notice } from "@/components/ui/notice";
 import { PageHeader } from "@/components/ui/page-header";
 import { extractApiError } from "@/lib/api-error";
 import {
   LOAI_BUOI_LABEL,
   PHUONG_THUC_LABEL,
-  THONG_TIN_NHAN_TIEN,
   TRANG_THAI_DIEM_DANH_LABEL,
   coTheGhiNhanThanhToan,
   coTheHuyPhieuHocPhi,
@@ -96,6 +100,23 @@ type Dialog =
   | { type: "xem-thu"; phieuThu: PaymentSummaryDto }
   | null;
 
+const DIEM_DANH_TONE: Record<TrangThaiDiemDanh, StatusTone> = {
+  CO_MAT: "success",
+  VANG_CO_PHEP: "neutral",
+  VANG_KHONG_PHEP: "warning",
+};
+
+function formatDdMmHhMm(iso: string): string {
+  const d = new Date(iso);
+  const part = (o: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", ...o }).format(d);
+  return `${part({ day: "2-digit", month: "2-digit" })} · ${part({
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  })}`;
+}
+
 export function ChiTietPhieuHocPhi({
   idParam,
   mode,
@@ -106,7 +127,7 @@ export function ChiTietPhieuHocPhi({
   const id = parseIdParam(idParam);
   const ve = DUONG_VE[mode];
 
-  const { data, isPending, isError, error } = useBillingFindOne(id ?? 0, {
+  const { data, isPending, isError, error, refetch } = useBillingFindOne(id ?? 0, {
     query: { enabled: id !== null, retry: false },
   });
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -126,8 +147,13 @@ export function ChiTietPhieuHocPhi({
     }
     return (
       <div className="mx-auto flex max-w-[1180px] flex-col gap-4">
-        <Notice tone="error">{message}</Notice>
-        <Link href={ve.href} className={buttonClasses("secondary", false, "sm")}>
+        <ErrorState
+          variant="retry"
+          title="Không tải được phiếu học phí"
+          message={message}
+          onRetry={() => refetch()}
+        />
+        <Link href={ve.href} className={cn(buttonClasses("secondary", false, "sm"), "w-fit")}>
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           {ve.label}
         </Link>
@@ -137,6 +163,8 @@ export function ChiTietPhieuHocPhi({
 
   const phieu = data;
   const laKeToan = mode === "ke-toan";
+  const hienHuongDanThanhToan =
+    !laKeToan && phieu.conNo > 0 && phieu.trangThai !== TrangThaiPhieuHocPhi.DA_HUY;
   const dong = (message: string) => {
     setDialog(null);
     setThongBao(message);
@@ -181,7 +209,7 @@ export function ChiTietPhieuHocPhi({
       <GhiChuTrangThai phieu={phieu} mode={mode} />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <KpiCard label="Tổng tiền" value={formatVND(phieu.tongTien)} />
+        <KpiCard label="Tổng tiền" tone="primary" value={formatVND(phieu.tongTien)} />
         <KpiCard label="Đã thanh toán" tone="success" value={formatVND(phieu.daThanhToan)} />
         <KpiCard
           label="Còn nợ"
@@ -191,9 +219,10 @@ export function ChiTietPhieuHocPhi({
         <KpiCard label="Hạn thanh toán" value={formatNgay(phieu.hanThanhToan)} />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
+      <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
         <div className="flex min-w-0 flex-col gap-6">
           <ChiTietTheoLop phieu={phieu} />
+          {hienHuongDanThanhToan && <HuongDanThanhToan phieu={phieu} />}
           <LichSuThanhToan
             phieu={phieu}
             laKeToan={laKeToan}
@@ -208,27 +237,36 @@ export function ChiTietPhieuHocPhi({
           {laKeToan && phieu.trangThai === TrangThaiPhieuHocPhi.NHAP && (
             <ChecklistPhatHanh phieu={phieu} onPhatHanh={() => setDialog({ type: "phat-hanh" })} />
           )}
-          {!laKeToan && phieu.conNo > 0 && phieu.trangThai !== TrangThaiPhieuHocPhi.DA_HUY && (
-            <HuongDanThanhToan phieu={phieu} />
-          )}
           <Card title="Thông tin phiếu">
             <dl className="flex flex-col gap-3.5">
               <InfoRow label="Người thanh toán">
                 {phieu.nguoiThanhToan.hoTen}
-                <span className="block text-xs font-normal text-[#52677d]">
+                <span className="block font-mono text-xs font-normal text-[#52677d]">
                   {phieu.nguoiThanhToan.ma}
                   {phieu.nguoiThanhToan.soDienThoai ? ` · ${phieu.nguoiThanhToan.soDienThoai}` : ""}
                 </span>
               </InfoRow>
               <InfoRow label="Kỳ học phí">{formatKyThang(phieu.kyThang)}</InfoRow>
               <InfoRow label="Ngày lập">{formatDateTimeVN(phieu.ngayLap)}</InfoRow>
-              <InfoRow label="Phát hành">
-                {phieu.thoiDiemPhatHanh ? formatDateTimeVN(phieu.thoiDiemPhatHanh) : "Chưa phát hành"}
+              <InfoRow label="Ngày phát hành">
+                {phieu.thoiDiemPhatHanh
+                  ? formatNgay(ngayVNTuISO(phieu.thoiDiemPhatHanh))
+                  : "Chưa phát hành"}
+              </InfoRow>
+              <InfoRow label="Hạn thanh toán">
+                <span
+                  className={cn(
+                    "tabular-nums",
+                    phieu.trangThai === TrangThaiPhieuHocPhi.QUA_HAN && "font-semibold text-[#9f2424]",
+                  )}
+                >
+                  {formatNgay(phieu.hanThanhToan)}
+                </span>
               </InfoRow>
               {laKeToan && (
                 <InfoRow label="Người lập">
                   {phieu.nguoiLap.hoTen}
-                  <span className="block text-xs font-normal text-[#52677d]">
+                  <span className="block font-mono text-xs font-normal text-[#52677d]">
                     {phieu.nguoiLap.ma}
                   </span>
                 </InfoRow>
@@ -320,15 +358,10 @@ function GhiChuTrangThai({
   if (mode === "ke-toan" && phieu.conNo > 0 && phieu.trangThai !== TrangThaiPhieuHocPhi.NHAP) {
     return <ThongBaoChuyenKhoanKeToan phieuId={phieu.id} />;
   }
-  if (mode === "gia-dinh" && phieu.conNo > 0) {
-    const quaHan = phieu.trangThai === TrangThaiPhieuHocPhi.QUA_HAN;
+  if (mode === "gia-dinh" && phieu.conNo > 0 && phieu.trangThai === TrangThaiPhieuHocPhi.QUA_HAN) {
     return (
-      <Notice
-        tone={quaHan ? "error" : "info"}
-        title={quaHan ? "Phiếu đã quá hạn thanh toán" : "Phiếu đang chờ thanh toán"}
-      >
-        Hạn thanh toán {formatNgay(phieu.hanThanhToan)}. Sau khi bạn nộp tiền, kế toán sẽ ghi
-        nhận và số tiền còn nợ tại đây được cập nhật. Nếu có thắc mắc về từng buổi, vui lòng liên hệ trung tâm.
+      <Notice tone="error" title="Phiếu đã quá hạn thanh toán">
+        Hạn thanh toán {formatNgay(phieu.hanThanhToan)}. Vui lòng thanh toán theo thông tin bên dưới hoặc liên hệ trung tâm nếu cần đối soát buổi học.
       </Notice>
     );
   }
@@ -390,129 +423,161 @@ function ChiTietTheoLop({ phieu }: { phieu: InvoiceDetailDto }) {
     });
 
   return (
-    <Card
-      title="Chi tiết theo lớp – học viên"
-      description="Bấm một dòng để xem từng buổi, đơn giá và hệ số tính phí"
-      bodyClassName="p-0"
-    >
+    <Card title="Chi tiết học phí theo môn / lớp" bodyClassName="flex flex-col gap-4 p-5">
       {phieu.chiTiet.length === 0 ? (
-        <p className="p-5 text-sm text-[#52677d]">Phiếu chưa có dòng học phí nào.</p>
+        <p className="text-sm text-[#52677d]">Phiếu chưa có dòng học phí nào.</p>
       ) : (
-        <TableScroll>
-          <table className="w-full min-w-[720px] border-collapse text-left">
-            <thead>
-              <tr>
-                <th className={thCls} aria-label="Mở rộng" />
-                <th className={thCls}>Lớp</th>
-                <th className={thCls}>Học viên</th>
-                <th className={`${thCls} text-right`}>Có mặt</th>
-                <th className={`${thCls} text-right`}>Vắng KP</th>
-                <th className={`${thCls} text-right`}>Không tính phí</th>
-                <th className={`${thCls} text-right`}>Đơn giá</th>
-                <th className={`${thCls} text-right`}>Thành tiền</th>
-              </tr>
-            </thead>
-            <tbody>
-              {phieu.chiTiet.map((dong) => {
-                const key = `${dong.lopHoc.id}-${dong.hocVien.id}`;
-                const mo = moRong.has(key);
-                const bodyId = `buoi-${key}`;
-                return (
-                  <Fragment key={key}>
-                    <tr className="hover:bg-[#f5f8fa]">
-                      <td className={`${tdCls} w-10`}>
-                        <button
-                          type="button"
-                          aria-expanded={mo}
-                          aria-controls={mo ? bodyId : undefined}
-                          aria-label={mo ? "Thu gọn các buổi" : "Xem các buổi"}
-                          onClick={() => toggle(key)}
-                          className="flex h-7 w-7 items-center justify-center rounded-[6px] text-[#52677d] hover:bg-[#eaf0f5] cursor-pointer"
-                        >
-                          {mo ? (
-                            <ChevronDown className="h-4 w-4" aria-hidden="true" />
-                          ) : (
-                            <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                          )}
-                        </button>
-                      </td>
-                      <td className={tdCls}>
-                        <span className="font-semibold">{dong.lopHoc.tenMonHoc}</span>
-                        <span className="block text-xs tabular-nums text-[#52677d]">
-                          {dong.lopHoc.ma}
+        <div className="flex flex-col gap-3.5">
+          {phieu.chiTiet.map((dong) => {
+            const key = `${dong.lopHoc.id}-${dong.hocVien.id}`;
+            const mo = moRong.has(key);
+            const bodyId = `buoi-${key}`;
+            const tongBuoi = dong.buoi.length;
+            return (
+              <div
+                key={key}
+                className="overflow-hidden rounded-[12px] border border-[#dce4eb] bg-white transition-colors"
+              >
+                <div className="flex flex-col gap-3 p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-start gap-3">
+                      <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] bg-[#eef8f9] text-[#116f7c]">
+                        <BookOpen className="h-4.5 w-4.5" aria-hidden="true" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="text-base font-semibold leading-6 text-[#172b4d]">
+                            {dong.lopHoc.tenMonHoc}
+                          </h3>
+                          <span className="rounded-[6px] bg-[#eaf0f5] px-2 py-0.5 font-mono text-xs font-semibold text-[#33465c]">
+                            {dong.lopHoc.ma}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 text-xs text-[#52677d]">
+                          Học viên:{" "}
+                          <span className="font-semibold text-[#172b4d]">
+                            {dong.hocVien.hoTen}
+                          </span>{" "}
+                          <span className="font-mono">({dong.hocVien.ma})</span>
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col items-end gap-0.5 text-right">
+                      <MoneyText amount={dong.thanhTien} tone="ink" size="md" />
+                      <span className="text-xs text-[#52677d] tabular-nums">
+                        {dong.donGia === null
+                          ? "Nhiều mức giá"
+                          : `${formatVND(dong.donGia)} / buổi`}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-[#e3e8f0] pt-3">
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-[#33465c] tabular-nums">
+                      <span className="rounded-full bg-[#ecfdf3] px-2.5 py-0.5 font-semibold text-[#166534]">
+                        {dong.soBuoiCoMat} buổi có mặt
+                      </span>
+                      {dong.soBuoiVangKhongPhep > 0 && (
+                        <span className="rounded-full bg-[#fff7de] px-2.5 py-0.5 font-semibold text-[#7a440a]">
+                          {dong.soBuoiVangKhongPhep} vắng KP (50%)
                         </span>
-                      </td>
-                      <td className={tdCls}>
-                        {dong.hocVien.hoTen}
-                        <span className="block text-xs tabular-nums text-[#52677d]">
-                          {dong.hocVien.ma}
+                      )}
+                      {dong.soBuoiKhongTinhPhi > 0 && (
+                        <span className="rounded-full bg-[#eaf0f5] px-2.5 py-0.5 font-medium text-[#52677d]">
+                          {dong.soBuoiKhongTinhPhi} không tính phí
                         </span>
-                      </td>
-                      <td className={`${tdCls} text-right tabular-nums`}>{dong.soBuoiCoMat}</td>
-                      <td className={`${tdCls} text-right tabular-nums`}>{dong.soBuoiVangKhongPhep}</td>
-                      <td className={`${tdCls} text-right tabular-nums`}>{dong.soBuoiKhongTinhPhi}</td>
-                      <td className={`${tdCls} text-right tabular-nums`}>
-                        {dong.donGia === null ? (
-                          <span className="text-xs text-[#52677d]">Nhiều mức giá</span>
-                        ) : (
-                          formatVND(dong.donGia)
-                        )}
-                      </td>
-                      <td className={`${tdCls} text-right font-semibold tabular-nums`}>
-                        {formatVND(dong.thanhTien)}
-                      </td>
-                    </tr>
-                    {mo && (
-                      <tr id={bodyId}>
-                        <td colSpan={8} className="border-b border-[#e3e8f0] bg-[#f8fafc] px-3 py-3 sm:px-6">
-                          <TableScroll>
-                            <table className="w-full min-w-[560px] border-collapse text-left">
-                              <thead>
-                                <tr>
-                                  <th className={thCls}>Buổi học</th>
-                                  <th className={thCls}>Loại</th>
-                                  <th className={thCls}>Điểm danh</th>
-                                  <th className={`${thCls} text-right`}>Đơn giá</th>
-                                  <th className={`${thCls} text-right`}>Hệ số</th>
-                                  <th className={`${thCls} text-right`}>Thành tiền</th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                {dong.buoi.map((b) => (
-                                  <tr key={b.chiTietId}>
-                                    <td className={tdCls}>
-                                      <span className="tabular-nums">
-                                        {formatKhungGioBuoi(b.buoiHoc.thoiGianBatDau, b.buoiHoc.thoiGianKetThuc)}
-                                      </span>
-                                      <span className="block text-xs tabular-nums text-[#52677d]">
-                                        {b.buoiHoc.ma}
-                                      </span>
-                                    </td>
-                                    <td className={tdCls}>{LOAI_BUOI_LABEL[b.buoiHoc.loai]}</td>
-                                    <td className={tdCls}>{TRANG_THAI_DIEM_DANH_LABEL[b.trangThaiDiemDanh]}</td>
-                                    <td className={`${tdCls} text-right tabular-nums`}>{formatVND(b.donGiaSnapshot)}</td>
-                                    <td className={`${tdCls} text-right tabular-nums`}>{formatHeSo(b.heSoTinhPhi)}</td>
-                                    <td className={`${tdCls} text-right font-medium tabular-nums`}>{formatVND(b.thanhTien)}</td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          </TableScroll>
-                        </td>
-                      </tr>
-                    )}
-                  </Fragment>
-                );
-              })}
-            </tbody>
-          </table>
-        </TableScroll>
+                      )}
+                    </div>
+
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      aria-expanded={mo}
+                      aria-controls={mo ? bodyId : undefined}
+                      onClick={() => toggle(key)}
+                      className="text-[#116f7c] hover:bg-[#eef8f9] hover:text-[#116f7c]"
+                    >
+                      <span>
+                        {mo
+                          ? `Thu gọn chi tiết buổi (${tongBuoi} buổi)`
+                          : `Xem chi tiết từng buổi (${tongBuoi} buổi)`}
+                      </span>
+                      {mo ? (
+                        <ChevronUp className="h-4 w-4" aria-hidden="true" />
+                      ) : (
+                        <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                      )}
+                    </Button>
+                  </div>
+                </div>
+
+                {mo && (
+                  <div
+                    id={bodyId}
+                    className="border-t border-[#dce4eb] bg-[#f8fafc] px-4 py-3"
+                  >
+                    <TableScroll>
+                      <table className="w-full min-w-[560px] border-collapse text-left">
+                        <thead>
+                          <tr>
+                            <th className={thCls}>Buổi học</th>
+                            <th className={thCls}>Loại</th>
+                            <th className={thCls}>Điểm danh</th>
+                            <th className={`${thCls} text-right`}>Đơn giá</th>
+                            <th className={`${thCls} text-right`}>Hệ số</th>
+                            <th className={`${thCls} text-right`}>Thành tiền</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {dong.buoi.map((b) => (
+                            <tr key={b.chiTietId}>
+                              <td className={tdCls}>
+                                <span className="tabular-nums">
+                                  {formatKhungGioBuoi(
+                                    b.buoiHoc.thoiGianBatDau,
+                                    b.buoiHoc.thoiGianKetThuc,
+                                  )}
+                                </span>
+                                <span className="block font-mono text-xs text-[#52677d]">
+                                  {b.buoiHoc.ma}
+                                </span>
+                              </td>
+                              <td className={tdCls}>{LOAI_BUOI_LABEL[b.buoiHoc.loai]}</td>
+                              <td className={tdCls}>
+                                <StatusBadge
+                                  tone={DIEM_DANH_TONE[b.trangThaiDiemDanh]}
+                                  label={TRANG_THAI_DIEM_DANH_LABEL[b.trangThaiDiemDanh]}
+                                />
+                              </td>
+                              <td className={`${tdCls} text-right`}>
+                                <MoneyText amount={b.donGiaSnapshot} size="sm" tone="ink" />
+                              </td>
+                              <td className={`${tdCls} text-right tabular-nums`}>
+                                {formatHeSo(b.heSoTinhPhi)}
+                              </td>
+                              <td className={`${tdCls} text-right`}>
+                                <MoneyText amount={b.thanhTien} size="sm" tone="ink" />
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </TableScroll>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
       )}
 
-      <dl className="flex flex-col gap-2 border-t border-[#dce4eb] bg-[#f8fafc] px-5 py-4 text-sm">
+      <dl className="flex flex-col gap-2.5 border-t border-[#dce4eb] pt-4 text-sm">
         <div className="flex items-center justify-between gap-4">
           <dt className="text-[#52677d]">Cộng các lớp</dt>
-          <dd className="tabular-nums">{formatVND(phieu.tongThanhTienLop)}</dd>
+          <dd>
+            <MoneyText amount={phieu.tongThanhTienLop} size="table" tone="ink" />
+          </dd>
         </div>
         {phieu.dieuChinh !== null && phieu.dieuChinh !== 0 && (
           <div className="flex items-start justify-between gap-4">
@@ -522,19 +587,28 @@ function ChiTietTheoLop({ phieu }: { phieu: InvoiceDetailDto }) {
                 <span className="block text-xs">{phieu.lyDoDieuChinh}</span>
               )}
             </dt>
-            <dd
-              className={cn(
-                "tabular-nums",
-                phieu.dieuChinh < 0 ? "text-[#166534]" : "text-[#9f2424]",
-              )}
-            >
-              {formatSignedVND(phieu.dieuChinh)}
+            <dd>
+              <MoneyText
+                amount={phieu.dieuChinh}
+                sign="auto"
+                size="table"
+                tone={phieu.dieuChinh < 0 ? "paid" : "overdue"}
+              />
             </dd>
           </div>
         )}
-        <div className="flex items-center justify-between gap-4 border-t border-[#dce4eb] pt-2 text-base font-semibold">
-          <dt>Tổng phải thu</dt>
-          <dd className="tabular-nums">{formatVND(phieu.tongTien)}</dd>
+        <div className="mt-1 flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[#77c5cf]/50 bg-[#eef8f9] px-4 py-3.5">
+          <div className="flex flex-col gap-0.5">
+            <dt className="text-sm font-semibold text-[#172b4d]">Tổng thanh toán</dt>
+            {phieu.daThanhToan > 0 && (
+              <span className="text-xs text-[#52677d] tabular-nums">
+                Đã thanh toán {formatVND(phieu.daThanhToan)} · Còn nợ {formatVND(phieu.conNo)}
+              </span>
+            )}
+          </div>
+          <dd className="font-display text-[28px] font-bold leading-9 tracking-tight text-[#116f7c] tabular-nums">
+            {formatVND(phieu.tongTien)}
+          </dd>
         </div>
       </dl>
     </Card>
@@ -757,9 +831,8 @@ function MocKeHoach({ phieu }: { phieu: InvoiceDetailDto }) {
   );
 }
 
-/** Figma · Gia đình · "Hướng dẫn thanh toán thủ công" (không có cổng thanh toán trực tuyến). */
+/** Figma · Gia đình · Thanh toán chuyển khoản VietQR + xác nhận đã chuyển (OQ-5A). */
 function HuongDanThanhToan({ phieu }: { phieu: InvoiceDetailDto }) {
-  const [daChep, setDaChep] = useState<string | null>(null);
   const homNay = useHomNay();
   const daGanKet = useDaGanKet();
   const daGui = useDemoStore((s) => s.chuyenKhoan[phieu.id]);
@@ -770,113 +843,94 @@ function HuongDanThanhToan({ phieu }: { phieu: InvoiceDetailDto }) {
   const [loiGui, setLoiGui] = useState<string | null>(null);
   const noiDung = noiDungChuyenKhoan(phieu.ma, phieu.chiTiet[0]?.hocVien.hoTen);
 
-  const chep = async (key: string, text: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setDaChep(key);
-      window.setTimeout(() => setDaChep((k) => (k === key ? null : k)), 1800);
-    } catch {
-      // Trình duyệt chặn clipboard: người dùng vẫn tự bôi đen để sao chép.
-    }
-  };
-
-  const dong = (key: string, label: string, value: string) => (
-    <div key={key} className="flex items-start justify-between gap-3">
-      <InfoRow label={label}>{value}</InfoRow>
-      <button
-        type="button"
-        onClick={() => chep(key, value)}
-        aria-label={`Sao chép ${label.toLowerCase()}`}
-        className="mt-3 inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-[6px] px-2 text-xs font-medium text-[#116f7c] hover:bg-[#eaf0f5]"
-      >
-        {daChep === key ? (
-          <>
-            <Check className="h-3.5 w-3.5" aria-hidden="true" /> Đã chép
-          </>
-        ) : (
-          <>
-            <Copy className="h-3.5 w-3.5" aria-hidden="true" /> Chép
-          </>
-        )}
-      </button>
-    </div>
-  );
+  const daGuiThongBao = daGanKet && Boolean(daGui);
 
   return (
-    <Card title="Hướng dẫn thanh toán thủ công">
-      <div className="flex flex-col gap-3.5">
-        <p className="text-sm leading-[22px] text-[#33465c]">
-          Chuyển khoản theo thông tin dưới đây hoặc liên hệ trung tâm để nộp tiền mặt và nhận phiếu thu.
-        </p>
-        <dl className="flex flex-col gap-3">
-          <InfoRow label="Ngân hàng">{THONG_TIN_NHAN_TIEN.nganHang}</InfoRow>
-          <InfoRow label="Chủ tài khoản">{THONG_TIN_NHAN_TIEN.chuTaiKhoan}</InfoRow>
-          {dong("stk", "Số tài khoản", THONG_TIN_NHAN_TIEN.soTaiKhoan)}
-          {dong("nd", "Nội dung chuyển khoản", noiDung)}
-          <InfoRow label="Số tiền cần chuyển">
-            <span className="tabular-nums">{formatVND(phieu.conNo)}</span>
-          </InfoRow>
-        </dl>
-        {daGanKet && daGui ? (
-          <Notice tone="success" small>
-            ✓ Đã nhận thông báo chuyển tiền của gia đình. Gửi lúc {formatGioNgay(daGui.at)} ·{" "}
-            {formatVND(daGui.soTien)} · mã GD {daGui.maGiaoDich}. Kế toán sẽ kiểm tra và cập nhật trạng
-            thái sau khi đối chiếu giao dịch.
-          </Notice>
-        ) : (
-          <form
-            noValidate
-            className="flex flex-col gap-3"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const tien = Number(soTien);
-              const ngayGui = ngay || homNay;
-              if (!Number.isInteger(tien) || tien <= 0) return setLoiGui("Nhập số tiền lớn hơn 0.");
-              if (!maGd.trim()) return setLoiGui("Nhập mã giao dịch ngân hàng.");
-              if (!ngayGui) return setLoiGui("Chọn ngày chuyển.");
-              setLoiGui(null);
-              guiChuyenKhoan(phieu.id, { ngay: ngayGui, soTien: tien, maGiaoDich: maGd.trim() });
-            }}
-          >
-            <DateField
-              variant="dialog"
-              label="Ngày chuyển"
-              value={ngay || homNay}
-              max={homNay || undefined}
-              onChange={(e) => setNgay(e.target.value)}
-            />
-            <Field
-              variant="dialog"
-              label="Số tiền đã chuyển (₫)"
-              inputMode="numeric"
-              value={soTien}
-              onChange={(e) => setSoTien(e.target.value.replace(/\D/g, ""))}
-            />
-            <Field
-              variant="dialog"
-              label="Mã giao dịch"
-              value={maGd}
-              maxLength={100}
-              onChange={(e) => setMaGd(e.target.value)}
-              placeholder="Ví dụ: 051226-042"
-            />
-            {loiGui && (
-              <p role="alert" className="text-xs font-medium text-[#9f2424]">
-                {loiGui}
-              </p>
-            )}
-            <Button type="submit" className="self-start">
-              <Check className="h-4 w-4" aria-hidden="true" />
-              Đã gửi thông báo chuyển tiền
-            </Button>
-          </form>
-        )}
-        <p className="text-xs leading-[18px] text-[#52677d]">
-          Không có cổng thanh toán trực tuyến. Thông báo chuyển tiền chưa phải đã thanh toán; kế toán đối
-          chiếu và ghi nhận. (Demo: thông báo lưu trong trình duyệt này.)
-        </p>
-      </div>
-    </Card>
+    <div className="flex flex-col gap-4">
+      <PaymentQRBox
+        amount={phieu.conNo}
+        transferContent={noiDung}
+        note={
+          <>
+            Hạn thanh toán <strong className="font-semibold">{formatNgay(phieu.hanThanhToan)}</strong>.
+            Không hỗ trợ cổng thanh toán trực tuyến; sau khi chuyển khoản hoặc nộp tiền mặt tại trung tâm, kế toán đối chiếu sao kê và cập nhật trạng thái phiếu.
+          </>
+        }
+      />
+
+      <Card title="Báo đã chuyển khoản">
+        <div className="flex flex-col gap-4">
+          {daGuiThongBao && daGui ? (
+            <>
+              <Notice tone="success" small>
+                Đã gửi thông báo chuyển khoản lúc {formatGioNgay(daGui.at)} ·{" "}
+                {formatVND(daGui.soTien)} · mã GD <span className="font-mono">{daGui.maGiaoDich}</span>.
+                Kế toán sẽ đối chiếu sao kê và ghi nhận thanh toán.
+              </Notice>
+              <Button disabled className="w-full sm:w-auto self-start">
+                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                Đã gửi thông báo ({formatDdMmHhMm(daGui.at)})
+              </Button>
+            </>
+          ) : (
+            <form
+              noValidate
+              className="flex flex-col gap-4"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const tien = Number(soTien);
+                const ngayGui = ngay || homNay;
+                if (!Number.isInteger(tien) || tien <= 0)
+                  return setLoiGui("Nhập số tiền lớn hơn 0.");
+                if (!maGd.trim()) return setLoiGui("Nhập mã giao dịch ngân hàng.");
+                if (!ngayGui) return setLoiGui("Chọn ngày chuyển.");
+                setLoiGui(null);
+                guiChuyenKhoan(phieu.id, {
+                  ngay: ngayGui,
+                  soTien: tien,
+                  maGiaoDich: maGd.trim(),
+                });
+              }}
+            >
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+                <DateField
+                  variant="dialog"
+                  label="Ngày chuyển"
+                  value={ngay || homNay}
+                  max={homNay || undefined}
+                  onChange={(e) => setNgay(e.target.value)}
+                />
+                <Field
+                  variant="dialog"
+                  label="Số tiền đã chuyển (₫)"
+                  inputMode="numeric"
+                  value={soTien}
+                  onChange={(e) => setSoTien(e.target.value.replace(/\D/g, ""))}
+                />
+                <Field
+                  variant="dialog"
+                  label="Mã giao dịch"
+                  value={maGd}
+                  maxLength={100}
+                  onChange={(e) => setMaGd(e.target.value)}
+                  placeholder="Ví dụ: 051226-042"
+                />
+              </div>
+              {loiGui && <ErrorState variant="inline" message={loiGui} />}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-xs leading-[18px] text-[#52677d]">
+                  Thông báo chuyển khoản lưu tạm trên trình duyệt đến khi trung tâm đối chiếu.
+                </p>
+                <Button type="submit">
+                  <Check className="h-4 w-4" aria-hidden="true" />
+                  Xác nhận đã chuyển khoản
+                </Button>
+              </div>
+            </form>
+          )}
+        </div>
+      </Card>
+    </div>
   );
 }
 

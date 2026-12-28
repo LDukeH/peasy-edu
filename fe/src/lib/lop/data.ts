@@ -33,7 +33,8 @@ export const TRANG_THAI_LOP_DOT: Record<TrangThaiLop, string> = {
 /** Số liệu tab ở Figma (tổng toàn hệ thống, không chỉ các dòng đang có mock). */
 export const LOP_TAB_COUNTS = {
   ALL: 254,
-  DANG_HOC: 198,
+  DANG_HOC: 186,
+  SAP_KHAI_GIANG: 12,
   HOC_THU: 8,
   TAM_DUNG: 6,
   KET_THUC: 42,
@@ -631,15 +632,49 @@ export function maHocThu(yeuCauMa: string): string {
   return `BH${String(n > 1000 ? n - 1000 : n).padStart(6, "0")}`;
 }
 
-/** Tab "Đã kết thúc / hủy" gộp KET_THUC và HUY. */
+/** Lớp đang ở trạng thái DANG_HOC nhưng ngày bắt đầu nằm sau hôm nay (OQ-4A). */
+export function laLopSapKhaiGiang(
+  lop: Pick<LopRecord, "trangThai" | "ngayBatDau">,
+  homNay: string,
+): boolean {
+  if (lop.trangThai !== "DANG_HOC") return false;
+  if (!homNay || !lop.ngayBatDau) return false;
+  return lop.ngayBatDau > homNay;
+}
+
+/** Tab "Đã kết thúc / hủy" gộp KET_THUC và HUY; hỗ trợ 6 tab OQ-4A khi truyền đủ bản ghi lớp + homNay. */
 export function khopTab(trangThai: TrangThaiLop, tab: LopTab): boolean {
   if (tab === "ALL") return true;
   if (tab === "KET_THUC") return trangThai === "KET_THUC" || trangThai === "HUY";
+  if (tab === "SAP_KHAI_GIANG") return false;
   return trangThai === tab;
 }
 
+/** Kiểm tra 1 lớp có khớp tab trạng thái trong 6 tab vòng đời (OQ-4A) hay không. */
+export function khopLopTab(
+  lop: Pick<LopRecord, "trangThai" | "ngayBatDau">,
+  tab: LopTab,
+  homNay: string,
+): boolean {
+  if (tab === "ALL") return true;
+  if (tab === "SAP_KHAI_GIANG") return laLopSapKhaiGiang(lop, homNay);
+  if (tab === "DANG_HOC") {
+    return lop.trangThai === "DANG_HOC" && !laLopSapKhaiGiang(lop, homNay);
+  }
+  if (tab === "KET_THUC") {
+    return lop.trangThai === "KET_THUC" || lop.trangThai === "HUY";
+  }
+  return lop.trangThai === tab;
+}
+
 /** Số liệu tab: số hệ thống theo Figma, cộng/trừ phần chênh do dữ liệu mock đã thêm hoặc đổi trạng thái. */
-export function demLopTheoTab(list: LopRecord[], key: LopTab, seed: LopRecord[] = LOP_MAU): number {
-  const cnt = (l: LopRecord[]) => (key === "ALL" ? l.length : l.filter((r) => khopTab(r.trangThai, key)).length);
-  return LOP_TAB_COUNTS[key] - cnt(seed) + cnt(list);
+export function demLopTheoTab(
+  list: LopRecord[],
+  key: LopTab,
+  homNay = "",
+  seed: LopRecord[] = LOP_MAU,
+): number {
+  const cnt = (l: LopRecord[]) =>
+    key === "ALL" ? l.length : l.filter((r) => khopLopTab(r, key, homNay)).length;
+  return Math.max(0, LOP_TAB_COUNTS[key] - cnt(seed) + cnt(list));
 }

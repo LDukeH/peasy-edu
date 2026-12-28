@@ -214,65 +214,64 @@ function mapRequestToRecord(
   req: RequestDto | RequestDetailDto,
   ctx: {
     subjectsById: Map<number, SubjectDto>;
-    parentsById: Map<number, ParentDto>;
-    studentsById: Map<number, StudentDto>;
     usersById: Map<number, UserDto>;
   },
 ): YeuCauApiRecord {
-  const detail = "hocVienIds" in req ? req : null;
+  const detail = "kenhTiepNhan" in req ? req : null;
   const mon = ctx.subjectsById.get(req.monHocId)?.tenMon ?? `Môn #${req.monHocId}`;
-  const firstStudent = detail?.hocVienIds.length
-    ? ctx.studentsById.get(detail.hocVienIds[0])
-    : undefined;
-  const parent = firstStudent?.phuHuynhId
-    ? ctx.parentsById.get(firstStudent.phuHuynhId)
-    : undefined;
   const staff = req.nhanVienPhuTrachId
     ? ctx.usersById.get(req.nhanVienPhuTrachId)
     : undefined;
 
-  const khungGioDto = detail?.khungGioMongMuon ?? [];
-  const khungGio = detail ? formatKhungGioFromDto(khungGioDto) : [];
-  const soBuoiMoiTuan = detail?.soBuoiMoiTuan ?? 2;
-  const thoiLuongPhut = detail?.thoiLuongPhut ?? 90;
-  const nganSach = detail?.nganSachMoiBuoi ?? null;
+  const khungGioDto = req.khungGioMongMuon ?? [];
+  const khungGio = formatKhungGioFromDto(khungGioDto);
+  const soBuoiMoiTuan = req.soBuoiMoiTuan ?? 2;
+  const thoiLuongPhut = req.thoiLuongPhut ?? 90;
+  const nganSach = req.nganSachMoiBuoi ?? null;
   const hinhThucStr = req.hinhThuc === HinhThucHoc.ONLINE ? "ONLINE" : "TAI_NHA";
-  const diaChi = detail?.diaChi ?? parent?.diaChi ?? "";
+  const diaChi = req.diaChi ?? "";
+  const hocVienTen =
+    req.hocVienTenList && req.hocVienTenList.length > 0
+      ? req.hocVienTenList.join(", ")
+      : `Học viên (${req.hocVienIds?.length ?? 1})`;
 
   return {
     apiId: req.id,
     monHocId: req.monHocId,
     nguoiThanhToanId: req.nguoiThanhToanId,
-    hocVienIds: detail?.hocVienIds ?? [],
+    hocVienIds: req.hocVienIds ?? [],
     nhanVienPhuTrachId: req.nhanVienPhuTrachId,
     capHoc: req.capHoc,
-    soBuoiMoiTuan: detail?.soBuoiMoiTuan,
-    thoiLuongPhut: detail?.thoiLuongPhut,
-    khungGioDto: detail?.khungGioMongMuon,
+    soBuoiMoiTuan,
+    thoiLuongPhut,
+    khungGioDto,
     nganSachMoiBuoi: nganSach,
     ma: req.ma,
-    phuHuynh: parent?.hoTen ?? `Người thanh toán #${req.nguoiThanhToanId}`,
-    phuHuynhMa: parent?.ma ?? `PH${String(req.nguoiThanhToanId).padStart(5, "0")}`,
-    soDienThoai: parent?.soDienThoai ?? "—",
-    email: parent?.email ?? "",
-    hocVien: firstStudent?.hoTen ?? `Học viên (${detail?.hocVienIds.length ?? 1})`,
-    hocVienMa: firstStudent?.ma,
+    phuHuynh: req.nguoiThanhToanTen ?? `Người thanh toán #${req.nguoiThanhToanId}`,
+    phuHuynhMa: `PH${String(req.nguoiThanhToanId).padStart(5, "0")}`,
+    soDienThoai: req.nguoiThanhToanSdt ?? "—",
+    email: "",
+    hocVien: hocVienTen,
+    hocVienMa: undefined,
     mon,
     lop: parseGradeNumber(req.khoiLop),
-    truong: firstStudent?.truong ?? "",
+    truong: "",
     khuVuc: diaChi || (req.hinhThuc === HinhThucHoc.ONLINE ? "Trực tuyến" : "—"),
     diaChi,
     nganSachMin: nganSach ?? 0,
     nganSachMax: nganSach ?? 0,
     trangThai: req.trangThai,
-    phuTrach: staff?.hoTen ?? (req.nhanVienPhuTrachId ? `NV #${req.nhanVienPhuTrachId}` : ""),
+    phuTrach:
+      req.nhanVienPhuTrachTen ??
+      staff?.hoTen ??
+      (req.nhanVienPhuTrachId ? `NV #${req.nhanVienPhuTrachId}` : ""),
     ngayTiepNhan: formatIsoDateVN(req.ngayTiepNhan),
     ngayTiepNhanIso: req.ngayTiepNhan?.slice(0, 10),
-    ngayMuonBatDauIso: detail?.ngayMuonBatDau ?? undefined,
+    ngayMuonBatDauIso: req.ngayMuonBatDau ?? undefined,
     hinhThucHoc: hinhThucStr,
     form: {
       capHoc: req.capHoc,
-      truong: firstStudent?.truong ?? "",
+      truong: "",
       lop: req.khoiLop,
       mon,
       monHocId: req.monHocId,
@@ -285,7 +284,7 @@ function mapRequestToRecord(
       thoiLuongPhut,
       khungGioSlots: khungGioDto,
       khungGio,
-      batDau: detail?.ngayMuonBatDau ?? "",
+      batDau: req.ngayMuonBatDau ?? "",
       nganSachMoiBuoi: nganSach,
       diaChi,
     },
@@ -300,7 +299,7 @@ export function useSubjectsCatalog() {
   const enabled = !isMockingEnabled;
   const query = useSubjectsFindAll(
     { trangThai: TrangThaiMonHoc.DANG_SU_DUNG },
-    { query: { enabled } },
+    { query: { enabled, staleTime: 10 * 60_000 } },
   );
   return {
     subjects: query.data ?? [],
@@ -380,20 +379,16 @@ export function useRequestsApiList(options?: { isStaff?: boolean }) {
 
   const reqQ = useRequestsFindAll({ page: 1, pageSize: 100 }, { query: { enabled } });
   const subjectsQ = useSubjectsFindAll(undefined, { query: { enabled } });
-  const parentsQ = useParentsFindAll({ page: 1, pageSize: 100 }, { query: { enabled: enabled && isStaff } });
-  const studentsQ = useStudentsFindAll({ page: 1, pageSize: 100 }, { query: { enabled: enabled && isStaff } });
   const usersQ = useUsersFindAll({ vaiTro: VaiTro.DIEU_PHOI, page: 1, pageSize: 50 }, { query: { enabled: canReadUsers } });
 
   const items = useMemo<YeuCauApiRecord[]>(() => {
     if (!enabled) return mockList;
     const subjectsById = new Map((subjectsQ.data ?? []).map((s) => [s.id, s]));
-    const parentsById = new Map((parentsQ.data?.items ?? []).map((p) => [p.id, p]));
-    const studentsById = new Map((studentsQ.data?.items ?? []).map((s) => [s.id, s]));
     const usersById = new Map((usersQ.data?.items ?? []).map((u) => [u.id, u]));
     return (reqQ.data?.items ?? []).map((r) =>
-      mapRequestToRecord(r, { subjectsById, parentsById, studentsById, usersById }),
+      mapRequestToRecord(r, { subjectsById, usersById }),
     );
-  }, [enabled, mockList, reqQ.data, subjectsQ.data, parentsQ.data, studentsQ.data, usersQ.data]);
+  }, [enabled, mockList, reqQ.data, subjectsQ.data, usersQ.data]);
 
   return {
     yeuCau: items,
@@ -420,19 +415,32 @@ export function useRequestDetailByMa(ma: string, options?: { isStaff?: boolean }
 
   const detailQ = useRequestsFindOne(reqId, { query: { enabled: enabled && reqId > 0 } });
   const subjectsQ = useSubjectsFindAll(undefined, { query: { enabled } });
-  const parentsQ = useParentsFindAll({ page: 1, pageSize: 100 }, { query: { enabled: enabled && isStaff } });
-  const studentsQ = useStudentsFindAll({ page: 1, pageSize: 100 }, { query: { enabled: enabled && isStaff } });
   const usersQ = useUsersFindAll({ vaiTro: VaiTro.DIEU_PHOI, page: 1, pageSize: 50 }, { query: { enabled: canReadUsers } });
 
   const record = useMemo<YeuCauApiRecord | null>(() => {
     if (!enabled) return mockRec ?? null;
     if (!detailQ.data) return null;
     const subjectsById = new Map((subjectsQ.data ?? []).map((s) => [s.id, s]));
-    const parentsById = new Map((parentsQ.data?.items ?? []).map((p) => [p.id, p]));
-    const studentsById = new Map((studentsQ.data?.items ?? []).map((s) => [s.id, s]));
     const usersById = new Map((usersQ.data?.items ?? []).map((u) => [u.id, u]));
-    return mapRequestToRecord(detailQ.data, { subjectsById, parentsById, studentsById, usersById });
-  }, [enabled, mockRec, detailQ.data, subjectsQ.data, parentsQ.data, studentsQ.data, usersQ.data]);
+    return mapRequestToRecord(detailQ.data, { subjectsById, usersById });
+  }, [enabled, mockRec, detailQ.data, subjectsQ.data, usersQ.data]);
+
+  const queryError = enabled ? (searchQ.error ?? detailQ.error ?? null) : null;
+  const errorStatus =
+    queryError && typeof queryError === "object" && "response" in queryError
+      ? (queryError as { response?: { status?: number } }).response?.status
+      : undefined;
+  const isError = enabled && Boolean(searchQ.isError || detailQ.isError);
+  const isNotFound =
+    enabled &&
+    !searchQ.isLoading &&
+    !detailQ.isLoading &&
+    ((searchQ.isSuccess && !matched) || errorStatus === 404);
+
+  const refetch = () => {
+    void searchQ.refetch();
+    if (reqId > 0) void detailQ.refetch();
+  };
 
   return {
     record,
@@ -440,6 +448,10 @@ export function useRequestDetailByMa(ma: string, options?: { isStaff?: boolean }
     staffList: usersQ.data?.items ?? [],
     subjects: subjectsQ.data ?? [],
     isLoading: enabled && (searchQ.isLoading || (reqId > 0 && detailQ.isLoading)),
+    isError,
+    error: queryError,
+    isNotFound,
+    refetch,
   };
 }
 

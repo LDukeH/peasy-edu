@@ -89,9 +89,15 @@
   --color-warn-dot: #b2730d;
   --color-table-head: #f1f5f9;
   --color-table-line: #e3e8f0;
+  --color-money-primary: #116f7c;
+  --color-money-ink: #172b4d;
+  --color-money-paid: #166534;
+  --color-money-overdue: #9f2424;
+  --color-money-pending: #7a440a;
   --font-sans: var(--font-inter), system-ui, sans-serif;
   --font-display: var(--font-be-vietnam-pro), var(--font-inter), system-ui, sans-serif;
   --font-brand: var(--font-fredoka), var(--font-inter), sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
 }
 
 body {
@@ -104,4 +110,13 @@ body {
 :focus-visible {
   outline: 2px solid var(--color-brand);
   outline-offset: 2px;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }

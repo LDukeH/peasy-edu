@@ -2,7 +2,13 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
-  partialPrefetching: true,
+  devIndicators: false,
+  experimental: {
+    optimizePackageImports: ["lucide-react", "recharts", "@fullcalendar/react"],
+    instantInsights: {
+      validationLevel: "manual-warning",
+    },
+  },
   turbopack: {
     rules: {
       "*.css": {
@@ -13,7 +19,7 @@ const nextConfig: NextConfig = {
   },
   async rewrites() {
     const backendUrl = (
-      process.env.BACKEND_URL || "http://localhost:4000"
+      process.env.BACKEND_URL || "http://127.0.0.1:4000"
     ).replace(/\/+$/, "");
     return [
       {

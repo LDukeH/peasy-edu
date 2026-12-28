@@ -130,7 +130,7 @@ export function DirectTutorDetailModal({
                 href="/gia-dinh/ket-noi"
                 className="font-semibold text-[#166534] underline underline-offset-4"
               >
-                Xem liên hệ →
+                Xem liên hệ
               </Link>
             </div>
           </Notice>

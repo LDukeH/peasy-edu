@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { CalendarX2, RefreshCw } from "lucide-react";
+import { AlertTriangle, CalendarX2, SlidersHorizontal } from "lucide-react";
 import { useClassesFindAll, useTutorsFindAll } from "@/api/generated/peasyApi";
 import {
   LoaiBuoiHoc,
@@ -12,11 +12,16 @@ import {
   VaiTro,
   type SessionSummaryDto,
 } from "@/api/generated/model";
-import { Button } from "@/components/ui/button";
+import { ErrorState } from "@/components/common/error-state";
+import { Button, buttonClasses } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { useAuthSession } from "@/hooks/use-auth-session";
+import { extractApiError } from "@/lib/api-error";
 import {
+  detectSessionConflicts,
+  formatDateVN,
   formatRangeLabelVN,
+  formatTimeVN,
   type CalendarViewMode,
 } from "./calendar-utils";
 import type { FullCalendarBoardHandle } from "./fullcalendar-board";
@@ -113,6 +118,12 @@ export function LichHocView() {
     [sessions],
   );
 
+  const conflictInfo = useMemo(
+    () => detectSessionConflicts(sessions),
+    [sessions],
+  );
+  const firstConflict = conflictInfo.pairs[0] ?? null;
+
   const hasActiveFilters = Boolean(
     searchInput.trim() ||
       giaSuId !== undefined ||
@@ -180,6 +191,59 @@ export function LichHocView() {
         isFetching={sessionsQuery.isFetching}
       />
 
+      {/* Banner phát hiện xung đột lịch trực tiếp từ danh sách buổi đã tải */}
+      {firstConflict && (
+        <div
+          role="alert"
+          className="flex flex-col gap-3 rounded-[12px] border-[1.5px] border-[#c93b3b] bg-[#fdeeee] px-4 py-3.5 text-[#9f2424] sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div className="flex min-w-0 items-start gap-2.5">
+            <AlertTriangle
+              className="mt-0.5 h-5 w-5 shrink-0 text-[#c93b3b]"
+              aria-hidden="true"
+            />
+            <div className="min-w-0 text-sm leading-5">
+              <p className="font-semibold">
+                Phát hiện {conflictInfo.pairs.length} cặp buổi học trùng lịch
+              </p>
+              <p className="mt-0.5 text-xs leading-[18px] text-[#9f2424]/90">
+                {firstConflict.reason === "GIA_SU"
+                  ? `Gia sư ${firstConflict.sessionA.giaSuThucDay.hoTen}`
+                  : `Lớp ${firstConflict.sessionA.lopHoc.ma}`}{" "}
+                trùng{" "}
+                <span className="font-mono font-semibold">
+                  {firstConflict.sessionA.lopHoc.ma}
+                </span>{" "}
+                &amp;{" "}
+                <span className="font-mono font-semibold">
+                  {firstConflict.sessionB.lopHoc.ma}
+                </span>{" "}
+                ({formatDateVN(firstConflict.overlapStartIso)} ·{" "}
+                {formatTimeVN(firstConflict.overlapStartIso)}–
+                {formatTimeVN(firstConflict.overlapEndIso)},{" "}
+                {firstConflict.overlapMinutes} phút).
+              </p>
+            </div>
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <Button
+              variant="destructive"
+              size="sm"
+              onClick={() => setSelectedSession(firstConflict.sessionB)}
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+              Điều chỉnh lịch
+            </Button>
+            <Link
+              href="/dieu-phoi/lich-hoc/trung-lich"
+              className={buttonClasses("destructive-outline", false, "sm")}
+            >
+              Xem đối chiếu trùng lịch
+            </Link>
+          </div>
+        </div>
+      )}
+
       {/* Cảnh báo buổi có phản đối cần xử lý */}
       {disputeCount > 0 && (
         <Notice
@@ -214,22 +278,17 @@ export function LichHocView() {
 
       {/* Lỗi tải dữ liệu */}
       {sessionsQuery.isError && (
-        <Notice tone="error" small title="Không thể tải dữ liệu lịch học">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span>
-              {sessionsQuery.error?.message ||
-                "Đã xảy ra lỗi khi gọi GET /api/sessions."}
-            </span>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => sessionsQuery.refetch()}
-            >
-              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-              Thử lại
-            </Button>
-          </div>
-        </Notice>
+        <ErrorState
+          variant="retry"
+          title="Không thể tải dữ liệu lịch học"
+          message={
+            extractApiError(
+              sessionsQuery.error,
+              "Đã xảy ra lỗi khi tải danh sách buổi học.",
+            ).message
+          }
+          onRetry={() => sessionsQuery.refetch()}
+        />
       )}
 
       {/* Lưới lịch chính */}
@@ -237,6 +296,7 @@ export function LichHocView() {
         <FullCalendarBoard
           boardRef={boardRef}
           sessions={sessions}
+          conflictingSessionIds={conflictInfo.conflictingIds}
           viewMode={viewMode}
           onRangeChange={handleRangeChange}
           onSelectSession={setSelectedSession}
@@ -272,11 +332,8 @@ export function LichHocView() {
         )}
       </div>
 
-      {/* Chú thích múi giờ khớp Figma 2431:12248 */}
-      <p className="text-xs leading-5 text-[#52677d]">
-        Buổi học diễn ra tại nhà hoặc trực tuyến; lớp trực tuyến có đường dẫn
-        học trong chi tiết buổi và chi tiết lớp. Múi giờ: Việt Nam (GMT+7).
-      </p>
+      {/* Chú thích múi giờ rút gọn theo Figma */}
+      <p className="text-xs leading-5 text-[#52677d]">Múi giờ: GMT+7</p>
 
       {/* Drawer chi tiết buổi học */}
       <SessionDetailDrawer

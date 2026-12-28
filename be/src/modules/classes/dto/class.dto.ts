@@ -199,6 +199,20 @@ export class ClassEnrollmentDto {
   hocPhiMoiBuoi: number | null;
 }
 
+export class ClassPayerContactDto {
+  @ApiProperty({ type: 'integer', example: 1 })
+  id: number;
+
+  @ApiProperty({ type: String, nullable: true, example: 'PH00001' })
+  ma: string | null;
+
+  @ApiProperty({ example: 'Nguyễn Văn An' })
+  hoTen: string;
+
+  @ApiProperty({ type: String, nullable: true, example: '0912345678' })
+  soDienThoai: string | null;
+}
+
 /** Một dòng tóm tắt lớp trong danh sách GET /classes. */
 export class ClassSummaryDto {
   @ApiProperty({ type: 'integer', example: 12 })
@@ -258,6 +272,14 @@ export class ClassSummaryDto {
   @ApiProperty({ type: ClassTutorSummaryRefDto, nullable: true })
   giaSuHienTai: ClassTutorSummaryRefDto | null;
 
+  @ApiProperty({
+    type: ClassPayerContactDto,
+    nullable: true,
+    description:
+      'Thông tin phụ huynh hoặc học viên tự thanh toán của lớp. Ẩn SĐT với vai trò GIA_SU.',
+  })
+  phuHuynh: ClassPayerContactDto | null;
+
   @ApiProperty({ type: 'integer', example: 1 })
   soHocVienDangHoc: number;
 
@@ -314,6 +336,14 @@ export class ClassDetailDto {
 
   @ApiProperty({ type: ClassStaffRefDto })
   nhanVienPhuTrach: ClassStaffRefDto;
+
+  @ApiProperty({
+    type: ClassPayerContactDto,
+    nullable: true,
+    description:
+      'Thông tin phụ huynh hoặc học viên tự thanh toán của lớp. Ẩn SĐT với vai trò GIA_SU.',
+  })
+  phuHuynh: ClassPayerContactDto | null;
 
   @ApiProperty({ enum: CapHoc, enumName: 'CapHoc', example: CapHoc.THCS })
   capHoc: CapHoc;

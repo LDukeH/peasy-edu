@@ -17,7 +17,7 @@ import "@fullcalendar/react/themes/classic/theme.css";
 import "@fullcalendar/react/themes/classic/palette.css";
 import "./fullcalendar-peasy.css";
 
-import { CheckCircle2 } from "lucide-react";
+import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import { HinhThucHoc, type SessionSummaryDto } from "@/api/generated/model";
 import { cn } from "@/lib/utils";
 import {
@@ -41,6 +41,7 @@ export interface FullCalendarBoardHandle {
 interface FullCalendarBoardProps {
   boardRef: React.RefObject<FullCalendarBoardHandle | null>;
   sessions: SessionSummaryDto[];
+  conflictingSessionIds?: Set<number>;
   viewMode: CalendarViewMode;
   onRangeChange: (range: { tuNgay: string; denNgay: string }) => void;
   onSelectSession: (session: SessionSummaryDto) => void;
@@ -50,6 +51,7 @@ const TITLE_COLOR_BY_TONE: Record<SessionVisualTone, string> = {
   regular: "text-[#116f7c]",
   trial: "text-[#7a440a]",
   makeup: "text-[#4338ca]",
+  conflict: "text-[#9f2424]",
   dispute: "text-[#9f2424]",
   leave: "text-[#52677d]",
   cancelled: "text-[#52677d] line-through",
@@ -60,6 +62,7 @@ const PLUGINS = [timeGridPlugin, dayGridPlugin, classicThemePlugin];
 export function FullCalendarBoard({
   boardRef,
   sessions,
+  conflictingSessionIds,
   viewMode,
   onRangeChange,
   onSelectSession,
@@ -88,8 +91,11 @@ export function FullCalendarBoard({
   }, [viewMode]);
 
   const events = useMemo(
-    () => sessions.map(mapSessionToCalendarEvent),
-    [sessions],
+    () =>
+      sessions.map((s) =>
+        mapSessionToCalendarEvent(s, conflictingSessionIds?.has(s.id) ?? false),
+      ),
+    [sessions, conflictingSessionIds],
   );
 
   const { slotMinTime, slotMaxTime } = useMemo(
@@ -120,18 +126,25 @@ export function FullCalendarBoard({
       return <div className="truncate text-xs font-semibold">{info.event.title}</div>;
     }
 
-    const { session, tone, startTimeText, badgeText, isCompleted } = meta;
+    const { session, tone, startTimeText, badgeText, isCompleted, isConflicting } = meta;
     const isMonth = viewMode === "dayGridMonth";
 
     if (isMonth) {
       return (
         <div className="flex items-center gap-1 px-1 py-0.5 text-[11px] leading-4">
-          <span className={cn("font-semibold shrink-0", TITLE_COLOR_BY_TONE[tone])}>
+          <span className={cn("font-semibold shrink-0 tabular-nums", TITLE_COLOR_BY_TONE[tone])}>
             {startTimeText}
           </span>
           <span className="truncate text-[#172b4d]">{session.lopHoc.tenMonHoc}</span>
           {badgeText && (
-            <span className="ml-auto shrink-0 rounded bg-white/75 px-1 text-[10px] font-semibold text-[#33465c]">
+            <span
+              className={cn(
+                "ml-auto shrink-0 rounded px-1 text-[10px] font-semibold",
+                isConflicting
+                  ? "bg-[#c93b3b] text-white"
+                  : "bg-white/75 text-[#33465c]",
+              )}
+            >
               {badgeText}
             </span>
           )}
@@ -141,31 +154,36 @@ export function FullCalendarBoard({
 
     return (
       <div className="flex h-full flex-col gap-0.5 overflow-hidden text-left leading-[17px]">
-        <div className="flex items-center gap-1">
+        <div className="flex items-center justify-between gap-1">
           <span
             className={cn(
-              "truncate text-xs font-semibold",
+              "truncate text-xs font-semibold tabular-nums",
               TITLE_COLOR_BY_TONE[tone],
             )}
           >
             {startTimeText} · {session.lopHoc.tenMonHoc}
           </span>
-          {isCompleted && (
+          {isConflicting ? (
+            <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-[#c93b3b] px-1.5 py-0.5 text-[10px] font-semibold leading-none text-white">
+              <AlertTriangle className="h-2.5 w-2.5" aria-hidden="true" />
+              Trùng lịch
+            </span>
+          ) : isCompleted ? (
             <CheckCircle2
               className="h-3.5 w-3.5 shrink-0 text-[#166534]"
               aria-label="Đã diễn ra"
             />
-          )}
+          ) : null}
         </div>
         <div className="truncate text-xs font-medium text-[#172b4d]">
-          {session.lopHoc.ma} ·{" "}
+          <span className="font-mono text-[11px]">{session.lopHoc.ma}</span> ·{" "}
           {session.lopHoc.hinhThuc === HinhThucHoc.ONLINE
             ? "Trực tuyến"
             : "Tại nhà"}
         </div>
         <div className="truncate text-[11px] text-[#52677d]">
           {session.giaSuThucDay.hoTen}
-          {badgeText ? ` · ${badgeText}` : ""}
+          {badgeText && !isConflicting ? ` · ${badgeText}` : ""}
         </div>
       </div>
     );
@@ -183,6 +201,7 @@ export function FullCalendarBoard({
           firstDay={1}
           timeZone={VN_TIME_ZONE}
           allDaySlot={false}
+          slotEventOverlap={false}
           slotMinTime={slotMinTime}
           slotMaxTime={slotMaxTime}
           scrollTime="16:00:00"

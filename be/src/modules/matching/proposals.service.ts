@@ -129,11 +129,49 @@ function nhatKyYeuCau(
  */
 @Injectable()
 export class ProposalsService {
+  private static readonly EXPIRE_THROTTLE_MS = 30_000;
+  private static readonly EXPIRE_CACHE_MAX = 500;
+  private readonly lastExpireAt = new Map<string, number>();
+  private readonly expireInFlight = new Map<string, Promise<void>>();
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly matching: MatchingService,
     private readonly storage: StorageService,
   ) {}
+
+  private async ghiQuaHanCoGioiHan(
+    cacheKey: string,
+    pham: Prisma.DeXuatGiaSuWhereInput,
+  ): Promise<void> {
+    const useThrottle = !process.env.VITEST;
+    if (useThrottle) {
+      const last = this.lastExpireAt.get(cacheKey);
+      if (last && Date.now() - last < ProposalsService.EXPIRE_THROTTLE_MS) {
+        return;
+      }
+      const pending = this.expireInFlight.get(cacheKey);
+      if (pending) return pending;
+    }
+
+    const task = this.ghiQuaHan(pham)
+      .then(() => {
+        if (useThrottle) {
+          if (this.lastExpireAt.size >= ProposalsService.EXPIRE_CACHE_MAX) {
+            this.lastExpireAt.clear();
+          }
+          this.lastExpireAt.set(cacheKey, Date.now());
+        }
+      })
+      .finally(() => {
+        this.expireInFlight.delete(cacheKey);
+      });
+
+    if (useThrottle) {
+      this.expireInFlight.set(cacheKey, task);
+    }
+    return task;
+  }
 
   // ---------- Đề xuất của một yêu cầu ----------
 
@@ -141,7 +179,7 @@ export class ProposalsService {
     yeuCauId: number,
     user: AuthUser,
   ): Promise<RequestProposalsDto> {
-    await this.ghiQuaHan({ yeuCauId });
+    await this.ghiQuaHanCoGioiHan(`yc:${yeuCauId}`, { yeuCauId });
     return this.layTheoYeuCau(yeuCauId, user);
   }
 
@@ -320,7 +358,9 @@ export class ProposalsService {
       giaSu: { taiKhoanId: user.id },
       phanHoiPhuHuynh: PhanHoiDeXuatPhuHuynh.CHON,
     };
-    await this.ghiQuaHan({ giaSu: { taiKhoanId: user.id } });
+    await this.ghiQuaHanCoGioiHan(`gs:${user.id}`, {
+      giaSu: { taiKhoanId: user.id },
+    });
 
     // Hai nhóm nối tiếp: đang chờ (hạn gần nhất trước), rồi đã xong (mới nhất trước).
     const loc = query.phanHoiGiaSu;
@@ -342,6 +382,25 @@ export class ProposalsService {
 
     const page = query.page ?? 1;
     const pageSize = query.pageSize ?? 20;
+    if (cacNhom.length === 1) {
+      const nhom = cacNhom[0];
+      const [total, loiMoi] = await Promise.all([
+        this.prisma.deXuatGiaSu.count({ where: nhom.where }),
+        this.prisma.deXuatGiaSu.findMany({
+          ...nhom,
+          select: LOI_MOI_SELECT,
+          skip: (page - 1) * pageSize,
+          take: pageSize,
+        }),
+      ]);
+      return {
+        items: loiMoi.map(toTutorInvitationDto),
+        total,
+        page,
+        pageSize,
+      };
+    }
+
     let boQua = (page - 1) * pageSize;
     let total = 0;
     const items: TutorInvitationDto[] = [];

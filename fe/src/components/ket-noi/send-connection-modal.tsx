@@ -169,7 +169,7 @@ export function SendConnectionModal({
                 href="/gia-dinh/ket-noi"
                 className="font-semibold text-[#9f2424] underline underline-offset-4"
               >
-                Quản lý lời mời →
+                Quản lý lời mời
               </Link>
             </div>
           </Notice>

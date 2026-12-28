@@ -21,7 +21,7 @@ import { Modal } from "@/components/ui/modal";
 import { Notice } from "@/components/ui/notice";
 import { useAuthSession } from "@/hooks/use-auth-session";
 import { extractApiError } from "@/lib/api-error";
-import { cn } from "@/lib/utils";
+import { cn, formatKhoiLop } from "@/lib/utils";
 import {
   Card,
   Chip,
@@ -231,7 +231,7 @@ function NoiDung({
           });
           setKetQua({
             tone: "error",
-            tieuDe: "Phát hiện trùng lịch (S05)",
+            tieuDe: "Phát hiện trùng lịch",
             noiDung: formatScheduleConflictMessage(conflict),
             hasConflict: true,
           });
@@ -356,7 +356,7 @@ function NoiDung({
             >
               {lop.nguonYeuCau}
             </Link>
-            {lop.nguonHocThu && <> → {lop.nguonHocThu}</>}
+            {lop.nguonHocThu && <> · {lop.nguonHocThu}</>}
           </span>
         )}
       </p>
@@ -512,7 +512,7 @@ function NoiDung({
                       href="/dieu-phoi/lich-hoc/trung-lich"
                       className={buttonClasses("secondary")}
                     >
-                      Mở màn xử lý trùng lịch (S05)
+                      Mở màn xử lý trùng lịch
                     </Link>
                   </div>
                 )}
@@ -640,7 +640,7 @@ function NoiDung({
                   huynh và học viên được xem.
                 </p>
                 <p className="text-[#116f7c]">
-                  Xem toàn bộ {lop.hocLieu.tong} học liệu →
+                  Xem toàn bộ {lop.hocLieu.tong} học liệu
                 </p>
               </div>
             </Card>
@@ -663,7 +663,7 @@ function NoiDung({
                   {lop.hocVienTen}
                 </dd>
                 <dt className="text-xs text-[#52677d]">
-                  Học viên · Lớp {lop.khoi}
+                  Học viên{lop.khoi ? ` · ${formatKhoiLop(lop.khoi)}` : ""}
                 </dt>
               </div>
               <Dong
@@ -680,7 +680,7 @@ function NoiDung({
                     ) : (
                       lop.phuHuynhTen || "—"
                     )}
-                    {lop.soDienThoai ? ` · ${lop.soDienThoai}` : ""}
+                    {lop.soDienThoai && lop.soDienThoai !== "—" ? ` · ${lop.soDienThoai}` : ""}
                   </>
                 }
               />
@@ -692,28 +692,43 @@ function NoiDung({
           </Card>
 
           <Card title="Từ yêu cầu đến lớp học">
-            {lop.lichSu.length === 0 ? (
+            {!lop.nguonYeuCau && lop.lichSu.length === 0 ? (
               <p className="text-xs text-[#52677d]">
                 Lớp không tạo từ yêu cầu trong hệ thống.
               </p>
             ) : (
-              <ul className="flex flex-col gap-3">
-                {lop.lichSu.map((h) => (
-                  <li
-                    key={`${h.title}-${h.note}`}
-                    className="flex gap-2 text-xs leading-[18px]"
-                  >
-                    <Check
-                      className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#52677d]"
-                      aria-hidden
-                    />
-                    <div>
-                      <p className="text-[#33465c]">{h.title}</p>
-                      <p className="text-[#52677d]">{h.note}</p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
+              <div className="flex flex-col gap-3">
+                {lop.nguonYeuCau && (
+                  <p className="text-xs text-[#33465c]">
+                    Yêu cầu gốc:{" "}
+                    <Link
+                      href={`/dieu-phoi/yeu-cau/${lop.nguonYeuCau}`}
+                      className="font-semibold text-[#116f7c] hover:underline"
+                    >
+                      {lop.nguonYeuCau}
+                    </Link>
+                  </p>
+                )}
+                {lop.lichSu.length > 0 && (
+                  <ul className="flex flex-col gap-3">
+                    {lop.lichSu.map((h) => (
+                      <li
+                        key={`${h.title}-${h.note}`}
+                        className="flex gap-2 text-xs leading-[18px]"
+                      >
+                        <Check
+                          className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#52677d]"
+                          aria-hidden
+                        />
+                        <div>
+                          <p className="text-[#33465c]">{h.title}</p>
+                          <p className="text-[#52677d]">{h.note}</p>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
             )}
           </Card>
 

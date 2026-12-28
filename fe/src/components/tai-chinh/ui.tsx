@@ -7,9 +7,9 @@ import type {
   TrangThaiPhieuHocPhi,
   TrangThaiPhieuThu,
 } from "@/api/generated/model";
-import { Badge } from "@/components/ui/badge";
+import { StatusBadge, type StatusTone } from "@/components/ui/badge";
+import { ErrorState } from "@/components/common/error-state";
 import { SelectField } from "@/components/ui/field";
-import { Notice } from "@/components/ui/notice";
 import { extractApiError } from "@/lib/api-error";
 import {
   TRANG_THAI_BANG_THU_LAO,
@@ -22,6 +22,26 @@ import { cn } from "@/lib/utils";
 
 /* ----------------------------- Badges ----------------------------- */
 
+const PHIEU_HOC_PHI_TONE: Record<TrangThaiPhieuHocPhi, StatusTone> = {
+  NHAP: "neutral",
+  DA_PHAT_HANH: "info",
+  THANH_TOAN_MOT_PHAN: "warning",
+  DA_THANH_TOAN: "success",
+  QUA_HAN: "danger",
+  DA_HUY: "neutral",
+};
+
+const BANG_THU_LAO_TONE: Record<TrangThaiBangThuLao, StatusTone> = {
+  NHAP: "warning",
+  DA_CHOT: "info",
+  DA_CHI_TRA: "success",
+};
+
+const PHIEU_THU_TONE: Record<TrangThaiPhieuThu, StatusTone> = {
+  HOP_LE: "success",
+  DA_HUY: "neutral",
+};
+
 export function PhieuHocPhiBadge({
   trangThai,
   className,
@@ -31,13 +51,11 @@ export function PhieuHocPhiBadge({
 }) {
   const cfg = TRANG_THAI_PHIEU_HOC_PHI[trangThai];
   return (
-    <Badge variant={cfg.variant} className={className}>
-      <span
-        aria-hidden="true"
-        className={cn("h-1.5 w-1.5 shrink-0 rounded-full", cfg.dot)}
-      />
-      {cfg.label}
-    </Badge>
+    <StatusBadge
+      tone={PHIEU_HOC_PHI_TONE[trangThai]}
+      label={cfg.label}
+      className={className}
+    />
   );
 }
 
@@ -50,19 +68,29 @@ export function BangThuLaoBadge({
 }) {
   const cfg = TRANG_THAI_BANG_THU_LAO[trangThai];
   return (
-    <Badge variant={cfg.variant} className={className}>
-      <span
-        aria-hidden="true"
-        className={cn("h-1.5 w-1.5 shrink-0 rounded-full", cfg.dot)}
-      />
-      {cfg.label}
-    </Badge>
+    <StatusBadge
+      tone={BANG_THU_LAO_TONE[trangThai]}
+      label={cfg.label}
+      className={className}
+    />
   );
 }
 
-export function PhieuThuBadge({ trangThai }: { trangThai: TrangThaiPhieuThu }) {
+export function PhieuThuBadge({
+  trangThai,
+  className,
+}: {
+  trangThai: TrangThaiPhieuThu;
+  className?: string;
+}) {
   const cfg = TRANG_THAI_PHIEU_THU[trangThai];
-  return <Badge variant={cfg.variant}>{cfg.label}</Badge>;
+  return (
+    <StatusBadge
+      tone={PHIEU_THU_TONE[trangThai]}
+      label={cfg.label}
+      className={className}
+    />
+  );
 }
 
 /* ------------------------------ Cards ----------------------------- */
@@ -76,16 +104,18 @@ export function KpiCard({
   label: string;
   value: ReactNode;
   hint?: ReactNode;
-  tone?: "default" | "danger" | "success";
+  tone?: "default" | "danger" | "success" | "primary" | "pending";
 }) {
   return (
     <div className="flex min-w-0 flex-col gap-1 rounded-[12px] border border-[#dce4eb] bg-white p-4">
       <p className="text-xs font-semibold leading-[18px] text-[#52677d]">{label}</p>
       <p
         className={cn(
-          "font-display text-xl font-semibold tabular-nums leading-7 sm:text-2xl sm:leading-8",
+          "font-display text-xl font-bold tabular-nums leading-7 sm:text-2xl sm:leading-8",
           tone === "danger" && "text-[#9f2424]",
           tone === "success" && "text-[#166534]",
+          tone === "primary" && "text-[#116f7c]",
+          tone === "pending" && "text-[#7a440a]",
           tone === "default" && "text-[#172b4d]",
         )}
       >
@@ -151,16 +181,22 @@ export function InfoRow({ label, children }: { label: string; children: ReactNod
 export function ApiErrorNotice({
   error,
   fallback,
+  onRetry,
   className,
 }: {
   error: unknown;
   fallback: string;
+  onRetry?: () => void;
   className?: string;
 }) {
   return (
-    <Notice tone="error" className={className}>
-      {extractApiError(error, fallback).message}
-    </Notice>
+    <ErrorState
+      variant="retry"
+      title={fallback}
+      message={extractApiError(error, fallback).message}
+      onRetry={onRetry}
+      className={className}
+    />
   );
 }
 

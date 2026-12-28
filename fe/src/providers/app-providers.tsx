@@ -1,10 +1,15 @@
 "use client";
 
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  QueryClient,
+  QueryClientProvider,
+} from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
 import { ReactNode, useEffect, useState } from "react";
-import { getAuthMeQueryKey } from "@/api/generated/peasyApi";
 import { initMocks, isMockingEnabled } from "@/mocks/init";
+
+const AUTH_ME_QUERY_KEY = ["/api/auth/me"] as const;
 import {
   subscribeCrossTabAuthChange,
   writeCachedUser,
@@ -28,7 +33,13 @@ export function AppProviders({ children }: { children: ReactNode }) {
     () =>
       new QueryClient({
         defaultOptions: {
-          queries: { retry: 1, refetchOnWindowFocus: false },
+          queries: {
+            staleTime: 30_000,
+            gcTime: 5 * 60_000,
+            placeholderData: keepPreviousData,
+            retry: 1,
+            refetchOnWindowFocus: false,
+          },
         },
       }),
   );
@@ -44,7 +55,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
       queryClient.removeQueries({
         predicate: (q) => q.queryKey[0] !== "/api/auth/me",
       });
-      queryClient.setQueryData(getAuthMeQueryKey(), null);
+      queryClient.setQueryData(AUTH_ME_QUERY_KEY, null);
       const isPublic = PUBLIC_ROUTES.some((route) =>
         route === "/" ? pathname === "/" : pathname.startsWith(route),
       );
@@ -62,7 +73,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
       if (kind === "logout") {
         clearClientSession();
       } else {
-        void queryClient.invalidateQueries({ queryKey: getAuthMeQueryKey() });
+        void queryClient.invalidateQueries({ queryKey: AUTH_ME_QUERY_KEY });
       }
     });
 

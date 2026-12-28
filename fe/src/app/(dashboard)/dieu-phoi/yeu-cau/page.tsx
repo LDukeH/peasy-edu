@@ -3,11 +3,12 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronRight, Plus, RotateCcw, Search } from "lucide-react";
+import { ChevronRight, Plus } from "lucide-react";
 import { VaiTro } from "@/api/generated/model";
 import { DataTable, type ColumnDef } from "@/components/common/data-table";
+import { TableFilterBar } from "@/components/common/table-filter-bar";
 import { Badge, RequestStatusBadge, UrgencyBadge } from "@/components/ui/badge";
-import { Button, buttonClasses } from "@/components/ui/button";
+import { buttonClasses } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { useAuthSession } from "@/hooks/use-auth-session";
 import { cn } from "@/lib/utils";
@@ -237,7 +238,6 @@ export default function DieuPhoiYeuCauPage() {
             {rowsAll.length} yêu cầu
           </Badge>
         }
-        description="Tiếp nhận, tư vấn xác nhận nhu cầu và ghép gia sư theo quy trình điều phối"
         actions={
           !isManagerReadOnly ? (
             <Link
@@ -267,155 +267,112 @@ export default function DieuPhoiYeuCauPage() {
             className="flex flex-col items-start gap-1 rounded-[12px] border border-[#dce4eb] bg-white p-4 sm:p-5 text-left transition-colors hover:border-[#116f7c]/50 hover:bg-[#f8fbfc] cursor-pointer"
           >
             <span className="text-xs font-medium text-[#52677d]">{k.label}</span>
-            <span className="text-2xl font-semibold tabular-nums leading-8 text-[#172b4d]">
+            <span className="font-display text-2xl font-bold tabular-nums leading-8 text-[#172b4d]">
               {k.value}
             </span>
           </button>
         ))}
       </section>
 
-      {/* Đầy đủ 8 tab lọc theo trạng thái */}
-      <div
-        role="tablist"
-        aria-label="Lọc theo trạng thái yêu cầu"
-        className="flex items-center gap-1 overflow-x-auto border-b border-[#dce4eb] pb-px"
-      >
-        {STATUS_TABS.map((t) => {
-          const active = tab === t.key;
-          const count = isMockingEnabled
+      <TableFilterBar
+        tabs={STATUS_TABS.map((t) => ({
+          value: t.key,
+          label: t.label,
+          count: isMockingEnabled
             ? demYeuCauTheoTab(rowsAll, t.key)
             : t.key === "ALL"
               ? rowsAll.length
-              : rowsAll.filter((r) => r.trangThai === t.key).length;
-          return (
+              : rowsAll.filter((r) => r.trangThai === t.key).length,
+        }))}
+        activeTab={tab}
+        onTabChange={(v) => {
+          setTab(v as TabKey);
+          setPage(1);
+        }}
+        searchValue={q}
+        onSearchChange={(v) => {
+          setQ(v);
+          setPage(1);
+        }}
+        searchPlaceholder="Tìm mã YC, tên phụ huynh hoặc học viên"
+        searchAriaLabel="Tìm kiếm yêu cầu"
+        activeFilterCount={
+          (mon ? 1 : 0) + (khuVuc ? 1 : 0) + (phuTrach ? 1 : 0) + (urgentOnly ? 1 : 0)
+        }
+        onResetFilters={resetFilters}
+        filters={
+          <>
+            <select
+              aria-label="Lọc theo môn học"
+              value={mon}
+              onChange={(e) => {
+                setMon(e.target.value);
+                setPage(1);
+              }}
+              className="h-10 rounded-[8px] border border-[#bac7d6] bg-white px-3 text-[13px] text-[#33465c] focus:border-[#116f7c] focus:outline-none"
+            >
+              <option value="">Tất cả môn học</option>
+              {uniqSorted(rowsAll.map((r) => r.mon)).map((m) => (
+                <option key={m} value={m}>
+                  {m}
+                </option>
+              ))}
+            </select>
+
+            <select
+              aria-label="Lọc theo khu vực"
+              value={khuVuc}
+              onChange={(e) => {
+                setKhuVuc(e.target.value);
+                setPage(1);
+              }}
+              className="h-10 rounded-[8px] border border-[#bac7d6] bg-white px-3 text-[13px] text-[#33465c] focus:border-[#116f7c] focus:outline-none"
+            >
+              <option value="">Tất cả khu vực</option>
+              {uniqSorted(rowsAll.map((r) => r.khuVuc)).map((kv) => (
+                <option key={kv} value={kv}>
+                  {kv}
+                </option>
+              ))}
+            </select>
+
+            <select
+              aria-label="Lọc theo điều phối viên phụ trách"
+              value={phuTrach}
+              onChange={(e) => {
+                setPhuTrach(e.target.value);
+                setPage(1);
+              }}
+              className="h-10 rounded-[8px] border border-[#bac7d6] bg-white px-3 text-[13px] text-[#33465c] focus:border-[#116f7c] focus:outline-none"
+            >
+              <option value="">Mọi người phụ trách</option>
+              <option value={UNASSIGNED_FILTER}>Chưa phân công</option>
+              {uniqSorted(rowsAll.map((r) => r.phuTrach)).map((pt) => (
+                <option key={pt} value={pt}>
+                  {tenDieuPhoiVien(pt)}
+                </option>
+              ))}
+            </select>
+
             <button
-              key={t.key}
-              role="tab"
-              aria-selected={active}
               type="button"
+              aria-pressed={urgentOnly}
               onClick={() => {
-                setTab(t.key);
+                setUrgentOnly((v) => !v);
                 setPage(1);
               }}
               className={cn(
-                "flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2.5 text-[13px] transition-colors cursor-pointer whitespace-nowrap",
-                active
-                  ? "border-[#116f7c] font-semibold text-[#116f7c]"
-                  : "border-transparent font-medium text-[#52677d] hover:text-[#172b4d]",
+                "h-10 rounded-[8px] px-3 text-xs font-semibold transition-colors cursor-pointer",
+                urgentOnly
+                  ? "bg-[#fff7de] border border-[#b2730d] text-[#7a440a]"
+                  : "border border-[#bac7d6] bg-white text-[#33465c] hover:bg-[#f5f8fa]",
               )}
             >
-              <span>{t.label}</span>
-              <span
-                className={cn(
-                  "rounded-full px-1.5 py-0.5 text-[11px] tabular-nums",
-                  active
-                    ? "bg-[#ddf2f4] text-[#116f7c]"
-                    : "bg-[#eaf0f5] text-[#52677d]",
-                )}
-              >
-                {count}
-              </span>
+              Cần xử lý gấp
             </button>
-          );
-        })}
-      </div>
-
-      {/* Thanh tìm kiếm & lọc */}
-      <div className="flex flex-wrap items-center gap-2.5 rounded-[12px] border border-[#dce4eb] bg-white p-3">
-        <div className="relative flex min-w-[220px] flex-1 items-center">
-          <Search
-            className="pointer-events-none absolute left-3 h-4 w-4 text-[#52677d]"
-            aria-hidden="true"
-          />
-          <input
-            type="search"
-            value={q}
-            onChange={(e) => {
-              setQ(e.target.value);
-              setPage(1);
-            }}
-            placeholder="Tìm mã YC, tên phụ huynh hoặc học viên"
-            aria-label="Tìm kiếm yêu cầu"
-            className="h-9 w-full rounded-[8px] border border-[#bac7d6] bg-white pl-9 pr-3 text-[13px] text-[#172b4d] placeholder:text-[#8594a8] focus:border-[#116f7c] focus:outline-none focus:ring-2 focus:ring-[#116f7c]/20"
-          />
-        </div>
-
-        <select
-          aria-label="Lọc theo môn học"
-          value={mon}
-          onChange={(e) => {
-            setMon(e.target.value);
-            setPage(1);
-          }}
-          className="h-9 rounded-[8px] border border-[#bac7d6] bg-white px-3 text-[13px] text-[#33465c] focus:border-[#116f7c] focus:outline-none"
-        >
-          <option value="">Tất cả môn học</option>
-          {uniqSorted(rowsAll.map((r) => r.mon)).map((m) => (
-            <option key={m} value={m}>
-              {m}
-            </option>
-          ))}
-        </select>
-
-        <select
-          aria-label="Lọc theo khu vực"
-          value={khuVuc}
-          onChange={(e) => {
-            setKhuVuc(e.target.value);
-            setPage(1);
-          }}
-          className="h-9 rounded-[8px] border border-[#bac7d6] bg-white px-3 text-[13px] text-[#33465c] focus:border-[#116f7c] focus:outline-none"
-        >
-          <option value="">Tất cả khu vực</option>
-          {uniqSorted(rowsAll.map((r) => r.khuVuc)).map((kv) => (
-            <option key={kv} value={kv}>
-              {kv}
-            </option>
-          ))}
-        </select>
-
-        <select
-          aria-label="Lọc theo điều phối viên phụ trách"
-          value={phuTrach}
-          onChange={(e) => {
-            setPhuTrach(e.target.value);
-            setPage(1);
-          }}
-          className="h-9 rounded-[8px] border border-[#bac7d6] bg-white px-3 text-[13px] text-[#33465c] focus:border-[#116f7c] focus:outline-none"
-        >
-          <option value="">Mọi người phụ trách</option>
-          <option value={UNASSIGNED_FILTER}>Chưa phân công</option>
-          {uniqSorted(rowsAll.map((r) => r.phuTrach)).map((pt) => (
-            <option key={pt} value={pt}>
-              {tenDieuPhoiVien(pt)}
-            </option>
-          ))}
-        </select>
-
-        <button
-          type="button"
-          aria-pressed={urgentOnly}
-          onClick={() => {
-            setUrgentOnly((v) => !v);
-            setPage(1);
-          }}
-          className={cn(
-            "h-9 rounded-[8px] px-3 text-xs font-semibold transition-colors cursor-pointer",
-            urgentOnly
-              ? "bg-[#fff7de] border border-[#b2730d] text-[#7a440a]"
-              : "border border-[#bac7d6] bg-white text-[#33465c] hover:bg-[#f5f8fa]",
-          )}
-        >
-          Cần xử lý gấp
-        </button>
-
-        {hasActiveFilters && (
-          <Button variant="ghost" size="sm" onClick={resetFilters}>
-            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-            Đặt lại
-          </Button>
-        )}
-      </div>
+          </>
+        }
+      />
 
       {/* Bảng tương tác chuẩn — click toàn dòng, phân trang chỉ hiện khi > 8 bản ghi, KHÔNG có thanh cuộn giả */}
       <DataTable

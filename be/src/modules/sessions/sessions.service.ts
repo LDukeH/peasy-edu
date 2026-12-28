@@ -114,10 +114,44 @@ function taiKhoanSoHuuNguoiThanhToan(
 
 @Injectable()
 export class SessionsService {
+  private static readonly LAZY_SYNC_TTL_MS = 60_000;
+  private lastLazySyncAt = 0;
+  private lazySyncInFlight: Promise<void> | null = null;
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly classSchedulesService: ClassSchedulesService,
   ) {}
+
+  private async dongBoBuoiQuaHan(bayGio: Date): Promise<void> {
+    const useThrottle = !process.env.VITEST;
+    if (useThrottle) {
+      if (Date.now() - this.lastLazySyncAt < SessionsService.LAZY_SYNC_TTL_MS) {
+        return;
+      }
+      if (this.lazySyncInFlight) {
+        return this.lazySyncInFlight;
+      }
+    }
+
+    const task = Promise.all([
+      this.chuyenBuoiQuaGioChoXacNhan(this.prisma, bayGio),
+      this.tuDongXacNhanQuaHan48Gio(this.prisma, bayGio),
+    ])
+      .then(() => {
+        if (useThrottle) {
+          this.lastLazySyncAt = Date.now();
+        }
+      })
+      .finally(() => {
+        this.lazySyncInFlight = null;
+      });
+
+    if (useThrottle) {
+      this.lazySyncInFlight = task;
+    }
+    return task;
+  }
 
   private async docHanPhuHuynhXacNhanGio(
     db: Pick<PrismaService, 'thamSoNghiepVu'>,
@@ -473,8 +507,7 @@ export class SessionsService {
     user: AuthUser,
   ): Promise<SessionListResponseDto> {
     const bayGio = new Date();
-    await this.chuyenBuoiQuaGioChoXacNhan(this.prisma, bayGio);
-    await this.tuDongXacNhanQuaHan48Gio(this.prisma, bayGio);
+    await this.dongBoBuoiQuaHan(bayGio);
 
     const conditions: Prisma.BuoiHocWhereInput[] = [];
     const laGiaSu = user.vaiTro === VaiTro.GIA_SU;

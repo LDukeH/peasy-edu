@@ -648,9 +648,10 @@ export class RequestsService {
     const where: Prisma.YeuCauWhereInput =
       dieuKien.length > 0 ? { AND: dieuKien } : {};
 
-    const [items, total] = await this.prisma.$transaction([
+    const [items, total] = await Promise.all([
       this.prisma.yeuCau.findMany({
         where,
+        include: YEU_CAU_CHI_TIET_INCLUDE,
         orderBy: [{ ngayTiepNhan: 'desc' }, { id: 'desc' }],
         skip: (page - 1) * pageSize,
         take: pageSize,

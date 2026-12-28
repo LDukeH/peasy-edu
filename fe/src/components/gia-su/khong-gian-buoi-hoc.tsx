@@ -1,27 +1,39 @@
 "use client";
 
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { Check, FileText, Trash2, Upload } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
+import { CalendarDays, Check, FileText, Trash2, Upload } from "lucide-react";
 import { useSessionsRecordAttendance } from "@/api/generated/peasyApi";
-import { HinhThucHoc, TrangThaiDiemDanh, TrangThaiXacNhanBuoiHoc } from "@/api/generated/model";
+import {
+  HinhThucHoc,
+  TrangThaiBuoiHoc,
+  TrangThaiDiemDanh,
+  TrangThaiXacNhanBuoiHoc,
+} from "@/api/generated/model";
 import { useAuthSession } from "@/hooks/use-auth-session";
 import { isMockingEnabled } from "@/mocks/init";
-import { Button } from "@/components/ui/button";
+import { LoadingSkeleton } from "@/components/common/loading-skeleton";
+import { Button, buttonClasses } from "@/components/ui/button";
+import { Notice } from "@/components/ui/notice";
+import { getApiErrorInfo } from "@/lib/matching-helpers";
 import { cn } from "@/lib/utils";
 import {
+  invalidateSessionRelatedQueries,
+  useBuoiHocApiDetail,
+  useBuoiHocApiList,
+  type BuoiHocApiRecord,
+} from "@/lib/buoi-hoc/api";
+import {
   DUNG_LUONG_HOC_LIEU_TOI_DA_MB,
+  TRANG_THAI_BUOI_HOC_LABEL,
   TRANG_THAI_XAC_NHAN_LABEL,
-  type BuoiHocMockRecord,
   type TepHocLieu,
 } from "@/lib/buoi-hoc/data";
 import {
   guiBaoCaoBuoiChoGiaDinh,
-  isSessionsEndpointUnimplemented,
   luuNhapBaoCaoBuoi,
-  useBuoiHocList,
-  useBuoiHocStoreReady,
 } from "@/lib/buoi-hoc/store";
 
 const DIEM_DANH_OPTIONS: Array<{ value: TrangThaiDiemDanh; label: string }> = [
@@ -31,39 +43,115 @@ const DIEM_DANH_OPTIONS: Array<{ value: TrangThaiDiemDanh; label: string }> = [
 ];
 
 export function KhongGianBuoiHocWorkspace() {
-  const ready = useBuoiHocStoreReady();
+  const router = useRouter();
   const searchParams = useSearchParams();
   const maParam = searchParams.get("ma") ?? "";
-  const allSessions = useBuoiHocList();
+  const idParam = Number(searchParams.get("id"));
+  const { sessions: allSessions, ready, error: listError } = useBuoiHocApiList();
+  const [classFilter, setClassFilter] = useState<string>("ALL");
 
-  // Lọc các buổi của gia sư Nguyễn Minh Anh (GS00018) đã hoặc đang diễn ra để mở không gian buổi học
-  const tutorSessions = useMemo(
-    () =>
-      allSessions.filter(
+  const tutorSessions = useMemo(() => {
+    if (isMockingEnabled) {
+      return allSessions.filter(
         (b) =>
           b.giaSuMa === "GS00018" &&
           (b.ma === "BH000207" || b.ma === "BH000208" || b.trangThaiBaoCao !== "CHUA_LUU"),
-      ),
-    [allSessions],
-  );
+      );
+    }
+    return [...allSessions].sort((a, b) =>
+      b.thoiGianBatDauIso.localeCompare(a.thoiGianBatDauIso),
+    );
+  }, [allSessions]);
 
-  const selectedSession = useMemo(() => {
+  const classOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const b of tutorSessions) {
+      if (!map.has(b.lopMa)) {
+        map.set(b.lopMa, `${b.lopMa} · ${b.monLop}`);
+      }
+    }
+    return Array.from(map.entries()).map(([lopMa, label]) => ({ lopMa, label }));
+  }, [tutorSessions]);
+
+  const visibleSessions = useMemo(() => {
+    if (classFilter === "ALL") return tutorSessions;
+    return tutorSessions.filter((b) => b.lopMa === classFilter);
+  }, [tutorSessions, classFilter]);
+
+  const groupedSessions = useMemo(() => {
+    const pendingOrUpcoming: BuoiHocApiRecord[] = [];
+    const completed: BuoiHocApiRecord[] = [];
+    const other: BuoiHocApiRecord[] = [];
+    for (const b of visibleSessions) {
+      if (
+        b.trangThaiBuoi === TrangThaiBuoiHoc.CHO_XAC_NHAN ||
+        b.trangThaiBuoi === TrangThaiBuoiHoc.CHUA_DIEN_RA
+      ) {
+        pendingOrUpcoming.push(b);
+      } else if (b.trangThaiBuoi === TrangThaiBuoiHoc.DA_DIEN_RA) {
+        completed.push(b);
+      } else {
+        other.push(b);
+      }
+    }
+    return { pendingOrUpcoming, completed, other };
+  }, [visibleSessions]);
+
+  const selectedSummary = useMemo(() => {
     if (maParam) {
       const matched = allSessions.find((b) => b.ma.toUpperCase() === maParam.toUpperCase());
       if (matched) return matched;
     }
-    return tutorSessions.find((b) => b.ma === "BH000207") ?? tutorSessions[0] ?? allSessions[0];
-  }, [allSessions, tutorSessions, maParam]);
+    if (Number.isFinite(idParam) && idParam > 0) {
+      const matched = allSessions.find((b) => b.id === idParam);
+      if (matched) return matched;
+    }
+    if (isMockingEnabled) {
+      return visibleSessions.find((b) => b.ma === "BH000207") ?? visibleSessions[0] ?? allSessions[0] ?? null;
+    }
+    const active = visibleSessions.find(
+      (b) =>
+        b.trangThaiBuoi === TrangThaiBuoiHoc.CHO_XAC_NHAN ||
+        b.trangThaiBuoi === TrangThaiBuoiHoc.CHUA_DIEN_RA ||
+        b.trangThaiBuoi === TrangThaiBuoiHoc.DA_DIEN_RA,
+    );
+    return active ?? visibleSessions[0] ?? null;
+  }, [allSessions, visibleSessions, maParam, idParam]);
+
+  const { session: selectedSession, isLoading: isDetailLoading } =
+    useBuoiHocApiDetail(selectedSummary);
+
+  const handleClassChange = (nextClass: string) => {
+    setClassFilter(nextClass);
+    const pool =
+      nextClass === "ALL"
+        ? tutorSessions
+        : tutorSessions.filter((b) => b.lopMa === nextClass);
+    const first = pool[0];
+    if (first && first.ma !== selectedSummary?.ma) {
+      router.replace(`/gia-su/buoi-hoc?ma=${first.ma}`);
+    }
+  };
+
+  const handleSessionChange = (ma: string) => {
+    router.replace(`/gia-su/buoi-hoc?ma=${ma}`);
+  };
 
   if (!ready) {
+    return <LoadingSkeleton variant="detail" />;
+  }
+
+  if (listError) {
     return (
-      <div className="mx-auto max-w-[1180px] rounded-[12px] border border-[#dce4eb] bg-white p-8 text-sm text-[#52677d]">
-        Đang tải không gian buổi học...
+      <div className="mx-auto max-w-[720px]">
+        <Notice tone="error" title="Không tải được danh sách buổi học">
+          {getApiErrorInfo(listError).message}
+        </Notice>
       </div>
     );
   }
 
-  if (!selectedSession) {
+  if (!selectedSummary) {
     return (
       <div className="mx-auto max-w-[640px] rounded-[12px] border border-[#dce4eb] bg-white p-8 text-center">
         <h1 className="text-lg font-semibold text-[#172b4d]">Chưa có buổi học nào cần cập nhật</h1>
@@ -74,37 +162,101 @@ export function KhongGianBuoiHocWorkspace() {
     );
   }
 
+  const formatSessionOption = (b: BuoiHocApiRecord) =>
+    `Buổi ${b.soBuoi} · ${b.ngayText} (${b.gioBatDau}–${b.gioKetThuc}) · ${b.lopMa} · ${TRANG_THAI_BUOI_HOC_LABEL[b.trangThaiBuoi]}`;
+
   return (
     <div className="mx-auto flex max-w-[1180px] flex-col gap-5">
-      {tutorSessions.length > 1 && (
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="font-medium text-[#52677d]">Chọn buổi học:</span>
-          {tutorSessions.map((b) => {
-            const active = b.id === selectedSession.id;
-            return (
-              <Link
-                key={b.id}
-                href={`/gia-su/buoi-hoc?ma=${b.ma}`}
-                className={cn(
-                  "rounded-full border px-3 py-1 font-semibold transition-colors",
-                  active
-                    ? "border-[#116f7c] bg-[#eef8f9] text-[#116f7c]"
-                    : "border-[#dce4eb] bg-white text-[#52677d] hover:border-[#116f7c]/50 hover:text-[#172b4d]",
-                )}
+      {/* Thanh chọn lớp & buổi học gọn, hỗ trợ nhiều lớp / nhiều buổi */}
+      <div className="flex flex-wrap items-end justify-between gap-3 rounded-[12px] border border-[#dce4eb] bg-white p-4">
+        <div className="flex flex-wrap items-end gap-3 flex-1 min-w-[260px]">
+          {classOptions.length > 1 && (
+            <div className="flex flex-col gap-1 min-w-[190px]">
+              <label
+                htmlFor="tutor-session-class-filter"
+                className="text-xs font-medium text-[#52677d]"
               >
-                Buổi {b.soBuoi} · {b.lopMa} ({b.ngayText.slice(0, 5)})
-              </Link>
-            );
-          })}
-        </div>
-      )}
+                Lớp học
+              </label>
+              <select
+                id="tutor-session-class-filter"
+                value={classFilter}
+                onChange={(e) => handleClassChange(e.target.value)}
+                className="h-10 rounded-[8px] border border-[#bac7d6] bg-white px-3 text-xs font-semibold text-[#172b4d] focus:border-[#116f7c] focus:outline-none"
+              >
+                <option value="ALL">Tất cả lớp ({classOptions.length})</option>
+                {classOptions.map((c) => (
+                  <option key={c.lopMa} value={c.lopMa}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
-      <SessionEditorForm key={selectedSession.id} session={selectedSession} />
+          <div className="flex flex-col gap-1 flex-1 min-w-[260px] max-w-[520px]">
+            <label
+              htmlFor="tutor-session-select"
+              className="text-xs font-medium text-[#52677d]"
+            >
+              Buổi học ({visibleSessions.length})
+            </label>
+            <select
+              id="tutor-session-select"
+              value={selectedSummary.ma}
+              onChange={(e) => handleSessionChange(e.target.value)}
+              className="h-10 rounded-[8px] border border-[#bac7d6] bg-white px-3 text-xs font-semibold text-[#172b4d] focus:border-[#116f7c] focus:outline-none"
+            >
+              {groupedSessions.pendingOrUpcoming.length > 0 && (
+                <optgroup label="Chờ điểm danh / Sắp tới">
+                  {groupedSessions.pendingOrUpcoming.map((b) => (
+                    <option key={b.id} value={b.ma}>
+                      {formatSessionOption(b)}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              {groupedSessions.completed.length > 0 && (
+                <optgroup label="Đã diễn ra">
+                  {groupedSessions.completed.map((b) => (
+                    <option key={b.id} value={b.ma}>
+                      {formatSessionOption(b)}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              {groupedSessions.other.length > 0 && (
+                <optgroup label="Nghỉ / Đã hủy">
+                  {groupedSessions.other.map((b) => (
+                    <option key={b.id} value={b.ma}>
+                      {formatSessionOption(b)}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+            </select>
+          </div>
+        </div>
+
+        <Link href="/gia-su/lich-day" className={buttonClasses("outline")}>
+          <CalendarDays className="h-4 w-4" aria-hidden="true" />
+          Xem lịch giảng dạy
+        </Link>
+      </div>
+
+      {!isMockingEnabled && isDetailLoading ? (
+        <LoadingSkeleton variant="detail" />
+      ) : (
+        selectedSession && (
+          <SessionEditorForm key={selectedSession.id} session={selectedSession} />
+        )
+      )}
     </div>
   );
 }
 
-function SessionEditorForm({ session }: { session: BuoiHocMockRecord }) {
+function SessionEditorForm({ session }: { session: BuoiHocApiRecord }) {
+  const queryClient = useQueryClient();
   const { user } = useAuthSession();
   const tutorName = user?.hoTen ?? session.giaSuTen;
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -113,7 +265,6 @@ function SessionEditorForm({ session }: { session: BuoiHocMockRecord }) {
   const [diemDanh, setDiemDanh] = useState<TrangThaiDiemDanh>(
     session.diemDanh ?? TrangThaiDiemDanh.CO_MAT,
   );
-  const [thoiGianThucTe, setThoiGianThucTe] = useState(session.thoiGianThucTeText);
   const [mucTieu, setMucTieu] = useState(session.mucTieuBuoiHoc);
   const [noiDung, setNoiDung] = useState(session.noiDungDaDay);
   const [tienBo, setTienBo] = useState(session.tienBoHocVien);
@@ -122,19 +273,45 @@ function SessionEditorForm({ session }: { session: BuoiHocMockRecord }) {
   const [hanHoanThanh, setHanHoanThanh] = useState(session.hanHoanThanhBaiTap);
   const [hocLieu, setHocLieu] = useState<TepHocLieu[]>(session.hocLieu);
 
-  // Mặc định trên Buổi 7 (khi đang ở trạng thái nháp và mục tiêu trống) hiển thị nhắc trường bắt buộc đúng theo Figma
+  // Chỉ hiện cảnh báo mẫu sẵn ở chế độ mock Figma
   const [attemptedSubmit, setAttemptedSubmit] = useState(
-    session.trangThaiBaoCao === "NHAP" && !session.mucTieuBuoiHoc.trim(),
+    isMockingEnabled && session.trangThaiBaoCao === "NHAP" && !session.mucTieuBuoiHoc.trim(),
   );
   const [fileError, setFileError] = useState("");
-  const [apiNotice, setApiNotice] = useState("");
+  const [apiError, setApiError] = useState<string | null>(null);
   const [justSubmitted, setJustSubmitted] = useState(false);
+  const [nowMs, setNowMs] = useState<number | null>(null);
 
-  // Theo contract W4-C1: Khi đã khóa tài chính thì không được sửa; hoặc khi đã gửi và PH đã xác nhận
-  const isLocked =
-    session.daKhoaTaiChinh ||
-    (session.trangThaiBaoCao === "DA_GUI" &&
-      session.trangThaiXacNhan === TrangThaiXacNhanBuoiHoc.DA_XAC_NHAN);
+  useEffect(() => {
+    if (isMockingEnabled) return;
+    const init = window.setTimeout(() => setNowMs(Date.now()), 0);
+    const timer = window.setInterval(() => setNowMs(Date.now()), 60_000);
+    return () => {
+      window.clearTimeout(init);
+      window.clearInterval(timer);
+    };
+  }, []);
+
+  const isNotStartedYet =
+    !isMockingEnabled &&
+    session.trangThaiBuoi === TrangThaiBuoiHoc.CHUA_DIEN_RA &&
+    nowMs !== null &&
+    new Date(session.thoiGianBatDauIso).getTime() > nowMs;
+
+  // Theo contract W4-C1: khóa khi chưa tới giờ học, đã khóa tài chính, buổi nghỉ/hủy, hoặc đã có XacNhanBuoiHoc rời CHUA_XAC_NHAN
+  const isLocked = isMockingEnabled
+    ? session.daKhoaTaiChinh ||
+      (session.trangThaiBaoCao === "DA_GUI" &&
+        session.trangThaiXacNhan === TrangThaiXacNhanBuoiHoc.DA_XAC_NHAN)
+    : isNotStartedYet ||
+      session.daKhoaTaiChinh ||
+      session.trangThaiBuoi === TrangThaiBuoiHoc.NGHI_CO_PHEP ||
+      session.trangThaiBuoi === TrangThaiBuoiHoc.NGHI_KHONG_PHEP ||
+      session.trangThaiBuoi === TrangThaiBuoiHoc.HUY ||
+      (session.trangThaiBuoi === TrangThaiBuoiHoc.DA_DIEN_RA &&
+        session.confirmations.some(
+          (c) => c.trangThai !== TrangThaiXacNhanBuoiHoc.CHUA_XAC_NHAN,
+        ));
 
   const missingFields: string[] = [];
   if (!mucTieu.trim()) missingFields.push("Mục tiêu buổi học *");
@@ -179,7 +356,7 @@ function SessionEditorForm({ session }: { session: BuoiHocMockRecord }) {
     setJustSubmitted(false);
     luuNhapBaoCaoBuoi(session.id, {
       diemDanh,
-      thoiGianThucTeText: thoiGianThucTe,
+      thoiGianThucTeText: session.thoiGianThucTeText,
       mucTieuBuoiHoc: mucTieu,
       noiDungDaDay: noiDung,
       tienBoHocVien: tienBo,
@@ -193,12 +370,12 @@ function SessionEditorForm({ session }: { session: BuoiHocMockRecord }) {
   const handleSubmitReport = async () => {
     if (isLocked) return;
     setAttemptedSubmit(true);
-    setApiNotice("");
+    setApiError(null);
     if (missingFields.length > 0) return;
 
     const payload = {
       diemDanh,
-      thoiGianThucTeText: thoiGianThucTe,
+      thoiGianThucTeText: session.thoiGianThucTeText,
       mucTieuBuoiHoc: mucTieu,
       noiDungDaDay: noiDung,
       tienBoHocVien: tienBo,
@@ -209,6 +386,10 @@ function SessionEditorForm({ session }: { session: BuoiHocMockRecord }) {
     };
 
     if (!isMockingEnabled) {
+      if (session.students.length === 0) {
+        setApiError("Chưa tải được danh sách học viên ghi danh của lớp này.");
+        return;
+      }
       try {
         const gopNoiDung = `[Mục tiêu] ${mucTieu.trim()}\n${noiDung.trim()}`.slice(0, 2000);
         const gopNhanXet = keHoachTiep.trim()
@@ -226,28 +407,32 @@ function SessionEditorForm({ session }: { session: BuoiHocMockRecord }) {
             noiDungDaDay: gopNoiDung,
             baiTap: gopBaiTap,
             nhanXet: gopNhanXet,
-            diemDanh: [
-              {
-                hocVienId: session.hocVienId,
-                trangThai: diemDanh,
-                ghiChu: thoiGianThucTe.trim() || null,
-              },
-            ],
+            diemDanh: session.students.map((st, idx) => ({
+              hocVienId: st.hocVienId,
+              trangThai: idx === 0 ? diemDanh : st.trangThai,
+              ghiChu: st.ghiChu.trim() || null,
+            })),
           },
         });
+        await invalidateSessionRelatedQueries(queryClient, {
+          sessionId: session.id,
+          classId: session.lopId,
+        });
+        setJustSubmitted(true);
       } catch (err) {
-        if (!isSessionsEndpointUnimplemented(err)) {
-          // Khi chạy local không có BE hoặc chưa đăng nhập session thật, vẫn lưu đồng bộ vào store demo và báo nhẹ
-          setApiNotice("Đã lưu báo cáo trên dữ liệu trình duyệt (chế độ kiểm thử giao diện).");
-        }
+        setApiError(getApiErrorInfo(err).message);
       }
+      return;
     }
 
     guiBaoCaoBuoiChoGiaDinh(session.id, payload, tutorName);
     setJustSubmitted(true);
   };
 
-  const studentLastName = session.hocVienTen.split(" ").slice(-1)[0] ?? session.hocVienTen;
+  const studentLastName =
+    session.hocVienTen && session.hocVienTen !== session.lopMa
+      ? (session.hocVienTen.split(" ").slice(-1)[0] ?? "học viên")
+      : "học viên";
 
   return (
     <div className="flex flex-col gap-5">
@@ -266,6 +451,13 @@ function SessionEditorForm({ session }: { session: BuoiHocMockRecord }) {
         </div>
       </div>
 
+      {isNotStartedYet && (
+        <Notice tone="info">
+          Buổi học chưa đến giờ bắt đầu ({session.ngayText} · {session.gioBatDau}). Bạn có thể
+          điểm danh và gửi báo cáo khi buổi học diễn ra.
+        </Notice>
+      )}
+
       {/* Lưới 2 cột theo Figma */}
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[1fr_320px]">
         {/* Cột trái: Điểm danh + Báo cáo buổi học + Bài tập về nhà & học liệu */}
@@ -274,52 +466,33 @@ function SessionEditorForm({ session }: { session: BuoiHocMockRecord }) {
           <section className="flex flex-col gap-4 rounded-[12px] border border-[#dce4eb] bg-white p-6">
             <h2 className="text-base font-bold text-[#10213a]">Điểm danh</h2>
 
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-[1.35fr_1fr]">
-              <div className="flex flex-col gap-2 rounded-[10px] border border-[#dce4eb] bg-[#fbfdfe] px-4 py-3">
-                <span className="text-xs font-medium text-[#52677d]">Trạng thái học viên</span>
-                <div className="flex flex-wrap items-center gap-4">
-                  {DIEM_DANH_OPTIONS.map((opt) => (
-                    <label
-                      key={opt.value}
-                      className={cn(
-                        "inline-flex items-center gap-2 text-xs font-medium text-[#172b4d]",
-                        isLocked ? "cursor-not-allowed opacity-60" : "cursor-pointer",
-                      )}
-                    >
-                      <input
-                        type="radio"
-                        name={`diem-danh-${session.id}`}
-                        value={opt.value}
-                        checked={diemDanh === opt.value}
-                        disabled={isLocked}
-                        onChange={() => setDiemDanh(opt.value)}
-                        className="size-4 accent-[#116f7c]"
-                      />
-                      <span>{opt.label}</span>
-                    </label>
-                  ))}
-                </div>
-                <p className="text-[11px] text-[#52677d]">
-                  Tính phí: có mặt 100% · có phép 0% · không phép 50%
-                </p>
+            <div className="flex flex-col gap-2 rounded-[10px] border border-[#dce4eb] bg-[#fbfdfe] px-4 py-3">
+              <span className="text-xs font-medium text-[#52677d]">Trạng thái học viên</span>
+              <div className="flex flex-wrap items-center gap-4">
+                {DIEM_DANH_OPTIONS.map((opt) => (
+                  <label
+                    key={opt.value}
+                    className={cn(
+                      "inline-flex items-center gap-2 text-xs font-medium text-[#172b4d]",
+                      isLocked ? "cursor-not-allowed opacity-60" : "cursor-pointer",
+                    )}
+                  >
+                    <input
+                      type="radio"
+                      name={`diem-danh-${session.id}`}
+                      value={opt.value}
+                      checked={diemDanh === opt.value}
+                      disabled={isLocked}
+                      onChange={() => setDiemDanh(opt.value)}
+                      className="size-4 accent-[#116f7c]"
+                    />
+                    <span>{opt.label}</span>
+                  </label>
+                ))}
               </div>
-
-              <div className="flex flex-col gap-1.5">
-                <label
-                  htmlFor={`thoi-gian-thuc-te-${session.id}`}
-                  className="text-xs font-medium text-[#52677d]"
-                >
-                  Thời gian thực tế
-                </label>
-                <input
-                  id={`thoi-gian-thuc-te-${session.id}`}
-                  type="text"
-                  value={thoiGianThucTe}
-                  disabled={isLocked}
-                  onChange={(e) => setThoiGianThucTe(e.target.value)}
-                  className="h-[42px] w-full rounded-[8px] border border-[#dce4eb] bg-white px-3.5 text-sm text-[#172b4d] focus:border-[#116f7c] focus:outline-none disabled:bg-[#f5f8fa]"
-                />
-              </div>
+              <p className="text-[11px] text-[#52677d]">
+                Tính phí: có mặt 100% · có phép 0% · không phép 50%
+              </p>
             </div>
 
             <p className="flex items-center gap-2 text-xs font-semibold text-[#b2730d]">
@@ -560,7 +733,7 @@ function SessionEditorForm({ session }: { session: BuoiHocMockRecord }) {
                 <dd className="text-sm font-medium text-[#172b4d]">{session.phuHuynhTen}</dd>
               </div>
               <div className="flex flex-col gap-0.5">
-                <dt className="text-[#52677d]">Buổi trước · 19/11</dt>
+                <dt className="text-[#52677d]">{isMockingEnabled ? "Buổi trước · 19/11" : "Buổi trước"}</dt>
                 <dd className="text-sm font-medium text-[#172b4d]">{session.buoiTruocTomTat}</dd>
               </div>
               <div className="flex flex-col gap-0.5">
@@ -605,57 +778,66 @@ function SessionEditorForm({ session }: { session: BuoiHocMockRecord }) {
         </aside>
       </div>
 
+      {apiError && (
+        <Notice tone="error" title="Không thể gửi báo cáo buổi học">
+          {apiError}
+        </Notice>
+      )}
+
       {/* Thanh hành động cuối trang theo Figma */}
-      <div className="flex flex-wrap items-center gap-3 rounded-[12px] border border-[#dce4eb] bg-white px-5 py-3.5">
-        <Button
-          type="button"
-          disabled={isLocked || recordAttendanceMutation.isPending}
-          isLoading={recordAttendanceMutation.isPending}
-          onClick={handleSubmitReport}
-        >
-          Gửi báo cáo cho gia đình
-        </Button>
-
-        <Button
-          type="button"
-          variant="secondary"
-          disabled={isLocked}
-          onClick={handleSaveDraft}
-        >
-          Lưu bản nháp
-        </Button>
-
-        {isLocked ? (
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#166534]">
-            <Check className="h-3.5 w-3.5" aria-hidden="true" />
-            Báo cáo buổi này đã được gia đình xác nhận (chế độ chỉ xem).
-          </span>
-        ) : justSubmitted || session.trangThaiBaoCao === "DA_GUI" ? (
-          <span
-            role="status"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#166534]"
+      {!isNotStartedYet && (
+        <div className="flex flex-wrap items-center gap-3 rounded-[12px] border border-[#dce4eb] bg-white px-5 py-3.5">
+          <Button
+            type="button"
+            disabled={isLocked || recordAttendanceMutation.isPending}
+            isLoading={recordAttendanceMutation.isPending}
+            onClick={handleSubmitReport}
           >
-            <Check className="h-3.5 w-3.5" aria-hidden="true" />
-            Đã gửi báo cáo cho gia đình ({session.baoCaoGuiLucText ?? "vừa xong"}) · Chờ gia đình
-            xác nhận trong 48 giờ.
-          </span>
-        ) : session.luuNhapLucText ? (
-          <span
-            role="status"
-            className={cn(
-              "text-xs font-medium",
-              missingFields.length > 0 ? "text-[#c93b3b]" : "text-[#166534]",
-            )}
-          >
-            ✓ Đã lưu nháp lúc {session.luuNhapLucText}
-            {missingFields.length > 0
-              ? ` · Còn ${missingFields.length} trường bắt buộc: ${missingFields[0]}`
-              : " · Đã đủ thông tin để gửi cho gia đình"}
-          </span>
-        ) : null}
+            Gửi báo cáo cho gia đình
+          </Button>
 
-        {apiNotice && <span className="text-xs text-[#52677d]">{apiNotice}</span>}
-      </div>
+          {isMockingEnabled && (
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={isLocked}
+              onClick={handleSaveDraft}
+            >
+              Lưu bản nháp
+            </Button>
+          )}
+
+          {isLocked ? (
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#166534]">
+              <Check className="h-3.5 w-3.5" aria-hidden="true" />
+              Buổi học này đã khóa chỉnh sửa (chế độ chỉ xem).
+            </span>
+          ) : justSubmitted || session.trangThaiBaoCao === "DA_GUI" ? (
+            <span
+              role="status"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#166534]"
+            >
+              <Check className="h-3.5 w-3.5" aria-hidden="true" />
+              Đã gửi báo cáo cho gia đình ({session.baoCaoGuiLucText ?? "vừa xong"}) · Chờ gia đình
+              xác nhận trong 48 giờ.
+            </span>
+          ) : session.luuNhapLucText ? (
+            <span
+              role="status"
+              className={cn(
+                "inline-flex items-center gap-1.5 text-xs font-medium",
+                missingFields.length > 0 ? "text-[#c93b3b]" : "text-[#166534]",
+              )}
+            >
+              <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              Đã lưu nháp lúc {session.luuNhapLucText}
+              {missingFields.length > 0
+                ? ` · Còn ${missingFields.length} trường bắt buộc: ${missingFields[0]}`
+                : " · Đã đủ thông tin để gửi cho gia đình"}
+            </span>
+          ) : null}
+        </div>
+      )}
     </div>
   );
 }

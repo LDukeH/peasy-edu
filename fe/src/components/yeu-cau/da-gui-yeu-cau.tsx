@@ -215,17 +215,17 @@ export function DaGuiYeuCau({ record }: { record: YeuCauApiRecord }) {
                 href={`/gia-dinh/yeu-cau/${record.ma}/hoc-thu`}
                 className={buttonClasses("default")}
               >
-                {hocThu.giaDinhXacNhanLuc
+                {!isMockingEnabled || hocThu.giaDinhXacNhanLuc
                   ? "Xem lịch học thử"
                   : "Xác nhận lịch học thử"}
               </Link>
             )}
             {(record.trangThai === "DA_DE_XUAT" || record.trangThai === "DANG_HOC_THU") && (
               <Link
-                href={`/gia-dinh/chon-gia-su?ma=${record.ma}`}
+                href={`/gia-dinh/yeu-cau/${record.ma}/chon-gia-su`}
                 className={buttonClasses(hocThu ? "secondary" : "default")}
               >
-                {record.trangThai === "DA_DE_XUAT" ? "So sánh & chọn gia sư →" : "Xem gia sư đã chọn →"}
+                {record.trangThai === "DA_DE_XUAT" ? "So sánh & chọn gia sư" : "Xem gia sư đã chọn"}
               </Link>
             )}
             {canCancel && (

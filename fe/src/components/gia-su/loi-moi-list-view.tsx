@@ -3,7 +3,7 @@
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Briefcase, Clock, MapPin } from "lucide-react";
+import { ArrowLeft, Briefcase, Clock, MapPin } from "lucide-react";
 import {
   useDirectConnectionsListReceived,
   useProposalsFindMyInvitations,
@@ -14,9 +14,10 @@ import {
   type TutorInvitationDto,
 } from "@/api/generated/model";
 import { isMockingEnabled } from "@/mocks/init";
+import { LoadingSkeleton } from "@/components/common/loading-skeleton";
 import { buttonClasses } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
-import { cn } from "@/lib/utils";
+import { cn, formatKhoiLop } from "@/lib/utils";
 import {
   CAP_HOC_LABEL,
   HINH_THUC_HOC_LABEL,
@@ -77,15 +78,13 @@ export function LoiMoiListView() {
     <div className="mx-auto flex max-w-7xl flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-[#10213a] sm:text-3xl">
+          <h1 className="font-display text-2xl font-bold leading-8 tracking-tight text-[#172b4d]">
             Lời mời nhận lớp &amp; Kết nối trực tiếp
           </h1>
-          <p className="mt-1 text-sm text-[#52677d]">
-            Quản lý riêng đề xuất từ Trung tâm và lời mời tự kết nối từ Phụ huynh / Học viên.
-          </p>
         </div>
         <Link href="/gia-su" className={buttonClasses("outline")}>
-          ← Về tổng quan
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          Về tổng quan
         </Link>
       </div>
 
@@ -205,11 +204,7 @@ function ApiLoiMoiList({
         })}
       </div>
 
-      {isLoading && (
-        <div className="rounded-[12px] border border-[#dce4eb] bg-white p-8 text-sm text-[#52677d]">
-          Đang tải danh sách lời mời...
-        </div>
-      )}
+      {isLoading && <LoadingSkeleton variant="table-row" count={4} />}
 
       {!isLoading && items.length === 0 && (
         <div className="flex flex-col items-center gap-3 rounded-[12px] border border-[#dce4eb] bg-white p-10 text-center">
@@ -237,7 +232,7 @@ function ApiInvitationCard({ item }: { item: TutorInvitationDto }) {
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-base font-semibold text-[#172b4d]">
-            {yc.ma} · {yc.tenMonHoc} lớp {yc.khoiLop}
+            {yc.ma} · {yc.tenMonHoc} {formatKhoiLop(yc.khoiLop)}
           </span>
           <span className="rounded bg-[#eef2f6] px-2 py-0.5 text-xs text-[#3d5266]">
             {CAP_HOC_LABEL[yc.capHoc]}
@@ -275,7 +270,7 @@ function ApiInvitationCard({ item }: { item: TutorInvitationDto }) {
           item.phanHoiGiaSu === PhanHoiDeXuatGiaSu.CHUA_PHAN_HOI ? "default" : "outline",
         )}
       >
-        Xem chi tiết →
+        Xem chi tiết
       </Link>
     </li>
   );
@@ -343,7 +338,7 @@ function MockLoiMoiList({
           <Briefcase className="h-8 w-8 text-[#52677d]" aria-hidden />
           <p className="text-base font-semibold text-[#172b4d]">Chưa có lời mời nào ở mục này</p>
           <p className="text-sm text-[#52677d]">
-            Khi phụ huynh chọn bạn ở màn A02 (Gia đình · Chọn gia sư), lời mời mới sẽ xuất hiện tại đây.
+            Khi phụ huynh chọn bạn từ đợt đề xuất, lời mời mới sẽ xuất hiện tại đây.
           </p>
         </div>
       )}
@@ -405,7 +400,7 @@ function MockInvitationCard({ item }: { item: MockLoiMoiItem }) {
         href={`/gia-su/loi-moi/chi-tiet?id=${proposal.id}`}
         className={buttonClasses(proposal.phanHoiGiaSu === "CHUA_PHAN_HOI" ? "default" : "outline")}
       >
-        Xem lời mời →
+        Xem lời mời
       </Link>
     </li>
   );

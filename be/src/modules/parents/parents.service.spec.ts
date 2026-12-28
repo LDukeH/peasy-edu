@@ -168,7 +168,8 @@ describe('ParentsService', () => {
 
   describe('findAll / findMe / findOne', () => {
     it('findAll phân trang, tìm kiếm insensitive và sắp ngayTao desc, id desc', async () => {
-      prisma.$transaction.mockResolvedValue([[banGhiPh], 1]);
+      prisma.phuHuynh.findMany.mockResolvedValue([banGhiPh]);
+      prisma.phuHuynh.count.mockResolvedValue(1);
 
       const ketQua = await service.findAll({ q: 'an', page: 1, pageSize: 20 });
 

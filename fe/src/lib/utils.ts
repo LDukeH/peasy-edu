@@ -67,3 +67,16 @@ export function formatDateTimeVN(dateInput: string | Date | null | undefined): s
     hour12: false,
   }).format(date);
 }
+
+/**
+ * Chuẩn hóa nhãn khối/lớp, tránh lặp tiền tố "Lớp Lớp 8".
+ */
+export function formatKhoiLop(
+  khoiLop: string | number | null | undefined,
+): string {
+  if (khoiLop === null || khoiLop === undefined) return "";
+  const trimmed = String(khoiLop).trim();
+  if (!trimmed) return "";
+  if (/^lớp\b/i.test(trimmed)) return trimmed;
+  return `Lớp ${trimmed}`;
+}

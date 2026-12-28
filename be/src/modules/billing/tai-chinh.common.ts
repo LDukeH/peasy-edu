@@ -132,23 +132,58 @@ export async function docThamSoTaiChinh(
   };
 }
 
+const PHIEU_QUA_HAN_SYNC_TTL_MS = 60_000;
+let lastPhieuQuaHanSyncKey = '';
+let lastPhieuQuaHanSyncAt = 0;
+let phieuQuaHanInFlight: Promise<number> | null = null;
+
 /**
  * Phiếu đã phát hành, chưa thu đủ, đã qua hạn (giờ Việt Nam) → QUA_HAN (sơ đồ B4).
- * Không có cron trong MVP nên chạy trước khi đọc/ghi phiếu để trạng thái và bộ lọc luôn đúng.
+ * Không có cron trong MVP nên chạy trước khi đọc/ghi phiếu để trạng thái và bộ lọc luôn đúng;
+ * throttle 60s/ngày ở runtime (tắt khi chạy VITEST) để tránh lặp UPDATE trên mọi GET.
  */
 export async function capNhatPhieuQuaHan(
   db: Pick<Prisma.TransactionClient, 'phieuHocPhi'>,
   homNay: string,
 ): Promise<number> {
-  const kq = await db.phieuHocPhi.updateMany({
-    where: {
-      trangThai: { in: ['DA_PHAT_HANH', 'THANH_TOAN_MOT_PHAN'] },
-      hanThanhToan: { lt: ngaySangDate(homNay) },
-      conNo: { gt: 0 },
-    },
-    data: { trangThai: 'QUA_HAN' },
-  });
-  return kq.count;
+  const useThrottle = !process.env.VITEST;
+  if (useThrottle) {
+    const now = Date.now();
+    if (
+      lastPhieuQuaHanSyncKey === homNay &&
+      now - lastPhieuQuaHanSyncAt < PHIEU_QUA_HAN_SYNC_TTL_MS
+    ) {
+      return 0;
+    }
+    if (phieuQuaHanInFlight) {
+      return phieuQuaHanInFlight;
+    }
+  }
+
+  const task = db.phieuHocPhi
+    .updateMany({
+      where: {
+        trangThai: { in: ['DA_PHAT_HANH', 'THANH_TOAN_MOT_PHAN'] },
+        hanThanhToan: { lt: ngaySangDate(homNay) },
+        conNo: { gt: 0 },
+      },
+      data: { trangThai: 'QUA_HAN' },
+    })
+    .then((kq) => {
+      if (useThrottle) {
+        lastPhieuQuaHanSyncKey = homNay;
+        lastPhieuQuaHanSyncAt = Date.now();
+      }
+      return kq.count;
+    })
+    .finally(() => {
+      phieuQuaHanInFlight = null;
+    });
+
+  if (useThrottle) {
+    phieuQuaHanInFlight = task;
+  }
+  return task;
 }
 
 /** Khóa dòng phiếu học phí trong transaction (thu tiền, phát hành, điều chỉnh đồng thời phải chờ). */

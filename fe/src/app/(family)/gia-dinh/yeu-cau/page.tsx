@@ -41,7 +41,6 @@ export default function GiaDinhDanhSachYeuCauPage() {
             </Badge>
           ) : undefined
         }
-        description="Theo dõi trạng thái xử lý yêu cầu tìm gia sư đã gửi của gia đình"
         actions={
           <Link
             href="/gia-dinh/yeu-cau/tao"

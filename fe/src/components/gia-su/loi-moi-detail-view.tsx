@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, Circle, MapPin, Phone, User } from "lucide-react";
+import { ArrowLeft, Check, Circle, MapPin, Phone, User } from "lucide-react";
 import {
   getProposalsFindInvitationQueryKey,
   getProposalsFindMyInvitationsQueryKey,
@@ -18,11 +18,12 @@ import {
   type TutorInvitationDto,
 } from "@/api/generated/model";
 import { isMockingEnabled } from "@/mocks/init";
+import { LoadingSkeleton } from "@/components/common/loading-skeleton";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { TextareaField } from "@/components/ui/field";
 import { Modal } from "@/components/ui/modal";
 import { Notice } from "@/components/ui/notice";
-import { cn } from "@/lib/utils";
+import { cn, formatKhoiLop } from "@/lib/utils";
 import {
   CAP_HOC_LABEL,
   PHAN_HOI_GS_LABEL,
@@ -96,11 +97,7 @@ function ApiInvitationDetailLoader({ idParam }: { idParam: number | null }) {
   }
 
   if (isLoading) {
-    return (
-      <div className="mx-auto max-w-7xl rounded-[12px] border border-[#dce4eb] bg-white p-8 text-sm text-[#52677d]">
-        Đang tải chi tiết lời mời...
-      </div>
-    );
+    return <LoadingSkeleton variant="detail" className="max-w-7xl" />;
   }
 
   if (error || !data) {
@@ -191,7 +188,8 @@ function ApiInvitationDetailContent({ invitation }: { invitation: TutorInvitatio
     <div className="mx-auto flex max-w-7xl flex-col gap-6">
       <div className="flex flex-wrap items-center gap-3">
         <Link href="/gia-su/loi-moi" className={buttonClasses("outline")}>
-          ← Danh sách lời mời
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          Danh sách lời mời
         </Link>
         <Link href="/gia-su" className="text-sm text-[#116f7c] hover:underline">
           Trở về tổng quan
@@ -217,8 +215,11 @@ function ApiInvitationDetailContent({ invitation }: { invitation: TutorInvitatio
           <p>{errorMsg}</p>
           {needsBankAccount && (
             <div className="mt-2">
-              <Link href="/gia-su/ho-so" className={buttonClasses("default")}>
-                Cập nhật tài khoản nhận thù lao →
+              <Link
+                href={`/gia-su/nhan-thu-lao?returnTo=${encodeURIComponent(`/gia-su/loi-moi/chi-tiet?id=${invitation.id}`)}`}
+                className={buttonClasses("default")}
+              >
+                Cập nhật tài khoản nhận thù lao
               </Link>
             </div>
           )}
@@ -226,7 +227,7 @@ function ApiInvitationDetailContent({ invitation }: { invitation: TutorInvitatio
       )}
 
       {isAccepted && (
-        <Notice tone="success" title="✓ Bạn đã đồng ý nhận lớp học thử">
+        <Notice tone="success" title="Bạn đã đồng ý nhận lớp học thử">
           Thông tin liên hệ gia đình đã được mở bên dưới. Điều phối viên sẽ liên hệ thống nhất lịch buổi học thử chính thức.
         </Notice>
       )}
@@ -240,7 +241,7 @@ function ApiInvitationDetailContent({ invitation }: { invitation: TutorInvitatio
               <div>
                 <dt className="text-xs text-[#52677d]">Môn học / khối lớp</dt>
                 <dd className="mt-0.5 text-sm font-semibold text-[#172b4d]">
-                  {yc.tenMonHoc} · Lớp {yc.khoiLop} ({CAP_HOC_LABEL[yc.capHoc]}) · {yc.soHocVien} học viên
+                  {yc.tenMonHoc} · {formatKhoiLop(yc.khoiLop)} ({CAP_HOC_LABEL[yc.capHoc]}) · {yc.soHocVien} học viên
                 </dd>
               </div>
               <div>
@@ -429,10 +430,6 @@ function ApiInvitationDetailContent({ invitation }: { invitation: TutorInvitatio
             </p>
             <dl className="flex flex-col gap-3 text-xs">
               <div>
-                <dt className="text-[#52677d]">Người điều phối</dt>
-                <dd className="mt-0.5 font-semibold text-[#172b4d]">Phạm Ngọc Linh · 028 3822 0123</dd>
-              </div>
-              <div>
                 <dt className="text-[#52677d]">Hạn phản hồi</dt>
                 <dd className="mt-0.5 font-semibold text-[#172b4d]">
                   {formatDateTimeVN(invitation.hanPhanHoi)}
@@ -540,15 +537,16 @@ function MockInvitationDetailContent({ item }: { item: MockLoiMoiItem }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
           <Link href="/gia-su/loi-moi" className={buttonClasses("outline")}>
-            ← Danh sách lời mời
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            Danh sách lời mời
           </Link>
           <Link href="/gia-su" className="text-sm text-[#116f7c] hover:underline">
             Trở về tổng quan
           </Link>
         </div>
         {yeuCau.phuHuynhMa === "PH00042" && (
-          <Link href={`/gia-dinh/chon-gia-su?ma=${yeuCau.ma}`} className={buttonClasses("outline")}>
-            Xem lại phía Gia đình (A02) →
+          <Link href={`/gia-dinh/yeu-cau/${yeuCau.ma}/chon-gia-su`} className={buttonClasses("outline")}>
+            Xem lại phía Gia đình
           </Link>
         )}
       </div>
@@ -568,7 +566,7 @@ function MockInvitationDetailContent({ item }: { item: MockLoiMoiItem }) {
       </div>
 
       {isAccepted && (
-        <Notice tone="success" title="✓ Đã đồng ý học thử">
+        <Notice tone="success" title="Đã đồng ý học thử">
           Thông tin liên hệ gia đình đã được mở khóa bên dưới để phối hợp lịch dạy học thử.
         </Notice>
       )}
@@ -757,10 +755,6 @@ function MockInvitationDetailContent({ item }: { item: MockLoiMoiItem }) {
                 : PHAN_HOI_GS_LABEL[proposal.phanHoiGiaSu]}
             </p>
             <dl className="flex flex-col gap-3 text-xs">
-              <div>
-                <dt className="text-[#52677d]">Người điều phối</dt>
-                <dd className="mt-0.5 font-semibold text-[#172b4d]">Phạm Ngọc Linh · 028 3822 0123</dd>
-              </div>
               <div>
                 <dt className="text-[#52677d]">Hạn phản hồi</dt>
                 <dd className="mt-0.5 font-semibold text-[#172b4d]">

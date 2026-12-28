@@ -8,33 +8,44 @@
 import { keepPreviousData } from "@tanstack/react-query";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useMemo, useState, type FormEvent } from "react";
-import { Plus, RotateCcw, Search, Wallet } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Plus, Wallet } from "lucide-react";
 import {
   TrangThaiPhieuHocPhi,
   type InvoiceSummaryDto,
 } from "@/api/generated/model";
 import { useBillingFindAll } from "@/api/generated/peasyApi";
 import { DataTable, type ColumnDef } from "@/components/common/data-table";
+import { TableFilterBar, type TableFilterTab } from "@/components/common/table-filter-bar";
 import { Button, buttonClasses } from "@/components/ui/button";
-import { Field, SelectField } from "@/components/ui/field";
+import { MoneyText } from "@/components/ui/money-text";
 import { Notice } from "@/components/ui/notice";
 import { PageHeader } from "@/components/ui/page-header";
+import { extractApiError } from "@/lib/api-error";
 import {
   ALL_TRANG_THAI_PHIEU_HOC_PHI,
   TRANG_THAI_PHIEU_HOC_PHI,
   coTheGhiNhanThanhToan,
+  danhSachKyThang,
   formatKyThang,
   formatNgay,
 } from "@/lib/tai-chinh/data";
 import { useHomNay } from "@/lib/tai-chinh/use-thoi-gian";
-import { cn, formatVND } from "@/lib/utils";
-import { ApiErrorNotice, KpiCard, KyThangSelect, PhieuHocPhiBadge } from "./ui";
+import { formatVND } from "@/lib/utils";
+import { KpiCard, PhieuHocPhiBadge } from "./ui";
 import { GhiNhanThanhToanModal } from "./ghi-nhan-thanh-toan-modal";
 import { PhieuXemNhanh } from "./phieu-xem-nhanh";
 
 const PAGE_SIZE = 20;
 const KY_REGEX = /^\d{4}-\d{2}$/;
+
+const INVOICE_TABS: TableFilterTab[] = [
+  { value: "", label: "Tất cả" },
+  ...ALL_TRANG_THAI_PHIEU_HOC_PHI.map((tt) => ({
+    value: tt,
+    label: TRANG_THAI_PHIEU_HOC_PHI[tt].label,
+  })),
+];
 
 export function PhieuHocPhiDanhSach() {
   const searchParams = useSearchParams();
@@ -60,9 +71,22 @@ export function PhieuHocPhiDanhSach() {
   const [thuTien, setThuTien] = useState<InvoiceSummaryDto | null>(null);
   const [thongBao, setThongBao] = useState<string | null>(null);
 
-  const ky = kyChon ?? kyTuUrl;
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setSearch(searchInput.trim());
+      setPage(1);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [searchInput]);
 
-  const { data, isPending, isError, error } = useBillingFindAll(
+  const ky = kyChon ?? kyTuUrl;
+  const kyOptions = useMemo(() => {
+    const opts = danhSachKyThang(homNay);
+    if (ky && !opts.includes(ky)) opts.push(ky);
+    return opts;
+  }, [homNay, ky]);
+
+  const { data, isPending, isError, error, refetch } = useBillingFindAll(
     {
       page,
       pageSize: PAGE_SIZE,
@@ -114,18 +138,13 @@ export function PhieuHocPhiDanhSach() {
     tongHop && conNoQuaHan !== undefined ? Math.max(0, tongHop.conNo - conNoQuaHan) : null;
 
   const coLoc = ky !== "" || trangThai !== "" || search !== "";
+  const activeFilterCount = (ky ? 1 : 0) + (trangThai ? 1 : 0) + (search ? 1 : 0);
 
   const xoaLoc = () => {
     setKyChon("");
     setTrangThaiChon("");
     setSearchInput("");
     setSearch("");
-    setPage(1);
-  };
-
-  const timKiem = (e: FormEvent) => {
-    e.preventDefault();
-    setSearch(searchInput.trim());
     setPage(1);
   };
 
@@ -136,7 +155,7 @@ export function PhieuHocPhiDanhSach() {
         cell: (p) => (
           <Link
             href={`/admin/tai-chinh/phieu-hoc-phi/${p.id}`}
-            className="font-semibold tabular-nums text-[#116f7c] hover:underline"
+            className="font-mono text-[13px] font-semibold text-[#116f7c] hover:underline"
           >
             {p.ma}
           </Link>
@@ -147,7 +166,7 @@ export function PhieuHocPhiDanhSach() {
         cell: (p) => (
           <div className="flex min-w-0 flex-col">
             <span className="font-semibold text-[#172b4d]">{p.nguoiThanhToan.hoTen}</span>
-            <span className="text-xs tabular-nums text-[#52677d]">
+            <span className="font-mono text-xs text-[#52677d]">
               {p.nguoiThanhToan.ma}
             </span>
           </div>
@@ -157,23 +176,22 @@ export function PhieuHocPhiDanhSach() {
       {
         header: "Tổng tiền",
         headerClassName: "text-right",
-        className: "text-right tabular-nums",
-        cell: (p) => formatVND(p.tongTien),
+        cell: (p) => <MoneyText amount={p.tongTien} tone="ink" align="right" />,
       },
       {
         header: "Đã thanh toán",
         headerClassName: "text-right",
-        className: "text-right tabular-nums",
-        cell: (p) => formatVND(p.daThanhToan),
+        cell: (p) => <MoneyText amount={p.daThanhToan} tone="paid" align="right" />,
       },
       {
         header: "Còn nợ",
         headerClassName: "text-right",
-        className: "text-right tabular-nums",
         cell: (p) => (
-          <span className={cn(p.conNo > 0 && "font-semibold text-[#9f2424]")}>
-            {formatVND(p.conNo)}
-          </span>
+          <MoneyText
+            amount={p.conNo}
+            tone={p.conNo > 0 ? "overdue" : "muted"}
+            align="right"
+          />
         ),
       },
       {
@@ -197,11 +215,30 @@ export function PhieuHocPhiDanhSach() {
     [],
   );
 
+  const kySelectControl = (
+    <select
+      aria-label="Lọc theo kỳ học phí"
+      value={ky}
+      onChange={(e) => {
+        setKyChon(e.target.value);
+        setPage(1);
+      }}
+      className="h-10 rounded-[8px] border border-[#bac7d6] bg-white px-3 text-sm text-[#172b4d] focus:border-[#116f7c] focus:outline-none focus:ring-2 focus:ring-[#116f7c]/20"
+    >
+      <option value="">Tất cả kỳ</option>
+      {kyOptions.map((opt) => (
+        <option key={opt} value={opt}>
+          {formatKyThang(opt)}
+        </option>
+      ))}
+    </select>
+  );
+
   return (
     <div className="mx-auto flex max-w-[1180px] flex-col gap-6">
       <PageHeader
         title="Phiếu học phí"
-        description="Theo dõi phiếu học phí, công nợ và ghi nhận từng lần phụ huynh thanh toán"
+        description="Chứng từ nội bộ của trung tâm, không phải hóa đơn điện tử."
         actions={
           <Link href="/admin/tai-chinh/tinh-hoc-phi" className={buttonClasses("default")}>
             <Plus className="h-4 w-4" aria-hidden="true" />
@@ -209,32 +246,6 @@ export function PhieuHocPhiDanhSach() {
           </Link>
         }
       />
-
-      <div className="flex flex-col gap-3">
-        <div className="flex flex-wrap gap-2.5">
-          <Button
-            variant={trangThai === TrangThaiPhieuHocPhi.NHAP ? "default" : "secondary"}
-            onClick={() => {
-              setTrangThai(TrangThaiPhieuHocPhi.NHAP);
-              setPage(1);
-            }}
-          >
-            Rà soát phiếu nháp
-          </Button>
-          <Button
-            variant={trangThai === TrangThaiPhieuHocPhi.QUA_HAN ? "default" : "secondary"}
-            onClick={() => {
-              setTrangThai(TrangThaiPhieuHocPhi.QUA_HAN);
-              setPage(1);
-            }}
-          >
-            Xem phiếu quá hạn
-          </Button>
-        </div>
-        <p className="text-xs leading-[18px] text-[#33465c]">
-          Phiếu học phí là chứng từ nội bộ, không phải hóa đơn điện tử.
-        </p>
-      </div>
 
       {thongBao && (
         <Notice tone="success" title="Đã ghi nhận thanh toán">
@@ -245,10 +256,11 @@ export function PhieuHocPhiDanhSach() {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <KpiCard
           label="Tổng phát hành"
+          tone="primary"
           value={tongHop ? formatVND(tongHop.tongTien) : "—"}
           hint={
             soPhieuPhatHanh !== undefined
-              ? `${soPhieuPhatHanh} phiếu${ky ? ` · ${formatKyThang(ky)}` : ""} · không tính phiếu nháp và phiếu đã hủy`
+              ? `${soPhieuPhatHanh} phiếu${ky ? ` · ${formatKyThang(ky)}` : ""} · trừ nháp và đã hủy`
               : undefined
           }
         />
@@ -260,6 +272,7 @@ export function PhieuHocPhiDanhSach() {
         />
         <KpiCard
           label="Chờ thanh toán"
+          tone="pending"
           value={choThanhToan !== null ? formatVND(choThanhToan) : "—"}
           hint="Còn nợ, chưa quá hạn"
         />
@@ -271,66 +284,42 @@ export function PhieuHocPhiDanhSach() {
         />
       </div>
 
-      <form
-        onSubmit={timKiem}
-        className="grid gap-3 rounded-[12px] border border-[#dce4eb] bg-white p-4 sm:grid-cols-2 lg:grid-cols-[1fr_200px_220px_auto] lg:items-end"
-      >
-        <Field
-          variant="dialog"
-          label="Tìm kiếm"
-          placeholder="Mã phiếu, mã/tên/SĐT người thanh toán"
-          maxLength={100}
-          value={searchInput}
-          onChange={(e) => setSearchInput(e.target.value)}
-        />
-        <KyThangSelect
-          label="Kỳ"
-          allowAll
-          homNay={homNay}
-          value={ky}
-          onChange={(v) => {
-            setKyChon(v);
+      <TableFilterBar
+        tabs={INVOICE_TABS}
+        activeTab={trangThai}
+        onTabChange={(v) => {
+          setTrangThai(v as "" | TrangThaiPhieuHocPhi);
+          setPage(1);
+        }}
+        searchValue={searchInput}
+        onSearchChange={(v) => {
+          setSearchInput(v);
+          if (!v) {
+            setSearch("");
             setPage(1);
-          }}
-        />
-        <SelectField
-          label="Trạng thái"
-          value={trangThai}
-          onChange={(e) => {
-            setTrangThai(e.target.value as "" | TrangThaiPhieuHocPhi);
-            setPage(1);
-          }}
-        >
-          <option value="">Tất cả trạng thái</option>
-          {ALL_TRANG_THAI_PHIEU_HOC_PHI.map((tt) => (
-            <option key={tt} value={tt}>
-              {TRANG_THAI_PHIEU_HOC_PHI[tt].label}
-            </option>
-          ))}
-        </SelectField>
-        <div className="flex gap-2 sm:col-span-2 lg:col-span-1">
-          <Button type="submit">
-            <Search className="h-4 w-4" aria-hidden="true" />
-            Tìm
-          </Button>
-          {coLoc && (
-            <Button variant="secondary" onClick={xoaLoc}>
-              <RotateCcw className="h-4 w-4" aria-hidden="true" />
-              Xóa lọc
-            </Button>
-          )}
-        </div>
-      </form>
+          }
+        }}
+        searchPlaceholder="Mã phiếu, mã/tên/SĐT người thanh toán..."
+        searchAriaLabel="Tìm kiếm phiếu học phí"
+        filters={kySelectControl}
+        activeFilterCount={activeFilterCount}
+        onResetFilters={xoaLoc}
+      />
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="min-w-0">
-      {isError ? (
-          <ApiErrorNotice error={error} fallback="Không tải được danh sách phiếu học phí." />
-        ) : (
           <DataTable
             columns={columns}
             data={data?.items ?? []}
             isLoading={isPending}
+            error={
+              isError
+                ? extractApiError(error, "Không tải được danh sách phiếu học phí.").message
+                : null
+            }
+            onRetry={() => refetch()}
+            hasActiveFilters={coLoc}
+            onResetFilters={xoaLoc}
             keyExtractor={(p) => p.id}
             pageSize={PAGE_SIZE}
             page={page}
@@ -338,15 +327,18 @@ export function PhieuHocPhiDanhSach() {
             onPageChange={setPage}
             unitLabel="phiếu"
             onRowClick={(p) => setChonId(p.id)}
+            rowClassName={(p) =>
+              p.id === chonId ? "bg-[#eef8f9]/70" : ""
+            }
             emptyTitle={coLoc ? "Không có phiếu khớp bộ lọc" : "Chưa có phiếu học phí"}
             emptyDescription={
               coLoc
                 ? "Thử đổi kỳ, trạng thái hoặc từ khóa tìm kiếm."
-                : "Vào tab Tính học phí để lập phiếu nháp cho một kỳ."
+                : "Vào mục Tính học phí để lập phiếu nháp cho một kỳ."
             }
             emptyAction={
               coLoc
-                ? { label: "Xóa bộ lọc", onClick: xoaLoc }
+                ? undefined
                 : { label: "Tính học phí", href: "/admin/tai-chinh/tinh-hoc-phi" }
             }
             renderMobileCard={(p) => (
@@ -355,7 +347,7 @@ export function PhieuHocPhiDanhSach() {
                   <div className="flex min-w-0 flex-col">
                     <Link
                       href={`/admin/tai-chinh/phieu-hoc-phi/${p.id}`}
-                      className="text-sm font-semibold tabular-nums text-[#116f7c]"
+                      className="font-mono text-sm font-semibold text-[#116f7c]"
                     >
                       {p.ma}
                     </Link>
@@ -363,17 +355,24 @@ export function PhieuHocPhiDanhSach() {
                       {p.nguoiThanhToan.hoTen}
                     </span>
                     <span className="text-xs text-[#52677d]">
-                      {formatKyThang(p.kyThang)} · hạn {formatNgay(p.hanThanhToan)}
+                      {formatKyThang(p.kyThang)} · Hạn {formatNgay(p.hanThanhToan)}
                     </span>
                   </div>
                   <PhieuHocPhiBadge trangThai={p.trangThai} />
                 </div>
                 <div className="flex items-end justify-between gap-2 text-xs text-[#52677d]">
-                  <span className="tabular-nums">
-                    Tổng {formatVND(p.tongTien)} · còn nợ{" "}
-                    <b className={cn(p.conNo > 0 ? "text-[#9f2424]" : "text-[#172b4d]")}>
-                      {formatVND(p.conNo)}
-                    </b>
+                  <span className="flex flex-wrap items-center gap-2">
+                    <span>
+                      Tổng <MoneyText amount={p.tongTien} size="sm" tone="ink" />
+                    </span>
+                    <span>
+                      Còn nợ{" "}
+                      <MoneyText
+                        amount={p.conNo}
+                        size="sm"
+                        tone={p.conNo > 0 ? "overdue" : "muted"}
+                      />
+                    </span>
                   </span>
                   {coTheGhiNhanThanhToan(p.trangThai) && (
                     <Button size="sm" variant="secondary" onClick={() => setThuTien(p)}>
@@ -384,14 +383,12 @@ export function PhieuHocPhiDanhSach() {
               </div>
             )}
           />
-        )}
         </div>
         {chonId !== null ? (
           <PhieuXemNhanh id={chonId} onGhiNhan={(p) => setThuTien(p)} />
         ) : (
           <p className="rounded-[12px] border border-dashed border-[#bac7d6] bg-white p-5 text-sm text-[#52677d] print:hidden">
-            Chọn một phiếu trong danh sách để xem công thức tính, điều chỉnh và ghi nhận thanh toán ngay
-            tại đây.
+            Chọn một phiếu trong danh sách để xem chi tiết tính phí và ghi nhận thanh toán nhanh.
           </p>
         )}
       </div>

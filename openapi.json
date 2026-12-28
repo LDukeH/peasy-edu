@@ -11896,6 +11896,34 @@
             "type": "integer",
             "example": 1
           },
+          "nguoiThanhToanTen": {
+            "type": "string",
+            "nullable": true,
+            "example": "Nguyễn Văn An"
+          },
+          "nguoiThanhToanSdt": {
+            "type": "string",
+            "nullable": true,
+            "example": "0912345678"
+          },
+          "hocVienIds": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "example": [
+              1
+            ]
+          },
+          "hocVienTenList": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "example": [
+              "Nguyễn Minh Khoa"
+            ]
+          },
           "monHocId": {
             "type": "integer",
             "example": 1
@@ -11904,6 +11932,11 @@
             "type": "integer",
             "nullable": true,
             "example": null
+          },
+          "nhanVienPhuTrachTen": {
+            "type": "string",
+            "nullable": true,
+            "example": "Trần Minh Anh"
           },
           "capHoc": {
             "example": "THCS",
@@ -11928,32 +11961,6 @@
                 "$ref": "#/components/schemas/HinhThucHoc"
               }
             ]
-          },
-          "trangThai": {
-            "example": "MOI",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/TrangThaiYeuCau"
-              }
-            ]
-          },
-          "ngayTiepNhan": {
-            "type": "string",
-            "format": "date-time",
-            "example": "2026-11-25T03:00:00.000Z"
-          },
-          "hocVienIds": {
-            "type": "array",
-            "items": {
-              "type": "integer"
-            },
-            "example": [
-              1
-            ]
-          },
-          "kenhTiepNhan": {
-            "type": "string",
-            "example": "WEBSITE"
           },
           "diaChi": {
             "type": "string",
@@ -11974,6 +11981,34 @@
               "$ref": "#/components/schemas/KhungGioMongMuonDto"
             }
           },
+          "nganSachMoiBuoi": {
+            "type": "integer",
+            "nullable": true,
+            "example": 200000
+          },
+          "ngayMuonBatDau": {
+            "type": "string",
+            "nullable": true,
+            "format": "date",
+            "example": null
+          },
+          "trangThai": {
+            "example": "MOI",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TrangThaiYeuCau"
+              }
+            ]
+          },
+          "ngayTiepNhan": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-11-25T03:00:00.000Z"
+          },
+          "kenhTiepNhan": {
+            "type": "string",
+            "example": "WEBSITE"
+          },
           "hocLucHienTai": {
             "type": "string",
             "nullable": true,
@@ -11988,42 +12023,35 @@
             "type": "string",
             "nullable": true,
             "example": null
-          },
-          "nganSachMoiBuoi": {
-            "type": "integer",
-            "nullable": true,
-            "example": 200000
-          },
-          "ngayMuonBatDau": {
-            "type": "string",
-            "nullable": true,
-            "format": "date",
-            "example": null
           }
         },
         "required": [
           "id",
           "ma",
           "nguoiThanhToanId",
+          "nguoiThanhToanTen",
+          "nguoiThanhToanSdt",
+          "hocVienIds",
+          "hocVienTenList",
           "monHocId",
           "nhanVienPhuTrachId",
+          "nhanVienPhuTrachTen",
           "capHoc",
           "khoiLop",
           "mucTieu",
           "hinhThuc",
-          "trangThai",
-          "ngayTiepNhan",
-          "hocVienIds",
-          "kenhTiepNhan",
           "diaChi",
           "soBuoiMoiTuan",
           "thoiLuongPhut",
           "khungGioMongMuon",
+          "nganSachMoiBuoi",
+          "ngayMuonBatDau",
+          "trangThai",
+          "ngayTiepNhan",
+          "kenhTiepNhan",
           "hocLucHienTai",
           "tieuChiGiaSu",
-          "lyDoHuy",
-          "nganSachMoiBuoi",
-          "ngayMuonBatDau"
+          "lyDoHuy"
         ]
       },
       "RequestDto": {
@@ -12041,6 +12069,34 @@
             "type": "integer",
             "example": 1
           },
+          "nguoiThanhToanTen": {
+            "type": "string",
+            "nullable": true,
+            "example": "Nguyễn Văn An"
+          },
+          "nguoiThanhToanSdt": {
+            "type": "string",
+            "nullable": true,
+            "example": "0912345678"
+          },
+          "hocVienIds": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "example": [
+              1
+            ]
+          },
+          "hocVienTenList": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "example": [
+              "Nguyễn Minh Khoa"
+            ]
+          },
           "monHocId": {
             "type": "integer",
             "example": 1
@@ -12049,6 +12105,11 @@
             "type": "integer",
             "nullable": true,
             "example": null
+          },
+          "nhanVienPhuTrachTen": {
+            "type": "string",
+            "nullable": true,
+            "example": "Trần Minh Anh"
           },
           "capHoc": {
             "example": "THCS",
@@ -12074,6 +12135,36 @@
               }
             ]
           },
+          "diaChi": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "soBuoiMoiTuan": {
+            "type": "integer",
+            "example": 2
+          },
+          "thoiLuongPhut": {
+            "type": "integer",
+            "example": 90
+          },
+          "khungGioMongMuon": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KhungGioMongMuonDto"
+            }
+          },
+          "nganSachMoiBuoi": {
+            "type": "integer",
+            "nullable": true,
+            "example": 200000
+          },
+          "ngayMuonBatDau": {
+            "type": "string",
+            "nullable": true,
+            "format": "date",
+            "example": null
+          },
           "trangThai": {
             "example": "MOI",
             "allOf": [
@@ -12092,12 +12183,23 @@
           "id",
           "ma",
           "nguoiThanhToanId",
+          "nguoiThanhToanTen",
+          "nguoiThanhToanSdt",
+          "hocVienIds",
+          "hocVienTenList",
           "monHocId",
           "nhanVienPhuTrachId",
+          "nhanVienPhuTrachTen",
           "capHoc",
           "khoiLop",
           "mucTieu",
           "hinhThuc",
+          "diaChi",
+          "soBuoiMoiTuan",
+          "thoiLuongPhut",
+          "khungGioMongMuon",
+          "nganSachMoiBuoi",
+          "ngayMuonBatDau",
           "trangThai",
           "ngayTiepNhan"
         ]
@@ -12522,6 +12624,17 @@
             "type": "integer",
             "description": "Số gia sư DANG_HOAT_DONG đã xét, để FE hiển thị \"N gia sư → total hồ sơ đủ điều kiện\"",
             "example": 15
+          },
+          "phiDichVuPhanTram": {
+            "type": "number",
+            "description": "Tỷ lệ phí dịch vụ (%) dùng để tính trần thù lao gia sư từ ngân sách phụ huynh",
+            "example": 20
+          },
+          "tranThuLaoMoiBuoi": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Trần thù lao tối đa mỗi buổi cho gia sư (= ngân sách PH × (1 − phí dịch vụ %)); null nếu YC không có ngân sách",
+            "example": 200000
           }
         },
         "required": [
@@ -12529,7 +12642,9 @@
           "total",
           "page",
           "pageSize",
-          "soGiaSuDaXet"
+          "soGiaSuDaXet",
+          "phiDichVuPhanTram",
+          "tranThuLaoMoiBuoi"
         ]
       },
       "ProposalTutorProfileDto": {
@@ -13298,6 +13413,35 @@
           "hoTen"
         ]
       },
+      "ClassPayerContactDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 1
+          },
+          "ma": {
+            "type": "string",
+            "nullable": true,
+            "example": "PH00001"
+          },
+          "hoTen": {
+            "type": "string",
+            "example": "Nguyễn Văn An"
+          },
+          "soDienThoai": {
+            "type": "string",
+            "nullable": true,
+            "example": "0912345678"
+          }
+        },
+        "required": [
+          "id",
+          "ma",
+          "hoTen",
+          "soDienThoai"
+        ]
+      },
       "TrangThaiLopHoc": {
         "type": "string",
         "enum": [
@@ -13718,6 +13862,16 @@
           "nhanVienPhuTrach": {
             "$ref": "#/components/schemas/ClassStaffRefDto"
           },
+          "phuHuynh": {
+            "nullable": true,
+            "description": "Thông tin phụ huynh hoặc học viên tự thanh toán của lớp. Ẩn SĐT với vai trò GIA_SU.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ClassPayerContactDto"
+              }
+            ]
+          },
           "capHoc": {
             "example": "THCS",
             "allOf": [
@@ -13849,6 +14003,7 @@
           "maYeuCau",
           "monHoc",
           "nhanVienPhuTrach",
+          "phuHuynh",
           "capHoc",
           "khoiLop",
           "hinhThuc",
@@ -14236,6 +14391,16 @@
               }
             ]
           },
+          "phuHuynh": {
+            "nullable": true,
+            "description": "Thông tin phụ huynh hoặc học viên tự thanh toán của lớp. Ẩn SĐT với vai trò GIA_SU.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ClassPayerContactDto"
+              }
+            ]
+          },
           "soHocVienDangHoc": {
             "type": "integer",
             "example": 1
@@ -14269,6 +14434,7 @@
           "ngayBatDau",
           "trangThai",
           "giaSuHienTai",
+          "phuHuynh",
           "soHocVienDangHoc",
           "hocPhiMoiBuoi",
           "thuLaoMoiBuoi"

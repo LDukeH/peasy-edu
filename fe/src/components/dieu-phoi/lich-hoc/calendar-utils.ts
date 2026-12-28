@@ -26,6 +26,7 @@ export type SessionVisualTone =
   | "regular"
   | "trial"
   | "makeup"
+  | "conflict"
   | "dispute"
   | "leave"
   | "cancelled";
@@ -37,6 +38,23 @@ export interface CalendarEventMeta {
   endTimeText: string;
   badgeText: string | null;
   isCompleted: boolean;
+  isConflicting: boolean;
+}
+
+export interface SessionConflictPair {
+  key: string;
+  sessionA: SessionSummaryDto;
+  sessionB: SessionSummaryDto;
+  reason: "GIA_SU" | "LOP_HOC";
+  overlapStartIso: string;
+  overlapEndIso: string;
+  overlapMinutes: number;
+}
+
+export interface SessionConflictDetectionResult {
+  pairs: SessionConflictPair[];
+  conflictingIds: Set<number>;
+  conflictsBySessionId: Map<number, SessionConflictPair[]>;
 }
 
 export const CALENDAR_LEGEND: Array<{
@@ -47,7 +65,8 @@ export const CALENDAR_LEGEND: Array<{
   { tone: "regular", label: "Buổi học", dotColor: "#116f7c" },
   { tone: "trial", label: "Học thử", dotColor: "#b2730d" },
   { tone: "makeup", label: "Học bù", dotColor: "#4338ca" },
-  { tone: "dispute", label: "Phản đối", dotColor: "#c93b3b" },
+  { tone: "conflict", label: "Trùng lịch", dotColor: "#c93b3b" },
+  { tone: "dispute", label: "Phản đối", dotColor: "#9f2424" },
   { tone: "leave", label: "Nghỉ / Hủy", dotColor: "#64748b" },
 ];
 
@@ -215,7 +234,90 @@ export function formatRangeLabelVN(
   return `Tuần ${sd}/${sm}/${sy} – ${ed}/${em}/${ey}`;
 }
 
-export function resolveSessionTone(session: SessionSummaryDto): SessionVisualTone {
+const INACTIVE_CONFLICT_STATUSES = new Set<TrangThaiBuoiHoc>([
+  TrangThaiBuoiHoc.HUY,
+  TrangThaiBuoiHoc.NGHI_CO_PHEP,
+  TrangThaiBuoiHoc.NGHI_KHONG_PHEP,
+]);
+
+/**
+ * Phát hiện các cặp buổi học trùng khung giờ `[batDau, ketThuc)` trong cùng tập `sessions`:
+ * - Cùng gia sư thực dạy (`giaSuThucDay.id`)
+ * - Hoặc cùng lớp học (`lopHoc.id`)
+ * Bỏ qua buổi đã hủy hoặc đã báo nghỉ.
+ */
+export function detectSessionConflicts(
+  sessions: SessionSummaryDto[],
+): SessionConflictDetectionResult {
+  const active = sessions
+    .filter((s) => !INACTIVE_CONFLICT_STATUSES.has(s.trangThai))
+    .map((session) => ({
+      session,
+      startMs: new Date(session.thoiGianBatDau).getTime(),
+      endMs: new Date(session.thoiGianKetThuc).getTime(),
+    }))
+    .filter(
+      (item) =>
+        !Number.isNaN(item.startMs) &&
+        !Number.isNaN(item.endMs) &&
+        item.endMs > item.startMs,
+    )
+    .sort((a, b) => a.startMs - b.startMs);
+
+  const pairs: SessionConflictPair[] = [];
+  const conflictingIds = new Set<number>();
+  const conflictsBySessionId = new Map<number, SessionConflictPair[]>();
+
+  for (let i = 0; i < active.length; i++) {
+    const a = active[i]!;
+    for (let j = i + 1; j < active.length; j++) {
+      const b = active[j]!;
+      // Đã sắp tăng dần theo startMs: nếu b bắt đầu sau khi a kết thúc thì dừng sớm
+      if (b.startMs >= a.endMs) break;
+
+      const sameTutor =
+        a.session.giaSuThucDay.id === b.session.giaSuThucDay.id;
+      const sameClass = a.session.lopHoc.id === b.session.lopHoc.id;
+      if (!sameTutor && !sameClass) continue;
+
+      const overlapStart = Math.max(a.startMs, b.startMs);
+      const overlapEnd = Math.min(a.endMs, b.endMs);
+      if (overlapEnd <= overlapStart) continue;
+
+      const pair: SessionConflictPair = {
+        key: `${Math.min(a.session.id, b.session.id)}-${Math.max(a.session.id, b.session.id)}`,
+        sessionA: a.session,
+        sessionB: b.session,
+        reason: sameTutor ? "GIA_SU" : "LOP_HOC",
+        overlapStartIso: new Date(overlapStart).toISOString(),
+        overlapEndIso: new Date(overlapEnd).toISOString(),
+        overlapMinutes: Math.max(1, Math.round((overlapEnd - overlapStart) / 60_000)),
+      };
+
+      pairs.push(pair);
+      conflictingIds.add(a.session.id);
+      conflictingIds.add(b.session.id);
+
+      const listA = conflictsBySessionId.get(a.session.id) ?? [];
+      listA.push(pair);
+      conflictsBySessionId.set(a.session.id, listA);
+
+      const listB = conflictsBySessionId.get(b.session.id) ?? [];
+      listB.push(pair);
+      conflictsBySessionId.set(b.session.id, listB);
+    }
+  }
+
+  return { pairs, conflictingIds, conflictsBySessionId };
+}
+
+export function resolveSessionTone(
+  session: SessionSummaryDto,
+  isConflicting = false,
+): SessionVisualTone {
+  if (isConflicting) {
+    return "conflict";
+  }
   if (session.trangThaiXacNhanTongHop === TrangThaiXacNhanBuoiHoc.PHAN_DOI) {
     return "dispute";
   }
@@ -238,6 +340,7 @@ export function resolveSessionTone(session: SessionSummaryDto): SessionVisualTon
 }
 
 function resolveBadgeText(session: SessionSummaryDto, tone: SessionVisualTone): string | null {
+  if (tone === "conflict") return "Trùng lịch";
   if (tone === "dispute") return "Phản đối";
   if (tone === "cancelled") return "Đã hủy";
   if (session.trangThai === TrangThaiBuoiHoc.NGHI_CO_PHEP) return "Nghỉ CP";
@@ -247,8 +350,11 @@ function resolveBadgeText(session: SessionSummaryDto, tone: SessionVisualTone): 
   return null;
 }
 
-export function mapSessionToCalendarEvent(session: SessionSummaryDto): EventInput {
-  const tone = resolveSessionTone(session);
+export function mapSessionToCalendarEvent(
+  session: SessionSummaryDto,
+  isConflicting = false,
+): EventInput {
+  const tone = resolveSessionTone(session, isConflicting);
   const startTimeText = formatTimeVN(session.thoiGianBatDau);
   const endTimeText = formatTimeVN(session.thoiGianKetThuc);
   const badgeText = resolveBadgeText(session, tone);
@@ -261,6 +367,7 @@ export function mapSessionToCalendarEvent(session: SessionSummaryDto): EventInpu
     endTimeText,
     badgeText,
     isCompleted,
+    isConflicting,
   };
 
   return {
@@ -268,7 +375,10 @@ export function mapSessionToCalendarEvent(session: SessionSummaryDto): EventInpu
     title: `${startTimeText} · ${session.lopHoc.tenMonHoc}`,
     start: session.thoiGianBatDau,
     end: session.thoiGianKetThuc,
-    classNames: [`peasy-fc-event--${tone}`],
+    classNames: [
+      `peasy-fc-event--${tone}`,
+      ...(isConflicting ? ["peasy-fc-event--conflict"] : []),
+    ],
     extendedProps: meta as unknown as Record<string, unknown>,
   };
 }

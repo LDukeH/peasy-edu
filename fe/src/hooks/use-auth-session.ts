@@ -1,20 +1,33 @@
 "use client";
 
-import { useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useEffect, useSyncExternalStore } from "react";
-import {
-  getAuthMeQueryKey,
-  useAuthLogout,
-  useAuthMe,
-} from "@/api/generated/peasyApi";
-import type { UserDto } from "@/api/generated/model";
+import { customInstance } from "@/api/mutator/custom-instance";
+import type { UserDto } from "@/api/generated/model/userDto";
+
+const AUTH_ME_QUERY_KEY = ["/api/auth/me"] as const;
 import {
   broadcastAuthLogout,
   readCachedUser,
   subscribeCachedUser,
   writeCachedUser,
 } from "@/lib/auth-cache";
+import { isMockingEnabled } from "@/mocks/init";
+
+const SESSION_HINT_COOKIE = "peasy_has_session";
+
+function hasSessionHintCookie(): boolean {
+  if (typeof document === "undefined") return false;
+  return document.cookie
+    .split(";")
+    .some((part) => part.trim().startsWith(`${SESSION_HINT_COOKIE}=`));
+}
+
+export function clearSessionHintCookie(): void {
+  if (typeof document === "undefined") return;
+  document.cookie = `${SESSION_HINT_COOKIE}=; path=/; max-age=0; samesite=lax`;
+}
 
 const getServerSnapshot = (): UserDto | null => null;
 
@@ -32,32 +45,41 @@ export function useAuthSession(): {
     getServerSnapshot,
   );
 
-  const { data, isPending, isError } = useAuthMe({
-    query: {
-      retry: false,
-      staleTime: 60_000,
-    },
+  const hasSessionCookie = hasSessionHintCookie();
+  const shouldFetchMe =
+    isMockingEnabled || cachedUser !== null || hasSessionCookie;
+
+  const { data, isPending, isError } = useQuery<UserDto>({
+    queryKey: AUTH_ME_QUERY_KEY,
+    queryFn: ({ signal }) =>
+      customInstance<UserDto>({ url: "/api/auth/me", method: "GET", signal }),
+    enabled: shouldFetchMe,
+    retry: false,
+    staleTime: 5 * 60_000,
   });
 
-  const resolvedUser = isError ? null : (data ?? null);
-  const user = isPending ? cachedUser : resolvedUser;
-  const verified = !isPending;
-  const ready = verified || cachedUser !== null;
+  const waitingForMe = shouldFetchMe && isPending;
+  const resolvedUser = !shouldFetchMe || isError ? null : (data ?? null);
+  const canUseCached =
+    cachedUser !== null && (isMockingEnabled || hasSessionCookie);
+  const user = waitingForMe ? (canUseCached ? cachedUser : null) : resolvedUser;
+  const verified = !waitingForMe;
+  const ready = verified || canUseCached;
 
   useEffect(() => {
-    if (isPending) return;
+    if (waitingForMe) return;
     if (resolvedUser) {
       writeCachedUser(resolvedUser);
-    } else {
+    } else if (cachedUser !== null) {
       writeCachedUser(null);
     }
-  }, [isPending, resolvedUser]);
+  }, [waitingForMe, resolvedUser, cachedUser]);
 
   return {
     ready,
     verified,
     user,
-    isLoading: isPending && !cachedUser,
+    isLoading: waitingForMe && !cachedUser,
     isAuthenticated: Boolean(user),
   };
 }
@@ -65,7 +87,10 @@ export function useAuthSession(): {
 export function useSignOut() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const logoutMutation = useAuthLogout();
+  const logoutMutation = useMutation<void>({
+    mutationFn: () =>
+      customInstance<void>({ url: "/api/auth/logout", method: "POST" }),
+  });
 
   const signOut = async () => {
     try {
@@ -73,12 +98,13 @@ export function useSignOut() {
     } catch {
       // Kể cả khi API lỗi vẫn dọn state client và quay về /login
     } finally {
+      clearSessionHintCookie();
       writeCachedUser(null);
       broadcastAuthLogout();
       queryClient.removeQueries({
         predicate: (q) => q.queryKey[0] !== "/api/auth/me",
       });
-      queryClient.setQueryData(getAuthMeQueryKey(), null);
+      queryClient.setQueryData(AUTH_ME_QUERY_KEY, null);
       router.replace("/login");
     }
   };

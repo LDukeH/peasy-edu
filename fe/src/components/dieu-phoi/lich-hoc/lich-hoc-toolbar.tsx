@@ -3,7 +3,6 @@
 import React from "react";
 import Link from "next/link";
 import {
-  AlertTriangle,
   ChevronLeft,
   ChevronRight,
   Eye,
@@ -19,6 +18,7 @@ import {
 } from "@/api/generated/model";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonClasses } from "@/components/ui/button";
+import { PageHeader } from "@/components/ui/page-header";
 import {
   CALENDAR_LEGEND,
   CALENDAR_VIEW_OPTIONS,
@@ -96,50 +96,41 @@ export function LichHocToolbar({
 
   return (
     <div className="flex flex-col gap-3">
-      {/* Hàng 1: Tiêu đề + hành động chính/phụ */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <h1 className="font-[family-name:var(--font-display)] text-2xl font-bold leading-8 text-[#172b4d]">
-            Lịch học
-          </h1>
-          {rangeLabel && (
-            <span className="inline-flex items-center rounded-[8px] bg-[#eaf7fa] px-3 py-1 text-xs font-semibold text-[#155e75]">
-              {rangeLabel}
-            </span>
-          )}
-          {isReadOnly && (
-            <Badge variant="outline" className="gap-1">
-              <Eye className="h-3.5 w-3.5 text-[#52677d]" aria-hidden="true" />
-              Chế độ chỉ xem
-            </Badge>
-          )}
-          {isFetching && (
-            <span className="text-xs text-[#52677d]" role="status">
-              Đang cập nhật...
-            </span>
-          )}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <Link
-            href="/dieu-phoi/lich-hoc/trung-lich"
-            className={buttonClasses("secondary", false, "sm")}
-          >
-            <AlertTriangle className="h-3.5 w-3.5 text-[#b2730d]" aria-hidden="true" />
-            Kiểm tra trường hợp trùng lịch
-          </Link>
-
-          {!isReadOnly && (
+      {/* Hàng 1: Tiêu đề + hành động chính */}
+      <PageHeader
+        title="Quản lý lịch học"
+        badge={
+          <>
+            {rangeLabel && (
+              <span className="inline-flex items-center rounded-[8px] bg-[#eaf7fa] px-3 py-1 text-xs font-semibold text-[#155e75]">
+                {rangeLabel}
+              </span>
+            )}
+            {isReadOnly && (
+              <Badge variant="outline" className="gap-1">
+                <Eye className="h-3.5 w-3.5 text-[#52677d]" aria-hidden="true" />
+                Chế độ chỉ xem
+              </Badge>
+            )}
+            {isFetching && (
+              <span className="text-xs text-[#52677d]" role="status">
+                Đang cập nhật...
+              </span>
+            )}
+          </>
+        }
+        actions={
+          !isReadOnly ? (
             <Link
               href="/dieu-phoi/lop/tao"
-              className={buttonClasses("default", false, "sm")}
+              className={buttonClasses("default", false, "default")}
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
               Thêm lịch
             </Link>
-          )}
-        </div>
-      </div>
+          ) : undefined
+        }
+      />
 
       {/* Hàng 2: Thanh tìm kiếm & bộ lọc */}
       <div className="flex flex-wrap items-center gap-2 rounded-[12px] border border-[#dce4eb] bg-white p-3">
