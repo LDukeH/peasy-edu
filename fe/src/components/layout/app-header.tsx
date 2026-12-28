@@ -206,9 +206,23 @@ function buildBreadcrumbs(pathname: string): BreadcrumbItem[] {
       { label: "Lịch & báo nghỉ" },
     ];
   }
-  if (pathname === "/gia-dinh/chon-gia-su" || pathname.startsWith("/gia-dinh/chon-gia-su/")) {
+  const matchFamHocThu = pathname.match(/^\/gia-dinh\/yeu-cau\/([^/]+)\/hoc-thu/);
+  if (matchFamHocThu) {
+    const ma = decodeURIComponent(matchFamHocThu[1]!);
     return [
       { label: "Gia đình", href: "/gia-dinh/yeu-cau" },
+      { label: "Yêu cầu tìm gia sư", href: "/gia-dinh/yeu-cau" },
+      { label: ma, href: `/gia-dinh/yeu-cau/${ma}` },
+      { label: "Lịch học thử" },
+    ];
+  }
+  const matchFamChonGiaSu = pathname.match(/^\/gia-dinh\/yeu-cau\/([^/]+)\/chon-gia-su/);
+  if (matchFamChonGiaSu) {
+    const ma = decodeURIComponent(matchFamChonGiaSu[1]!);
+    return [
+      { label: "Gia đình", href: "/gia-dinh/yeu-cau" },
+      { label: "Yêu cầu tìm gia sư", href: "/gia-dinh/yeu-cau" },
+      { label: ma, href: `/gia-dinh/yeu-cau/${ma}` },
       { label: "Chọn gia sư" },
     ];
   }
@@ -321,6 +335,12 @@ function buildBreadcrumbs(pathname: string): BreadcrumbItem[] {
     return [
       { label: "Cổng gia sư", href: "/gia-su" },
       { label: "Lời mời nhận lớp" },
+    ];
+  }
+  if (pathname.startsWith("/gia-su/lich-day")) {
+    return [
+      { label: "Cổng gia sư", href: "/gia-su" },
+      { label: "Lịch giảng dạy" },
     ];
   }
   if (pathname.startsWith("/gia-su/buoi-hoc")) {

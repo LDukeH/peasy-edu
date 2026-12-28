@@ -1,14 +1,12 @@
 "use client";
 
-import { useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useEffect, useSyncExternalStore } from "react";
-import {
-  getAuthMeQueryKey,
-  useAuthLogout,
-  useAuthMe,
-} from "@/api/generated/peasyApi";
-import type { UserDto } from "@/api/generated/model";
+import { customInstance } from "@/api/mutator/custom-instance";
+import type { UserDto } from "@/api/generated/model/userDto";
+
+const AUTH_ME_QUERY_KEY = ["/api/auth/me"] as const;
 import {
   broadcastAuthLogout,
   readCachedUser,
@@ -47,22 +45,26 @@ export function useAuthSession(): {
     getServerSnapshot,
   );
 
+  const hasSessionCookie = hasSessionHintCookie();
   const shouldFetchMe =
-    isMockingEnabled || cachedUser !== null || hasSessionHintCookie();
+    isMockingEnabled || cachedUser !== null || hasSessionCookie;
 
-  const { data, isPending, isError } = useAuthMe({
-    query: {
-      enabled: shouldFetchMe,
-      retry: false,
-      staleTime: 60_000,
-    },
+  const { data, isPending, isError } = useQuery<UserDto>({
+    queryKey: AUTH_ME_QUERY_KEY,
+    queryFn: ({ signal }) =>
+      customInstance<UserDto>({ url: "/api/auth/me", method: "GET", signal }),
+    enabled: shouldFetchMe,
+    retry: false,
+    staleTime: 5 * 60_000,
   });
 
   const waitingForMe = shouldFetchMe && isPending;
   const resolvedUser = !shouldFetchMe || isError ? null : (data ?? null);
-  const user = waitingForMe ? cachedUser : resolvedUser;
+  const canUseCached =
+    cachedUser !== null && (isMockingEnabled || hasSessionCookie);
+  const user = waitingForMe ? (canUseCached ? cachedUser : null) : resolvedUser;
   const verified = !waitingForMe;
-  const ready = verified || cachedUser !== null;
+  const ready = verified || canUseCached;
 
   useEffect(() => {
     if (waitingForMe) return;
@@ -85,7 +87,10 @@ export function useAuthSession(): {
 export function useSignOut() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const logoutMutation = useAuthLogout();
+  const logoutMutation = useMutation<void>({
+    mutationFn: () =>
+      customInstance<void>({ url: "/api/auth/logout", method: "POST" }),
+  });
 
   const signOut = async () => {
     try {
@@ -99,7 +104,7 @@ export function useSignOut() {
       queryClient.removeQueries({
         predicate: (q) => q.queryKey[0] !== "/api/auth/me",
       });
-      queryClient.setQueryData(getAuthMeQueryKey(), null);
+      queryClient.setQueryData(AUTH_ME_QUERY_KEY, null);
       router.replace("/login");
     }
   };
