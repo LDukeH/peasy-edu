@@ -215,8 +215,7 @@ export function LichHocCalendarTab({
 
   const canConfirmSelected =
     selectedSession &&
-    (selectedSession.trangThai === TrangThaiBuoiHoc.DA_DIEN_RA ||
-      selectedSession.trangThai === TrangThaiBuoiHoc.CHO_XAC_NHAN);
+    selectedSession.trangThai === TrangThaiBuoiHoc.DA_DIEN_RA;
 
   const selectedConfirmStatus =
     selectedSession?.trangThaiXacNhanTongHop ?? TrangThaiXacNhanBuoiHoc.CHUA_XAC_NHAN;

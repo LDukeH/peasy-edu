@@ -4149,6 +4149,105 @@
         ]
       }
     },
+    "/api/classes/{id}/trial-feedback": {
+      "post": {
+        "description": "Chỉ áp dụng khi lớp ở trạng thái HOC_THU, buổi HOC_THU đã DA_DIEN_RA và điều phối chưa chốt kết quả (ketQuaHocThu = null). Lưu append-only vào NhatKyThayDoi để điều phối xem và chốt kết quả; cho phép phụ huynh cập nhật lại miễn chưa chốt. KHONG_DAT bắt buộc lyDo (1–500 ký tự); DAT cho phép ghiChu tùy chọn (tối đa 500 ký tự).",
+        "operationId": "classes_submitTrialFeedback",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "ID lớp học (số nguyên dương)",
+            "schema": {
+              "example": 12,
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitTrialFeedbackDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrialParentFeedbackDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ID hoặc dữ liệu không hợp lệ; KHONG_DAT thiếu lyDo hoặc gửi kèm ghiChu; DAT gửi kèm lyDo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc access token không hợp lệ/hết hạn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Không phải vai trò PHU_HUYNH hoặc lớp không thuộc phụ huynh đang đăng nhập",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy lớp học hoặc buổi học thử",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Lớp không ở HOC_THU, buổi học thử chưa DA_DIEN_RA hoặc điều phối đã chốt kết quả",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Phụ huynh gửi phản hồi sau buổi học thử (ĐẠT / KHÔNG ĐẠT)",
+        "tags": [
+          "Classes"
+        ]
+      }
+    },
     "/api/classes/{id}/trial-result": {
       "post": {
         "description": "Chỉ áp dụng khi lớp ở trạng thái HOC_THU và buổi HOC_THU chưa có kết quả. DAT: cập nhật BuoiHoc.ketQuaHocThu = DAT (100% học phí, 100% thù lao), chuyển LopHoc → DANG_HOC (tùy chọn cập nhật ngayBatDau theo ngayBatDauChinhThuc) và YeuCau → THANH_CONG. KHONG_DAT: bắt buộc lyDo, cập nhật ketQuaHocThu = KHONG_DAT (0% học phí, 50% thù lao), chuyển LopHoc → HUY (lưu lyDoTamDungHoacHuy) và đưa YeuCau về DANG_TIM_GS để ghép gia sư khác. Ghi nhật ký thay đổi.",
@@ -13837,6 +13936,43 @@
           "quaHanToiDa"
         ]
       },
+      "TrialParentFeedbackDto": {
+        "type": "object",
+        "properties": {
+          "ketQua": {
+            "example": "DAT",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/KetQuaHocThu"
+              }
+            ]
+          },
+          "lyDo": {
+            "type": "string",
+            "nullable": true,
+            "description": "Lý do chưa phù hợp (khi KHONG_DAT)",
+            "example": null
+          },
+          "ghiChu": {
+            "type": "string",
+            "nullable": true,
+            "description": "Ghi chú thêm của phụ huynh (khi DAT)",
+            "example": "Bé rất thích, muốn học tiếp theo lịch dự kiến"
+          },
+          "thoiDiem": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Thời điểm phụ huynh gửi/cập nhật phản hồi gần nhất",
+            "example": "2026-12-08T13:15:00.000Z"
+          }
+        },
+        "required": [
+          "ketQua",
+          "lyDo",
+          "ghiChu",
+          "thoiDiem"
+        ]
+      },
       "ClassDetailDto": {
         "type": "object",
         "properties": {
@@ -13994,6 +14130,16 @@
                 "$ref": "#/components/schemas/ClassPauseInfoDto"
               }
             ]
+          },
+          "phanHoiHocThuPhuHuynh": {
+            "nullable": true,
+            "description": "Phản hồi học thử mới nhất của phụ huynh (DAT/KHONG_DAT + ghi chú/lý do); trả null với GIA_SU hoặc khi chưa có phản hồi",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TrialParentFeedbackDto"
+              }
+            ]
           }
         },
         "required": [
@@ -14022,7 +14168,8 @@
           "ghiDanh",
           "lichCoDinhHienTai",
           "buoiHocThu",
-          "tamDung"
+          "tamDung",
+          "phanHoiHocThuPhuHuynh"
         ]
       },
       "LoaiCanhBaoLich": {
@@ -14467,6 +14614,36 @@
           "total",
           "page",
           "pageSize"
+        ]
+      },
+      "SubmitTrialFeedbackDto": {
+        "type": "object",
+        "properties": {
+          "ketQua": {
+            "description": "DAT: đồng ý học chính thức; KHONG_DAT: chưa phù hợp, muốn đổi gia sư",
+            "example": "DAT",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/KetQuaHocThu"
+              }
+            ]
+          },
+          "lyDo": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "Bắt buộc 1–500 ký tự khi KHONG_DAT; không gửi khi DAT",
+            "example": "Học viên chưa hợp cách giảng của gia sư"
+          },
+          "ghiChu": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Ghi chú tùy chọn (tối đa 500 ký tự) khi DAT",
+            "example": "Bé rất thích, muốn học tiếp theo lịch thứ 3 và thứ 5"
+          }
+        },
+        "required": [
+          "ketQua"
         ]
       },
       "RecordTrialResultDto": {

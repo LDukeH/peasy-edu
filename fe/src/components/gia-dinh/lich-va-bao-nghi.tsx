@@ -225,8 +225,9 @@ export function GiaDinhLichVaBaoNghiView() {
     () =>
       completedSessions.filter(
         (b) =>
+          b.trangThaiBuoi === TrangThaiBuoiHoc.DA_DIEN_RA &&
           (b.trangThaiXacNhan ?? TrangThaiXacNhanBuoiHoc.CHUA_XAC_NHAN) ===
-          TrangThaiXacNhanBuoiHoc.CHUA_XAC_NHAN,
+            TrangThaiXacNhanBuoiHoc.CHUA_XAC_NHAN,
       ).length,
     [completedSessions],
   );
@@ -234,6 +235,7 @@ export function GiaDinhLichVaBaoNghiView() {
   const visibleCompletedSessions = useMemo(() => {
     if (confirmStatusFilter === "ALL") return completedSessions;
     return completedSessions.filter((b) => {
+      if (b.trangThaiBuoi !== TrangThaiBuoiHoc.DA_DIEN_RA) return false;
       const status = b.trangThaiXacNhan ?? TrangThaiXacNhanBuoiHoc.CHUA_XAC_NHAN;
       if (confirmStatusFilter === "PENDING") {
         return status === TrangThaiXacNhanBuoiHoc.CHUA_XAC_NHAN;
@@ -894,6 +896,8 @@ export function GiaDinhLichVaBaoNghiView() {
                 </thead>
                 <tbody className="divide-y divide-[#eef2f6]">
                   {visibleCompletedSessions.map((session) => {
+                    const awaitingTutorAttendance =
+                      session.trangThaiBuoi === TrangThaiBuoiHoc.CHO_XAC_NHAN;
                     const status =
                       session.trangThaiXacNhan ??
                       TrangThaiXacNhanBuoiHoc.CHUA_XAC_NHAN;
@@ -921,36 +925,48 @@ export function GiaDinhLichVaBaoNghiView() {
                           )}
                         </td>
                         <td className="py-3.5 pr-4 align-top">
-                          <StatusBadge
-                            tone={getConfirmStatusTone(status)}
-                            label={TRANG_THAI_XAC_NHAN_LABEL[status]}
-                          />
+                          {awaitingTutorAttendance ? (
+                            <StatusBadge tone="neutral" label="Chờ gia sư điểm danh" />
+                          ) : (
+                            <StatusBadge
+                              tone={getConfirmStatusTone(status)}
+                              label={TRANG_THAI_XAC_NHAN_LABEL[status]}
+                            />
+                          )}
                         </td>
                         <td className="py-3.5 align-top">
                           <div className="flex flex-wrap items-center justify-end gap-2">
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant={
-                                status === TrangThaiXacNhanBuoiHoc.CHUA_XAC_NHAN
-                                  ? "default"
-                                  : "secondary"
-                              }
-                              onClick={() => openConfirmModal(session, "d01")}
-                            >
-                              {status === TrangThaiXacNhanBuoiHoc.CHUA_XAC_NHAN
-                                ? "Xác nhận buổi học"
-                                : "Xem xác nhận"}
-                            </Button>
-                            {status === TrangThaiXacNhanBuoiHoc.CHUA_XAC_NHAN && (
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="secondary"
-                                onClick={() => openConfirmModal(session, "d02")}
-                              >
-                                Phản hồi sai sót
-                              </Button>
+                            {awaitingTutorAttendance ? (
+                              <span className="text-xs text-[#52677d]">
+                                Chờ gia sư điểm danh
+                              </span>
+                            ) : (
+                              <>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant={
+                                    status === TrangThaiXacNhanBuoiHoc.CHUA_XAC_NHAN
+                                      ? "default"
+                                      : "secondary"
+                                  }
+                                  onClick={() => openConfirmModal(session, "d01")}
+                                >
+                                  {status === TrangThaiXacNhanBuoiHoc.CHUA_XAC_NHAN
+                                    ? "Xác nhận buổi học"
+                                    : "Xem xác nhận"}
+                                </Button>
+                                {status === TrangThaiXacNhanBuoiHoc.CHUA_XAC_NHAN && (
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="secondary"
+                                    onClick={() => openConfirmModal(session, "d02")}
+                                  >
+                                    Phản hồi sai sót
+                                  </Button>
+                                )}
+                              </>
                             )}
                           </div>
                         </td>
