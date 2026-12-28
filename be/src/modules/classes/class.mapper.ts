@@ -401,5 +401,6 @@ export function anhXaChiTietLop(
     lichCoDinhHienTai: daDong ? [] : row.lichHocCoDinh.map(anhXaLichCoDinh),
     buoiHocThu: buoiThu ? anhXaTomTatBuoiHoc(buoiThu) : null,
     tamDung: null,
+    phanHoiHocThuPhuHuynh: null,
   };
 }

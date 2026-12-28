@@ -1,13 +1,14 @@
 "use client";
 
-import React, { Suspense, useMemo, useState } from "react";
+import React, { Suspense, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { AlertCircle, CheckCircle2, Info, Minus, Plus } from "lucide-react";
+import { AlertCircle, ArrowRight, CheckCircle2, Info } from "lucide-react";
 import {
   CapHoc,
   HinhThucHoc,
   LoaiDangKyYeuCau,
+  VaiTro,
 } from "@/api/generated/model";
 import { useRequestsSubmit } from "@/api/generated/peasyApi";
 import {
@@ -21,15 +22,23 @@ import { PublicFooter } from "@/components/layout/public-footer";
 import { PublicNavbar } from "@/components/layout/public-navbar";
 import { Button, buttonClasses } from "@/components/ui/button";
 import {
-  CurrencyField,
   DateField,
   Field,
-  NumberStepperField,
   PasswordField,
   SelectField,
   TextareaField,
 } from "@/components/ui/field";
 import { MoneyText } from "@/components/ui/money-text";
+import {
+  BudgetInputSection,
+  FormCompletionChecklist,
+  GoalPresetChips,
+  KHU_VUC_OPTIONS,
+  computeScheduleMetrics,
+  scrollToFirstFormError,
+  type ChecklistStepItem,
+} from "@/components/yeu-cau/yeu-cau-form-shared";
+import { useAuthSession } from "@/hooks/use-auth-session";
 import { extractApiError } from "@/lib/api-error";
 import { ALL_CAP_HOC, CAP_HOC_LABEL, isValidEmail } from "@/lib/auth-labels";
 import {
@@ -48,36 +57,6 @@ import {
   type YeuCauForm,
 } from "@/lib/yeu-cau/store";
 
-const DURATION_PRESETS = [60, 90, 120] as const;
-
-const BUDGET_PRESETS = [200_000, 250_000, 300_000, 400_000] as const;
-const BUDGET_STEP = 50_000;
-
-const KHU_VUC_OPTIONS = [
-  "Quận 1",
-  "Quận 3",
-  "Quận 4",
-  "Quận 5",
-  "Quận 6",
-  "Quận 7",
-  "Quận 8",
-  "Quận 10",
-  "Quận 11",
-  "Quận 12",
-  "Bình Thạnh",
-  "Phú Nhuận",
-  "Tân Bình",
-  "Tân Phú",
-  "Gò Vấp",
-  "Bình Tân",
-  "TP. Thủ Đức",
-  "Huyện Bình Chánh",
-  "Huyện Nhà Bè",
-  "Huyện Hóc Môn",
-  "Huyện Củ Chi",
-  "Khu vực khác",
-] as const;
-
 type Errors = Partial<Record<string, string>>;
 
 function calcAgeYears(isoDob: string): number {
@@ -92,10 +71,14 @@ function calcAgeYears(isoDob: string): number {
 }
 
 function PublicRequestIntakeContent() {
+  const formRef = useRef<HTMLFormElement | null>(null);
   const searchParams = useSearchParams();
+  const { user } = useAuthSession();
   const submitMutation = useRequestsSubmit();
   const mock = useMockState();
   const { subjects } = useActiveSubjectCatalog();
+
+  const isLoggedInParent = user?.vaiTro === VaiTro.PHU_HUYNH;
 
   const paramCap = searchParams.get("capHoc") as CapHoc | null;
   const paramMon = searchParams.get("mon") ?? "";
@@ -121,9 +104,6 @@ function PublicRequestIntakeContent() {
     hinhThuc: "TAI_NHA" as "TAI_NHA" | "ONLINE",
     khuVuc: "",
     diaChi: "",
-    soBuoiMoiTuan: 2,
-    durationMode: "preset" as "preset" | "custom",
-    thoiLuongPhut: 90,
     batDau: "",
     khungGioSlots: [] as KhungGioSlot[],
     nganSachMoiBuoi: null as number | null,
@@ -167,12 +147,6 @@ function PublicRequestIntakeContent() {
     setSubmitError("");
   };
 
-  const stepBudget = (delta: number) => {
-    const current = f.nganSachMoiBuoi ?? 0;
-    const next = Math.max(0, current + delta);
-    setField("nganSachMoiBuoi", next > 0 ? next : null);
-  };
-
   const handleCapHocChange = (nextCap: CapHoc) => {
     const nextKhoi = KHOI_LOP_THEO_CAP[nextCap][0] ?? "";
     const nextSubs = filterSubjectsByCapHoc(subjects, nextCap);
@@ -195,10 +169,51 @@ function PublicRequestIntakeContent() {
 
   const isSelfLearner = f.loaiDangKy === LoaiDangKyYeuCau.BAN_THAN;
   const needsAddress = f.hinhThuc === "TAI_NHA";
-  const selectedSubject = availableSubjects.find((s) => s.id === effectiveMonId);
+  const selectedSubject = availableSubjects.find(
+    (s) => s.id === effectiveMonId,
+  );
   const learnerName = isSelfLearner
     ? f.hoTenNguoiGui.trim()
     : f.hocVienTen.trim();
+
+  const scheduleMetrics = useMemo(
+    () => computeScheduleMetrics(f.khungGioSlots),
+    [f.khungGioSlots],
+  );
+
+  const checklistItems = useMemo<ChecklistStepItem[]>(() => {
+    const step1Done =
+      Boolean(f.hoTenNguoiGui.trim()) &&
+      isValidPhone(f.soDienThoai) &&
+      f.matKhau.trim().length >= 8 &&
+      (isSelfLearner || Boolean(f.hocVienTen.trim())) &&
+      Boolean(f.ngaySinh) &&
+      (!isSelfLearner || calcAgeYears(f.ngaySinh) >= 18);
+    const step2Done = Boolean(selectedSubject) && Boolean(f.mucTieu.trim());
+    const step3Done =
+      !needsAddress || (Boolean(f.khuVuc.trim()) && Boolean(f.diaChi.trim()));
+    const step4Done = f.khungGioSlots.length > 0 && f.dongY;
+    return [
+      { id: "account", label: "Tài khoản & học viên", done: step1Done },
+      { id: "need", label: "Môn học & mục tiêu", done: step2Done },
+      { id: "mode", label: "Hình thức & địa điểm", done: step3Done },
+      { id: "schedule", label: "Lịch học & xác nhận", done: step4Done },
+    ];
+  }, [
+    f.diaChi,
+    f.dongY,
+    f.hoTenNguoiGui,
+    f.hocVienTen,
+    f.khungGioSlots.length,
+    f.khuVuc,
+    f.matKhau,
+    f.mucTieu,
+    f.ngaySinh,
+    f.soDienThoai,
+    isSelfLearner,
+    needsAddress,
+    selectedSubject,
+  ]);
 
   const validate = (): Errors => {
     const e: Errors = {};
@@ -245,7 +260,11 @@ function PublicRequestIntakeContent() {
     setDuplicatePhoneConflict(false);
     const nextErrs = validate();
     setErrors(nextErrs);
-    if (Object.keys(nextErrs).length > 0) return;
+    const errorKeys = Object.keys(nextErrs);
+    if (errorKeys.length > 0) {
+      scrollToFirstFormError(formRef.current, errorKeys);
+      return;
+    }
 
     const cleanPhone = normalizePhone(f.soDienThoai);
     // ISS-006: Không tự động gộp vào hồ sơ cũ theo SĐT chưa xác thực — trả cảnh báo 409 mời Đăng nhập
@@ -254,8 +273,12 @@ function PublicRequestIntakeContent() {
       : undefined;
     if (existingLocal) {
       setDuplicatePhoneConflict(true);
+      window.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
+
+    const soBuoiMoiTuan = scheduleMetrics.soBuoiMoiTuan || 1;
+    const thoiLuongPhut = scheduleMetrics.thoiLuongPhut;
 
     try {
       const nhuCauDto = {
@@ -264,12 +287,16 @@ function PublicRequestIntakeContent() {
         khoiLop: f.lop,
         mucTieu: f.mucTieu.trim(),
         hinhThuc: needsAddress ? HinhThucHoc.TAI_NHA : HinhThucHoc.ONLINE,
-        ...(needsAddress ? { diaChi: `${f.diaChi.trim()}, ${f.khuVuc.trim()}` } : {}),
-        soBuoiMoiTuan: f.soBuoiMoiTuan,
-        thoiLuongPhut: f.thoiLuongPhut,
+        ...(needsAddress
+          ? { diaChi: `${f.diaChi.trim()}, ${f.khuVuc.trim()}` }
+          : {}),
+        soBuoiMoiTuan,
+        thoiLuongPhut,
         khungGioMongMuon: f.khungGioSlots,
         ...(f.mucHienTai.trim() ? { hocLucHienTai: f.mucHienTai.trim() } : {}),
-        ...(f.tieuChiGiaSu.trim() ? { tieuChiGiaSu: f.tieuChiGiaSu.trim() } : {}),
+        ...(f.tieuChiGiaSu.trim()
+          ? { tieuChiGiaSu: f.tieuChiGiaSu.trim() }
+          : {}),
         ...(f.nganSachMoiBuoi ? { nganSachMoiBuoi: f.nganSachMoiBuoi } : {}),
         ...(f.batDau ? { ngayMuonBatDau: f.batDau } : {}),
       };
@@ -324,15 +351,20 @@ function PublicRequestIntakeContent() {
         return;
       }
     } catch (err: unknown) {
-      const status = (err as { status?: number; response?: { status?: number } })?.status ??
+      const status =
+        (err as { status?: number; response?: { status?: number } })?.status ??
         (err as { response?: { status?: number } })?.response?.status;
       if (status === 409) {
         setDuplicatePhoneConflict(true);
+        window.scrollTo({ top: 0, behavior: "smooth" });
         return;
       }
       if (!isMockingEnabled) {
         setSubmitError(
-          extractApiError(err, "Không thể gửi yêu cầu. Vui lòng thử lại sau.").message,
+          extractApiError(
+            err,
+            "Không thể gửi yêu cầu. Vui lòng thử lại sau.",
+          ).message,
         );
         return;
       }
@@ -349,8 +381,8 @@ function PublicRequestIntakeContent() {
       tieuChiGiaSu: f.tieuChiGiaSu.trim(),
       khuVuc: needsAddress ? f.khuVuc.trim() : "",
       hinhThuc: f.hinhThuc,
-      soBuoiMoiTuan: f.soBuoiMoiTuan,
-      thoiLuongPhut: f.thoiLuongPhut,
+      soBuoiMoiTuan,
+      thoiLuongPhut,
       khungGioSlots: f.khungGioSlots,
       khungGio: slotsToLegacyStrings(f.khungGioSlots),
       batDau: f.batDau,
@@ -375,6 +407,7 @@ function PublicRequestIntakeContent() {
     if (!localRes.ok) {
       if (localRes.error === "TRUNG_SDT") {
         setDuplicatePhoneConflict(true);
+        window.scrollTo({ top: 0, behavior: "smooth" });
       } else {
         setSubmitError("Không thể gửi yêu cầu. Vui lòng thử lại sau.");
       }
@@ -387,7 +420,7 @@ function PublicRequestIntakeContent() {
 
   if (submittedCode) {
     return (
-      <div className="mx-auto max-w-[680px] rounded-[12px] border border-[#dce4eb] bg-white p-8 text-center flex flex-col items-center gap-4">
+      <div className="mx-auto flex max-w-[680px] flex-col items-center gap-4 rounded-[12px] border border-[#dce4eb] bg-white p-8 text-center">
         <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#ecfdf3] text-[#166534]">
           <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
         </div>
@@ -395,7 +428,12 @@ function PublicRequestIntakeContent() {
           Đã gửi yêu cầu {submittedCode} thành công
         </h1>
         <p className="max-w-lg text-sm leading-6 text-[#52677d]">
-          Tài khoản theo số điện thoại <strong className="text-[#172b4d]">{normalizePhone(f.soDienThoai)}</strong> đã sẵn sàng. Điều phối viên sẽ liên hệ tư vấn trong vòng 24 giờ làm việc.
+          Tài khoản theo số điện thoại{" "}
+          <strong className="text-[#172b4d]">
+            {normalizePhone(f.soDienThoai)}
+          </strong>{" "}
+          đã sẵn sàng. Điều phối viên sẽ liên hệ tư vấn trong vòng 24 giờ làm
+          việc.
         </p>
         <div className="flex flex-wrap justify-center gap-3 pt-2">
           <Link href="/login" className={buttonClasses("default", false, "lg")}>
@@ -410,18 +448,47 @@ function PublicRequestIntakeContent() {
   }
 
   return (
-    <div className="mx-auto max-w-[1120px] flex flex-col gap-7">
+    <div className="mx-auto flex max-w-[1120px] flex-col gap-6">
       <div className="flex flex-col gap-1.5">
         <h1 className="font-display text-2xl font-bold leading-8 tracking-tight text-[#172b4d]">
           Đăng ký tìm gia sư
         </h1>
-        <p className="text-sm leading-[22px] text-[#52677d]">
-          Đã có tài khoản?{" "}
-          <Link href="/login" className="font-semibold text-[#116f7c] hover:underline">
-            Đăng nhập
-          </Link>
-        </p>
+        {!isLoggedInParent && (
+          <p className="text-sm leading-[22px] text-[#52677d]">
+            Đã có tài khoản?{" "}
+            <Link
+              href="/login"
+              className="font-semibold text-[#116f7c] hover:underline"
+            >
+              Đăng nhập
+            </Link>
+          </p>
+        )}
       </div>
+
+      {isLoggedInParent && (
+        <div className="flex flex-col gap-3 rounded-[12px] border border-[#77c5cf]/60 bg-[#eaf7fa] p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-2.5 text-sm text-[#155e75]">
+            <Info className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+            <div>
+              <p className="font-semibold">
+                Bạn đang đăng nhập với tài khoản {user?.hoTen}
+              </p>
+              <p className="mt-0.5 text-xs leading-5">
+                Tạo yêu cầu ngay trong cổng gia đình để tự động điền sẵn hồ sơ
+                học viên và địa chỉ mà không cần nhập lại mật khẩu.
+              </p>
+            </div>
+          </div>
+          <Link
+            href="/gia-dinh/yeu-cau/tao"
+            className={cn(buttonClasses("default"), "shrink-0")}
+          >
+            Tạo yêu cầu trong cổng gia đình
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        </div>
+      )}
 
       {duplicatePhoneConflict && (
         <div
@@ -429,23 +496,31 @@ function PublicRequestIntakeContent() {
           className="flex flex-col gap-3 rounded-[12px] border border-[#b2730d]/40 bg-[#fff7de] p-4 sm:flex-row sm:items-center sm:justify-between"
         >
           <div className="flex items-start gap-2.5 text-sm text-[#7a440a]">
-            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-[#b2730d]" aria-hidden="true" />
+            <AlertCircle
+              className="mt-0.5 h-5 w-5 shrink-0 text-[#b2730d]"
+              aria-hidden="true"
+            />
             <div>
               <p className="font-semibold">
                 Số điện thoại này đã có tài khoản hoặc hồ sơ tại trung tâm
               </p>
-              <p className="text-xs leading-5 mt-0.5">
-                Để bảo mật thông tin gia đình, vui lòng đăng nhập để gửi yêu cầu mới dưới hồ sơ của bạn.
+              <p className="mt-0.5 text-xs leading-5">
+                Để bảo mật thông tin gia đình, vui lòng đăng nhập để gửi yêu cầu
+                mới dưới hồ sơ của bạn.
               </p>
             </div>
           </div>
-          <Link href="/login" className={cn(buttonClasses("default"), "shrink-0")}>
+          <Link
+            href="/login"
+            className={cn(buttonClasses("default"), "shrink-0")}
+          >
             Đi tới Đăng nhập
           </Link>
         </div>
       )}
 
       <form
+        ref={formRef}
         onSubmit={handleSubmit}
         noValidate
         className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[1fr_320px]"
@@ -454,7 +529,7 @@ function PublicRequestIntakeContent() {
           {/* Card 1: Người đăng ký & học viên */}
           <section className="flex flex-col gap-4 rounded-[12px] border border-[#dce4eb] bg-white p-5 sm:p-6">
             <h2 className="text-base font-semibold text-[#172b4d]">
-              1. Tài khoản liên hệ & học viên
+              1. Tài khoản liên hệ &amp; học viên
             </h2>
 
             <fieldset className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -503,58 +578,74 @@ function PublicRequestIntakeContent() {
             </fieldset>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Field
-                label={isSelfLearner ? "Họ và tên học viên *" : "Họ và tên phụ huynh *"}
-                placeholder="Nhập họ và tên đầy đủ"
-                value={f.hoTenNguoiGui}
-                onChange={(e) => setField("hoTenNguoiGui", e.target.value)}
-                error={errors.hoTenNguoiGui}
-              />
-              <Field
-                label="Số điện thoại (tên đăng nhập) *"
-                type="tel"
-                inputMode="tel"
-                placeholder="0901234567"
-                value={f.soDienThoai}
-                onChange={(e) => setField("soDienThoai", e.target.value)}
-                error={errors.soDienThoai}
-              />
+              <div data-field="hoTenNguoiGui">
+                <Field
+                  label={
+                    isSelfLearner
+                      ? "Họ và tên học viên *"
+                      : "Họ và tên phụ huynh *"
+                  }
+                  placeholder="Nhập họ và tên đầy đủ"
+                  value={f.hoTenNguoiGui}
+                  onChange={(e) => setField("hoTenNguoiGui", e.target.value)}
+                  error={errors.hoTenNguoiGui}
+                />
+              </div>
+              <div data-field="soDienThoai">
+                <Field
+                  label="Số điện thoại (tên đăng nhập) *"
+                  type="tel"
+                  inputMode="tel"
+                  placeholder="0901234567"
+                  value={f.soDienThoai}
+                  onChange={(e) => setField("soDienThoai", e.target.value)}
+                  error={errors.soDienThoai}
+                />
+              </div>
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Field
-                label="Email (không bắt buộc)"
-                type="email"
-                placeholder="ten@email.com"
-                value={f.email}
-                onChange={(e) => setField("email", e.target.value)}
-                error={errors.email}
-              />
-              <PasswordField
-                label="Mật khẩu theo dõi yêu cầu *"
-                placeholder="Tối thiểu 8 ký tự"
-                value={f.matKhau}
-                onChange={(e) => setField("matKhau", e.target.value)}
-                error={errors.matKhau}
-              />
+              <div data-field="email">
+                <Field
+                  label="Email (không bắt buộc)"
+                  type="email"
+                  placeholder="ten@email.com"
+                  value={f.email}
+                  onChange={(e) => setField("email", e.target.value)}
+                  error={errors.email}
+                />
+              </div>
+              <div data-field="matKhau">
+                <PasswordField
+                  label="Mật khẩu theo dõi yêu cầu *"
+                  placeholder="Tối thiểu 8 ký tự"
+                  value={f.matKhau}
+                  onChange={(e) => setField("matKhau", e.target.value)}
+                  error={errors.matKhau}
+                />
+              </div>
             </div>
 
             {!isSelfLearner ? (
               <div className="grid grid-cols-1 gap-4 border-t border-[#e3e8f0] pt-4 sm:grid-cols-3">
-                <Field
-                  label="Họ và tên học viên *"
-                  placeholder="Nhập họ và tên con"
-                  value={f.hocVienTen}
-                  onChange={(e) => setField("hocVienTen", e.target.value)}
-                  error={errors.hocVienTen}
-                />
-                <DateField
-                  label="Ngày sinh học viên *"
-                  max={todayIso}
-                  value={f.ngaySinh}
-                  onChange={(e) => setField("ngaySinh", e.target.value)}
-                  error={errors.ngaySinh}
-                />
+                <div data-field="hocVienTen">
+                  <Field
+                    label="Họ và tên học viên *"
+                    placeholder="Nhập họ và tên con"
+                    value={f.hocVienTen}
+                    onChange={(e) => setField("hocVienTen", e.target.value)}
+                    error={errors.hocVienTen}
+                  />
+                </div>
+                <div data-field="ngaySinh">
+                  <DateField
+                    label="Ngày sinh học viên *"
+                    max={todayIso}
+                    value={f.ngaySinh}
+                    onChange={(e) => setField("ngaySinh", e.target.value)}
+                    error={errors.ngaySinh}
+                  />
+                </div>
                 <SelectField
                   variant="auth"
                   label="Mối quan hệ *"
@@ -566,7 +657,10 @@ function PublicRequestIntakeContent() {
                 </SelectField>
               </div>
             ) : (
-              <div className="max-w-xs border-t border-[#e3e8f0] pt-4">
+              <div
+                data-field="ngaySinh"
+                className="max-w-xs border-t border-[#e3e8f0] pt-4"
+              >
                 <DateField
                   label="Ngày sinh *"
                   max={todayIso}
@@ -616,25 +710,28 @@ function PublicRequestIntakeContent() {
               <div className="flex items-start gap-2 rounded-[8px] border border-[#77c5cf]/50 bg-[#eaf7fa] px-3.5 py-2.5 text-xs leading-[18px] text-[#155e75]">
                 <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>
-                  Theo Thông tư 29/2024/TT-BGDĐT, bậc Tiểu học chỉ đăng ký các môn năng khiếu, nghệ thuật và kỹ năng sống.
+                  Theo Thông tư 29/2024/TT-BGDĐT, bậc Tiểu học chỉ đăng ký các
+                  môn năng khiếu, nghệ thuật và kỹ năng sống.
                 </span>
               </div>
             )}
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <SelectField
-                variant="auth"
-                label="Môn cần học *"
-                value={effectiveMonId}
-                onChange={(e) => setField("monId", Number(e.target.value))}
-                error={errors.monId}
-              >
-                {availableSubjects.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.tenMon}
-                  </option>
-                ))}
-              </SelectField>
+              <div data-field="monId">
+                <SelectField
+                  variant="auth"
+                  label="Môn cần học *"
+                  value={effectiveMonId}
+                  onChange={(e) => setField("monId", Number(e.target.value))}
+                  error={errors.monId}
+                >
+                  {availableSubjects.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.tenMon}
+                    </option>
+                  ))}
+                </SelectField>
+              </div>
 
               <Field
                 label="Trường đang học (không bắt buộc)"
@@ -644,15 +741,21 @@ function PublicRequestIntakeContent() {
               />
             </div>
 
-            <TextareaField
-              variant="auth"
-              label="Mục tiêu học tập *"
-              rows={3}
-              placeholder="Mô tả mục tiêu điểm số hoặc kỹ năng cần cải thiện"
-              value={f.mucTieu}
-              onChange={(e) => setField("mucTieu", e.target.value)}
-              error={errors.mucTieu}
-            />
+            <div data-field="mucTieu" className="flex flex-col gap-2">
+              <TextareaField
+                variant="auth"
+                label="Mục tiêu học tập *"
+                rows={3}
+                placeholder="Mô tả mục tiêu điểm số hoặc kỹ năng cần cải thiện"
+                value={f.mucTieu}
+                onChange={(e) => setField("mucTieu", e.target.value)}
+                error={errors.mucTieu}
+              />
+              <GoalPresetChips
+                value={f.mucTieu}
+                onChange={(next) => setField("mucTieu", next)}
+              />
+            </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field
@@ -670,10 +773,10 @@ function PublicRequestIntakeContent() {
             </div>
           </section>
 
-          {/* Card 3: Hình thức & địa điểm (Radio Hình thức học trước; ONLINE ẩn Khu vực + Địa chỉ) */}
+          {/* Card 3: Hình thức & địa điểm */}
           <section className="flex flex-col gap-4 rounded-[12px] border border-[#dce4eb] bg-white p-5 sm:p-6">
             <h2 className="text-base font-semibold text-[#172b4d]">
-              3. Hình thức & địa điểm học
+              3. Hình thức &amp; địa điểm học
             </h2>
 
             <fieldset className="flex flex-col gap-2">
@@ -717,7 +820,9 @@ function PublicRequestIntakeContent() {
                         <span className="text-sm font-semibold text-[#172b4d]">
                           {opt.title}
                         </span>
-                        <span className="text-xs text-[#52677d]">{opt.desc}</span>
+                        <span className="text-xs text-[#52677d]">
+                          {opt.desc}
+                        </span>
                       </span>
                     </label>
                   );
@@ -727,28 +832,32 @@ function PublicRequestIntakeContent() {
 
             {needsAddress && (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-[240px_1fr]">
-                <SelectField
-                  variant="auth"
-                  label="Quận / Huyện *"
-                  value={f.khuVuc}
-                  onChange={(e) => setField("khuVuc", e.target.value)}
-                  error={errors.khuVuc}
-                >
-                  <option value="">Chọn quận / huyện</option>
-                  {KHU_VUC_OPTIONS.map((q) => (
-                    <option key={q} value={q}>
-                      {q}
-                    </option>
-                  ))}
-                </SelectField>
-                <Field
-                  label="Địa chỉ học cụ thể *"
-                  placeholder="Số nhà, tên đường, phường/xã"
-                  hint="Chỉ chia sẻ với gia sư sau khi gia đình chọn và gia sư nhận lớp"
-                  value={f.diaChi}
-                  onChange={(e) => setField("diaChi", e.target.value)}
-                  error={errors.diaChi}
-                />
+                <div data-field="khuVuc">
+                  <SelectField
+                    variant="auth"
+                    label="Quận / Huyện *"
+                    value={f.khuVuc}
+                    onChange={(e) => setField("khuVuc", e.target.value)}
+                    error={errors.khuVuc}
+                  >
+                    <option value="">Chọn quận / huyện</option>
+                    {KHU_VUC_OPTIONS.map((q) => (
+                      <option key={q} value={q}>
+                        {q}
+                      </option>
+                    ))}
+                  </SelectField>
+                </div>
+                <div data-field="diaChi">
+                  <Field
+                    label="Địa chỉ học cụ thể *"
+                    placeholder="Số nhà, tên đường, phường/xã"
+                    hint="Chỉ chia sẻ với gia sư sau khi gia đình chọn và gia sư nhận lớp"
+                    value={f.diaChi}
+                    onChange={(e) => setField("diaChi", e.target.value)}
+                    error={errors.diaChi}
+                  />
+                </div>
               </div>
             )}
           </section>
@@ -756,156 +865,24 @@ function PublicRequestIntakeContent() {
           {/* Card 4: Lịch học & ngân sách */}
           <section className="flex flex-col gap-4 rounded-[12px] border border-[#dce4eb] bg-white p-5 sm:p-6">
             <h2 className="text-base font-semibold text-[#172b4d]">
-              4. Lịch học & ngân sách
+              4. Lịch học &amp; ngân sách
             </h2>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <NumberStepperField
-                label="Số buổi mỗi tuần *"
-                value={f.soBuoiMoiTuan}
-                onChange={(n) => setField("soBuoiMoiTuan", n)}
-                min={1}
-                max={7}
-                suffix="buổi/tuần"
+            <div data-field="khungGioSlots">
+              <AvailabilityIntervalPicker
+                label="Lịch học mong muốn *"
+                value={f.khungGioSlots}
+                onChange={(slots) => setField("khungGioSlots", slots)}
+                error={errors.khungGioSlots}
               />
-
-              <div className="flex flex-col gap-1.5 sm:col-span-2">
-                <span className="text-[13px] font-medium leading-[18px] text-[#33465c]">
-                  Thời lượng mỗi buổi *
-                </span>
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <div
-                    role="group"
-                    aria-label="Chọn thời lượng mỗi buổi"
-                    className="inline-flex flex-wrap items-center rounded-[8px] border border-[#dce4eb] bg-[#f5f8fa] p-1 gap-1"
-                  >
-                    {DURATION_PRESETS.map((mins) => {
-                      const active =
-                        f.durationMode === "preset" && f.thoiLuongPhut === mins;
-                      return (
-                        <button
-                          key={mins}
-                          type="button"
-                          aria-pressed={active}
-                          onClick={() => {
-                            setField("durationMode", "preset");
-                            setField("thoiLuongPhut", mins);
-                          }}
-                          className={cn(
-                            "h-8 rounded-[6px] px-3 text-sm font-semibold tabular-nums transition-colors cursor-pointer",
-                            active
-                              ? "bg-[#116f7c] text-white shadow-xs"
-                              : "text-[#33465c] hover:bg-white/80 hover:text-[#172b4d]",
-                          )}
-                        >
-                          {mins} phút
-                        </button>
-                      );
-                    })}
-                    <button
-                      type="button"
-                      aria-pressed={f.durationMode === "custom"}
-                      onClick={() => setField("durationMode", "custom")}
-                      className={cn(
-                        "h-8 rounded-[6px] px-3 text-sm font-semibold transition-colors cursor-pointer",
-                        f.durationMode === "custom"
-                          ? "bg-[#116f7c] text-white shadow-xs"
-                          : "text-[#33465c] hover:bg-white/80 hover:text-[#172b4d]",
-                      )}
-                    >
-                      Khác
-                    </button>
-                  </div>
-                  {f.durationMode === "custom" && (
-                    <div className="w-36">
-                      <NumberStepperField
-                        label="Số phút"
-                        value={f.thoiLuongPhut}
-                        onChange={(n) => setField("thoiLuongPhut", n)}
-                        min={30}
-                        max={240}
-                        step={15}
-                        suffix="phút"
-                      />
-                    </div>
-                  )}
-                </div>
-              </div>
             </div>
 
-            <AvailabilityIntervalPicker
-              label="Lịch học mong muốn *"
-              value={f.khungGioSlots}
-              onChange={(slots) => setField("khungGioSlots", slots)}
-              minDurationMinutes={f.thoiLuongPhut}
-              error={errors.khungGioSlots}
-            />
-
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="flex flex-col gap-2">
-                <div className="flex items-end gap-1.5">
-                  <Button
-                    variant="secondary"
-                    size="icon"
-                    onClick={() => stepBudget(-BUDGET_STEP)}
-                    disabled={!f.nganSachMoiBuoi || f.nganSachMoiBuoi <= 0}
-                    aria-label="Giảm ngân sách 50.000 ₫"
-                    className="h-[42px] w-10 shrink-0"
-                  >
-                    <Minus className="h-4 w-4" aria-hidden="true" />
-                  </Button>
-                  <CurrencyField
-                    label="Ngân sách dự kiến / buổi (không bắt buộc)"
-                    value={f.nganSachMoiBuoi}
-                    onChange={(val) => setField("nganSachMoiBuoi", val)}
-                    suffix="₫ / buổi"
-                    className="flex-1"
-                  />
-                  <Button
-                    variant="secondary"
-                    size="icon"
-                    onClick={() => stepBudget(BUDGET_STEP)}
-                    aria-label="Tăng ngân sách 50.000 ₫"
-                    className="h-[42px] w-10 shrink-0"
-                  >
-                    <Plus className="h-4 w-4" aria-hidden="true" />
-                  </Button>
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {BUDGET_PRESETS.map((amount) => {
-                    const active = f.nganSachMoiBuoi === amount;
-                    return (
-                      <button
-                        key={amount}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() => setField("nganSachMoiBuoi", amount)}
-                        className={cn(
-                          "rounded-full border px-2.5 py-1 text-xs font-semibold tabular-nums transition-colors cursor-pointer",
-                          active
-                            ? "border-[#116f7c] bg-[#ddf2f4] text-[#116f7c]"
-                            : "border-[#dce4eb] bg-[#f5f8fa] text-[#33465c] hover:bg-[#eaf0f5]",
-                        )}
-                      >
-                        {amount.toLocaleString("vi-VN")} ₫
-                      </button>
-                    );
-                  })}
-                  <button
-                    type="button"
-                    aria-pressed={f.nganSachMoiBuoi === null}
-                    onClick={() => setField("nganSachMoiBuoi", null)}
-                    className={cn(
-                      "rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer",
-                      f.nganSachMoiBuoi === null
-                        ? "border-[#116f7c] bg-[#ddf2f4] text-[#116f7c]"
-                        : "border-[#dce4eb] bg-[#f5f8fa] text-[#33465c] hover:bg-[#eaf0f5]",
-                    )}
-                  >
-                    Thỏa thuận
-                  </button>
-                </div>
-              </div>
+              <BudgetInputSection
+                value={f.nganSachMoiBuoi}
+                onChange={(val) => setField("nganSachMoiBuoi", val)}
+              />
+
               <DateField
                 label="Ngày muốn bắt đầu (không bắt buộc)"
                 min={todayIso}
@@ -916,7 +893,10 @@ function PublicRequestIntakeContent() {
           </section>
 
           {/* Card 5: Xác nhận */}
-          <section className="flex flex-col gap-4 rounded-[12px] border border-[#dce4eb] bg-white p-5 sm:p-6">
+          <section
+            data-field="dongY"
+            className="flex flex-col gap-4 rounded-[12px] border border-[#dce4eb] bg-white p-5 sm:p-6"
+          >
             <label className="flex cursor-pointer items-start gap-3 text-sm leading-6 text-[#33465c]">
               <input
                 type="checkbox"
@@ -925,7 +905,8 @@ function PublicRequestIntakeContent() {
                 className="mt-1 size-4 shrink-0 accent-[#116f7c]"
               />
               <span>
-                Tôi đồng ý cho PeasyEdu xử lý dữ liệu cá nhân theo chính sách bảo mật để tạo tài khoản và giới thiệu gia sư phù hợp *
+                Tôi đồng ý cho PeasyEdu xử lý dữ liệu cá nhân theo chính sách
+                bảo mật để tạo tài khoản và giới thiệu gia sư phù hợp *
               </span>
             </label>
             {errors.dongY && (
@@ -946,7 +927,10 @@ function PublicRequestIntakeContent() {
               >
                 Gửi yêu cầu tìm gia sư
               </Button>
-              <Link href="/" className={buttonClasses("secondary", false, "lg")}>
+              <Link
+                href="/"
+                className={buttonClasses("secondary", false, "lg")}
+              >
                 Hủy
               </Link>
             </div>
@@ -954,6 +938,8 @@ function PublicRequestIntakeContent() {
         </div>
 
         <aside className="flex flex-col gap-4 lg:sticky lg:top-[88px]">
+          <FormCompletionChecklist items={checklistItems} />
+
           <section className="flex flex-col gap-3.5 rounded-[12px] border border-[#dce4eb] bg-white p-5">
             <h2 className="text-base font-semibold text-[#172b4d]">
               Tóm tắt đăng ký
@@ -966,9 +952,11 @@ function PublicRequestIntakeContent() {
                 </dd>
               </div>
               <div className="flex justify-between gap-3 border-b border-[#e3e8f0] pb-2.5">
-                <dt className="text-[#52677d]">Môn & lớp</dt>
+                <dt className="text-[#52677d]">Môn &amp; lớp</dt>
                 <dd className="text-right font-semibold text-[#172b4d]">
-                  {selectedSubject ? `${selectedSubject.tenMon} — ${f.lop}` : f.lop}
+                  {selectedSubject
+                    ? `${selectedSubject.tenMon} — ${f.lop}`
+                    : f.lop}
                 </dd>
               </div>
               <div className="flex justify-between gap-3 border-b border-[#e3e8f0] pb-2.5">
@@ -982,7 +970,12 @@ function PublicRequestIntakeContent() {
               <div className="flex justify-between gap-3 border-b border-[#e3e8f0] pb-2.5">
                 <dt className="text-[#52677d]">Thời lượng</dt>
                 <dd className="text-right font-semibold tabular-nums text-[#172b4d]">
-                  {f.soBuoiMoiTuan} buổi/tuần, {f.thoiLuongPhut} phút/buổi
+                  {f.khungGioSlots.length === 0
+                    ? "Chưa chọn"
+                    : scheduleMetrics.minDuration ===
+                        scheduleMetrics.maxDuration
+                      ? `${f.khungGioSlots.length} buổi/tuần, ${scheduleMetrics.minDuration} phút/buổi`
+                      : `${f.khungGioSlots.length} buổi/tuần (${scheduleMetrics.minDuration}–${scheduleMetrics.maxDuration} phút/buổi)`}
                 </dd>
               </div>
               <div className="flex flex-col gap-1 border-b border-[#e3e8f0] pb-2.5">
@@ -1022,7 +1015,7 @@ function PublicRequestIntakeContent() {
 
 export default function YeuCauTimGiaSuPage() {
   return (
-    <div className="min-h-screen flex flex-col bg-[#f5f8fa] text-[#33465c]">
+    <div className="flex min-h-screen flex-col bg-[#f5f8fa] text-[#33465c]">
       <PublicNavbar />
       <main className="flex-1 px-4 py-10 sm:px-8 lg:py-12">
         <Suspense fallback={null}>

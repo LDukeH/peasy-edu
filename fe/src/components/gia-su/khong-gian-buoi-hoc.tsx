@@ -280,6 +280,27 @@ function SessionEditorForm({ session }: { session: BuoiHocApiRecord }) {
   const [fileError, setFileError] = useState("");
   const [apiError, setApiError] = useState<string | null>(null);
   const [justSubmitted, setJustSubmitted] = useState(false);
+  const [lastSubmitted, setLastSubmitted] = useState<{
+    diemDanh: TrangThaiDiemDanh;
+    mucTieu: string;
+    noiDung: string;
+    tienBo: string;
+    keHoachTiep: string;
+    baiTap: string;
+    hanHoanThanh: string;
+  } | null>(() =>
+    session.trangThaiBaoCao === "DA_GUI"
+      ? {
+          diemDanh: session.diemDanh ?? TrangThaiDiemDanh.CO_MAT,
+          mucTieu: session.mucTieuBuoiHoc,
+          noiDung: session.noiDungDaDay,
+          tienBo: session.tienBoHocVien,
+          keHoachTiep: session.keHoachBuoiTiep,
+          baiTap: session.baiTapDuocGiao,
+          hanHoanThanh: session.hanHoanThanhBaiTap,
+        }
+      : null,
+  );
   const [nowMs, setNowMs] = useState<number | null>(null);
 
   useEffect(() => {
@@ -418,6 +439,15 @@ function SessionEditorForm({ session }: { session: BuoiHocApiRecord }) {
           sessionId: session.id,
           classId: session.lopId,
         });
+        setLastSubmitted({
+          diemDanh,
+          mucTieu,
+          noiDung,
+          tienBo,
+          keHoachTiep,
+          baiTap,
+          hanHoanThanh,
+        });
         setJustSubmitted(true);
       } catch (err) {
         setApiError(getApiErrorInfo(err).message);
@@ -426,8 +456,32 @@ function SessionEditorForm({ session }: { session: BuoiHocApiRecord }) {
     }
 
     guiBaoCaoBuoiChoGiaDinh(session.id, payload, tutorName);
+    setLastSubmitted({
+      diemDanh,
+      mucTieu,
+      noiDung,
+      tienBo,
+      keHoachTiep,
+      baiTap,
+      hanHoanThanh,
+    });
     setJustSubmitted(true);
   };
+
+  const hasSubmittedReport = justSubmitted || session.trangThaiBaoCao === "DA_GUI";
+  const isDirtySinceSubmit =
+    lastSubmitted === null ||
+    diemDanh !== lastSubmitted.diemDanh ||
+    mucTieu !== lastSubmitted.mucTieu ||
+    noiDung !== lastSubmitted.noiDung ||
+    tienBo !== lastSubmitted.tienBo ||
+    keHoachTiep !== lastSubmitted.keHoachTiep ||
+    baiTap !== lastSubmitted.baiTap ||
+    hanHoanThanh !== lastSubmitted.hanHoanThanh;
+  const isSubmitDisabled =
+    isLocked ||
+    recordAttendanceMutation.isPending ||
+    (hasSubmittedReport && !isDirtySinceSubmit);
 
   const studentLastName =
     session.hocVienTen && session.hocVienTen !== session.lopMa
@@ -789,11 +843,15 @@ function SessionEditorForm({ session }: { session: BuoiHocApiRecord }) {
         <div className="flex flex-wrap items-center gap-3 rounded-[12px] border border-[#dce4eb] bg-white px-5 py-3.5">
           <Button
             type="button"
-            disabled={isLocked || recordAttendanceMutation.isPending}
+            disabled={isSubmitDisabled}
             isLoading={recordAttendanceMutation.isPending}
             onClick={handleSubmitReport}
           >
-            Gửi báo cáo cho gia đình
+            {hasSubmittedReport
+              ? isDirtySinceSubmit
+                ? "Cập nhật báo cáo"
+                : "Đã gửi báo cáo"
+              : "Gửi báo cáo cho gia đình"}
           </Button>
 
           {isMockingEnabled && (

@@ -6,7 +6,7 @@ export default function GiaDinhBaoNghiPage() {
   return (
     <Suspense
       fallback={
-        <div className="mx-auto max-w-[1120px] space-y-4">
+        <div className="mx-auto max-w-7xl space-y-4">
           <LoadingSkeleton variant="table-row" count={4} />
         </div>
       }

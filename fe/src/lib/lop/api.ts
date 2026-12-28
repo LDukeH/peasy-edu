@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { isAxiosError } from "axios";
 import {
   HinhThucHoc,
+  KetQuaHocThu,
   LoaiBuoiHoc,
   TrangThaiBuoiHoc,
   TrangThaiLopHoc,
@@ -14,6 +15,7 @@ import {
   type ScheduleConflictErrorDto,
   type SessionSummaryDto,
   type TravelBufferWarningDto,
+  type TrialParentFeedbackDto,
 } from "@/api/generated/model";
 import {
   useClassesFindAll,
@@ -49,6 +51,10 @@ export interface HocThuApiRecord extends HocThuRecord {
   giaSuApiId?: number;
   giaSuTen?: string;
   giaSuMa?: string;
+  lopTrangThai?: TrangThaiLopHoc;
+  buoiTrangThai?: TrangThaiBuoiHoc;
+  buoiKetQuaHocThu?: KetQuaHocThu | null;
+  phanHoiPhuHuynh?: TrialParentFeedbackDto | null;
 }
 
 export interface AcceptedProposalTutor {
@@ -253,6 +259,10 @@ export function mapClassDetailToHocThu(c: ClassDetailDto): HocThuApiRecord | nul
     giaSuApiId: tutor?.id,
     giaSuTen: tutor?.hoTen,
     giaSuMa: tutor?.ma,
+    lopTrangThai: c.trangThai,
+    buoiTrangThai: s.trangThai,
+    buoiKetQuaHocThu: s.ketQuaHocThu,
+    phanHoiPhuHuynh: c.phanHoiHocThuPhuHuynh,
     ma: s.ma,
     yeuCauMa: c.maYeuCau,
     giaSuId: tutor ? String(tutor.id) : "",

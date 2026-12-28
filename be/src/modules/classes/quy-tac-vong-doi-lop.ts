@@ -8,6 +8,7 @@ import type {
   TrangThaiGhiDanh,
 } from '@prisma/client';
 import {
+  KetQuaHocThu as KetQuaHocThuDto,
   LoaiBuoiHoc as LoaiBuoiHocDto,
   LoaiDongLop,
   NhomBuoiQuyetToan,
@@ -32,6 +33,7 @@ import {
 } from '../billing/quy-tac-tinh-tien.js';
 import { ghiDanhHieuLucChoBuoi } from '../sessions/quy-tac-buoi-hoc.js';
 import type { ClassPauseInfoDto } from './dto/class-lifecycle.dto.js';
+import type { TrialParentFeedbackDto } from './dto/trial-feedback.dto.js';
 
 /**
  * Quy tắc thuần cho vòng đời lớp sau học thử (BL-01): tạm dừng, học lại, kết thúc, hủy.
@@ -50,6 +52,8 @@ export const HanhDongVongDoiLop = {
 /** Trường nhật ký giữ thông tin đợt tạm dừng (schema không có cột riêng, không cần migration). */
 export const TRUONG_NHAT_KY_TAM_DUNG = 'tamDung';
 export const TRUONG_NHAT_KY_DONG_LOP = 'dongLop';
+export const HANH_DONG_PHAN_HOI_HOC_THU = 'PHAN_HOI_HOC_THU_PHU_HUYNH';
+export const TRUONG_NHAT_KY_PHAN_HOI_HOC_THU = 'phanHoiHocThuPhuHuynh';
 
 export const MA_THAM_SO_TAM_DUNG_TOI_DA = 'lop_tam_dung_toi_da_ngay';
 
@@ -224,6 +228,39 @@ export function docThongTinTamDung(
     soNgayDaTamDung,
     quaHanHocLai: homNay > g.ngayHocLaiDuKien,
     quaHanToiDa: soNgayDaTamDung > (g.soNgayToiDa as number),
+  };
+}
+
+/** Thông tin phản hồi học thử của phụ huynh lưu trong NhatKyThayDoi.giaTriMoi. */
+export interface GiaTriNhatKyPhanHoiHocThu {
+  ketQua: KetQuaHocThuDto;
+  ghiChu: string | null;
+}
+
+/** Dựng phản hồi học thử của phụ huynh từ bản ghi nhật ký mới nhất; dữ liệu hỏng → null. */
+export function docPhanHoiHocThuPhuHuynh(
+  giaTriMoi: unknown,
+  lyDo: string | null,
+  thoiDiem: Date,
+): TrialParentFeedbackDto | null {
+  if (typeof giaTriMoi !== 'object' || giaTriMoi === null) return null;
+  const g = giaTriMoi as Partial<
+    Record<keyof GiaTriNhatKyPhanHoiHocThu, unknown>
+  >;
+  if (
+    !Object.values(KetQuaHocThuDto).includes(g.ketQua as KetQuaHocThuDto)
+  ) {
+    return null;
+  }
+  const ghiChu =
+    typeof g.ghiChu === 'string' && g.ghiChu.trim().length > 0
+      ? g.ghiChu.trim()
+      : null;
+  return {
+    ketQua: g.ketQua as KetQuaHocThuDto,
+    lyDo: lyDo && lyDo.trim().length > 0 ? lyDo.trim() : null,
+    ghiChu,
+    thoiDiem: thoiDiem.toISOString(),
   };
 }
 

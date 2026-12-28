@@ -42,6 +42,10 @@ import {
 } from './dto/create-class.dto.js';
 import { ScheduleConflictErrorDto } from './dto/schedule-conflict.dto.js';
 import {
+  SubmitTrialFeedbackDto,
+  TrialParentFeedbackDto,
+} from './dto/trial-feedback.dto.js';
+import {
   RecordTrialResultDto,
   TrialResultResponseDto,
 } from './dto/trial-result.dto.js';
@@ -166,6 +170,46 @@ export class ClassesController {
     @CurrentUser() user: AuthUser,
   ): Promise<ClassDetailDto> {
     return this.classesService.findOne(id, user);
+  }
+
+  @Post(':id/trial-feedback')
+  @HttpCode(HttpStatus.OK)
+  @Roles(VaiTro.PHU_HUYNH)
+  @CuaMinh('LOP_HOC')
+  @ApiCookieAuth()
+  @ApiParam(ID_LOP_HOC)
+  @ApiOperation({
+    summary: 'Phụ huynh gửi phản hồi sau buổi học thử (ĐẠT / KHÔNG ĐẠT)',
+    description:
+      'Chỉ áp dụng khi lớp ở trạng thái HOC_THU, buổi HOC_THU đã DA_DIEN_RA và điều phối chưa chốt kết quả (ketQuaHocThu = null). Lưu append-only vào NhatKyThayDoi để điều phối xem và chốt kết quả; cho phép phụ huynh cập nhật lại miễn chưa chốt. KHONG_DAT bắt buộc lyDo (1–500 ký tự); DAT cho phép ghiChu tùy chọn (tối đa 500 ký tự).',
+  })
+  @ApiOkResponse({ type: TrialParentFeedbackDto })
+  @ApiBadRequestResponse({
+    type: ErrorResponseDto,
+    description:
+      'ID hoặc dữ liệu không hợp lệ; KHONG_DAT thiếu lyDo hoặc gửi kèm ghiChu; DAT gửi kèm lyDo',
+  })
+  @ApiUnauthorizedResponse(CHUA_DANG_NHAP)
+  @ApiForbiddenResponse({
+    type: ErrorResponseDto,
+    description:
+      'Không phải vai trò PHU_HUYNH hoặc lớp không thuộc phụ huynh đang đăng nhập',
+  })
+  @ApiNotFoundResponse({
+    type: ErrorResponseDto,
+    description: 'Không tìm thấy lớp học hoặc buổi học thử',
+  })
+  @ApiConflictResponse({
+    type: ErrorResponseDto,
+    description:
+      'Lớp không ở HOC_THU, buổi học thử chưa DA_DIEN_RA hoặc điều phối đã chốt kết quả',
+  })
+  submitTrialFeedback(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: SubmitTrialFeedbackDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<TrialParentFeedbackDto> {
+    return this.classesService.submitTrialFeedback(id, dto, user);
   }
 
   @Post(':id/trial-result')

@@ -6,6 +6,7 @@ import { X } from "lucide-react";
 import { useSessionsConfirm } from "@/api/generated/peasyApi";
 import {
   PhanHoiXacNhanPhuHuynh,
+  TrangThaiBuoiHoc,
   TrangThaiDiemDanh,
   TrangThaiXacNhanBuoiHoc,
 } from "@/api/generated/model";
@@ -85,10 +86,14 @@ export function FamilySessionConfirmModal({
   const hocPhiBuoi = Math.round((donGia * heSo) / 100);
   const diemDanhLabel =
     TRANG_THAI_DIEM_DANH_LABEL[activeSession.diemDanh ?? TrangThaiDiemDanh.CO_MAT];
+  const isAwaitingTutorAttendance =
+    !isMockingEnabled &&
+    activeSession.trangThaiBuoi !== TrangThaiBuoiHoc.DA_DIEN_RA;
   const canSubmitAction =
     isMockingEnabled ||
-    activeSession.trangThaiXacNhan === TrangThaiXacNhanBuoiHoc.CHUA_XAC_NHAN ||
-    activeSession.trangThaiXacNhan === null;
+    (activeSession.trangThaiBuoi === TrangThaiBuoiHoc.DA_DIEN_RA &&
+      (activeSession.trangThaiXacNhan === TrangThaiXacNhanBuoiHoc.CHUA_XAC_NHAN ||
+        activeSession.trangThaiXacNhan === null));
 
   const summaryText =
     isMockingEnabled &&
@@ -210,6 +215,11 @@ export function FamilySessionConfirmModal({
           {apiError && (
             <Notice tone="error" title="Không thể xác nhận buổi học">
               {apiError}
+            </Notice>
+          )}
+          {isAwaitingTutorAttendance && (
+            <Notice tone="info" small title="Chờ gia sư điểm danh">
+              Buổi học cần gia sư hoàn tất điểm danh trước khi gia đình xác nhận.
             </Notice>
           )}
 

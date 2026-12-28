@@ -1,5 +1,7 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
 import { describe, expect, it, vi } from 'vitest';
 import type { AuthUser } from '../../common/auth/auth-user.js';
 import {
@@ -19,6 +21,12 @@ import type { PrismaService } from '../../prisma/prisma.service.js';
 import type { ClassSchedulesService } from './class-schedules.service.js';
 import type { ClassDetailRow, ClassSummaryRow } from './class.mapper.js';
 import { ClassesService } from './classes.service.js';
+import { SubmitTrialFeedbackDto } from './dto/trial-feedback.dto.js';
+import {
+  HANH_DONG_PHAN_HOI_HOC_THU,
+  LOAI_DOI_TUONG_LOP_HOC,
+  TRUONG_NHAT_KY_PHAN_HOI_HOC_THU,
+} from './quy-tac-vong-doi-lop.js';
 
 const dieuPhoiUser: AuthUser = {
   id: 2,
@@ -134,11 +142,18 @@ function createMocks() {
       update: vi.fn().mockResolvedValue({}),
       updateMany: vi.fn().mockResolvedValue({ count: 0 }),
     },
-    nhatKyThayDoi: { createMany: vi.fn().mockResolvedValue({ count: 1 }) },
+    nhatKyThayDoi: {
+      create: vi.fn().mockResolvedValue({
+        thoiDiem: new Date('2026-12-08T13:15:00.000Z'),
+      }),
+      createMany: vi.fn().mockResolvedValue({ count: 1 }),
+      findFirst: vi.fn().mockResolvedValue(null),
+    },
   };
   const prisma = {
     $transaction: vi.fn((fn: (client: typeof tx) => unknown) => fn(tx)),
     lopHoc: tx.lopHoc,
+    nhatKyThayDoi: tx.nhatKyThayDoi,
   } as unknown as PrismaService;
   const kiemTraTrungLichTrongTx = vi.fn().mockResolvedValue([]);
   const schedulesService = {
@@ -710,7 +725,241 @@ describe('ClassesService', () => {
       );
       const res = await service.findOne(12, dieuPhoiUser);
       expect(res.tamDung).toBeNull();
+      expect(res.phanHoiHocThuPhuHuynh).toBeNull();
       expect(findFirst).not.toHaveBeenCalled();
+    });
+
+    it('trả phanHoiHocThuPhuHuynh mới nhất cho DIEU_PHOI / PHU_HUYNH và ẩn với GIA_SU', async () => {
+      const thoiDiem1 = new Date('2026-12-08T12:00:00.000Z');
+      const thoiDiem2 = new Date('2026-12-08T13:30:00.000Z');
+      const banGhi = [
+        {
+          id: 1,
+          loaiDoiTuong: LOAI_DOI_TUONG_LOP_HOC,
+          maBanGhi: 'LP00012',
+          hanhDong: HANH_DONG_PHAN_HOI_HOC_THU,
+          truong: TRUONG_NHAT_KY_PHAN_HOI_HOC_THU,
+          giaTriMoi: { ketQua: KetQuaHocThu.DAT, ghiChu: 'Lần 1' },
+          lyDo: null,
+          thoiDiem: thoiDiem1,
+        },
+        {
+          id: 2,
+          loaiDoiTuong: LOAI_DOI_TUONG_LOP_HOC,
+          maBanGhi: 'LP00012',
+          hanhDong: HANH_DONG_PHAN_HOI_HOC_THU,
+          truong: TRUONG_NHAT_KY_PHAN_HOI_HOC_THU,
+          giaTriMoi: { ketQua: KetQuaHocThu.KHONG_DAT, ghiChu: null },
+          lyDo: 'Chưa hợp phong cách',
+          thoiDiem: thoiDiem2,
+        },
+      ];
+      const findFirst = vi.fn().mockImplementation(() => {
+        const sorted = [...banGhi].sort(
+          (a, b) =>
+            b.thoiDiem.getTime() - a.thoiDiem.getTime() || b.id - a.id,
+        );
+        return Promise.resolve(sorted[0] ?? null);
+      });
+      const prisma = {
+        lopHoc: {
+          findUnique: vi
+            .fn()
+            .mockResolvedValue(makeDetailRow({ trangThai: 'HOC_THU' })),
+        },
+        nhatKyThayDoi: { findFirst },
+      } as unknown as PrismaService;
+      const service = new ClassesService(
+        prisma,
+        {} as unknown as ClassSchedulesService,
+      );
+
+      const resDieuPhoi = await service.findOne(12, dieuPhoiUser);
+      expect(resDieuPhoi.phanHoiHocThuPhuHuynh).toEqual({
+        ketQua: KetQuaHocThu.KHONG_DAT,
+        lyDo: 'Chưa hợp phong cách',
+        ghiChu: null,
+        thoiDiem: thoiDiem2.toISOString(),
+      });
+
+      const resPhuHuynh = await service.findOne(12, phuHuynhUser);
+      expect(resPhuHuynh.phanHoiHocThuPhuHuynh?.ketQua).toBe(
+        KetQuaHocThu.KHONG_DAT,
+      );
+
+      findFirst.mockClear();
+      const resGiaSu = await service.findOne(12, giaSuUser);
+      expect(resGiaSu.phanHoiHocThuPhuHuynh).toBeNull();
+      expect(findFirst).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('submitTrialFeedback', () => {
+    it('chặn 409 khi lớp không ở HOC_THU', async () => {
+      const { prisma, tx, schedulesService } = createMocks();
+      const service = new ClassesService(prisma, schedulesService);
+
+      tx.lopHoc.findUnique.mockResolvedValue({
+        id: 12,
+        ma: 'LP00012',
+        trangThai: 'DANG_HOC',
+      });
+
+      await expect(
+        service.submitTrialFeedback(
+          12,
+          { ketQua: KetQuaHocThu.DAT },
+          phuHuynhUser,
+        ),
+      ).rejects.toThrow(ConflictException);
+      expect(tx.nhatKyThayDoi.create).not.toHaveBeenCalled();
+    });
+
+    it('chặn 409 khi buổi học thử chưa DA_DIEN_RA', async () => {
+      const { prisma, tx, schedulesService } = createMocks();
+      const service = new ClassesService(prisma, schedulesService);
+
+      tx.lopHoc.findUnique.mockResolvedValue({
+        id: 12,
+        ma: 'LP00012',
+        trangThai: 'HOC_THU',
+      });
+      tx.buoiHoc.findFirst.mockResolvedValue({
+        id: 201,
+        trangThai: 'CHUA_DIEN_RA',
+        ketQuaHocThu: null,
+      });
+
+      await expect(
+        service.submitTrialFeedback(
+          12,
+          { ketQua: KetQuaHocThu.DAT },
+          phuHuynhUser,
+        ),
+      ).rejects.toThrow(ConflictException);
+      expect(tx.nhatKyThayDoi.create).not.toHaveBeenCalled();
+    });
+
+    it('chặn 409 khi buổi học thử đã được điều phối chốt kết quả', async () => {
+      const { prisma, tx, schedulesService } = createMocks();
+      const service = new ClassesService(prisma, schedulesService);
+
+      tx.lopHoc.findUnique.mockResolvedValue({
+        id: 12,
+        ma: 'LP00012',
+        trangThai: 'HOC_THU',
+      });
+      tx.buoiHoc.findFirst.mockResolvedValue({
+        id: 201,
+        trangThai: 'DA_DIEN_RA',
+        ketQuaHocThu: 'DAT',
+      });
+
+      await expect(
+        service.submitTrialFeedback(
+          12,
+          { ketQua: KetQuaHocThu.KHONG_DAT, lyDo: 'Đổi ý' },
+          phuHuynhUser,
+        ),
+      ).rejects.toThrow(ConflictException);
+      expect(tx.nhatKyThayDoi.create).not.toHaveBeenCalled();
+    });
+
+    it('lưu phản hồi DAT và cho phép gửi cập nhật lại sang KHONG_DAT (append-only)', async () => {
+      const { prisma, tx, schedulesService } = createMocks();
+      const service = new ClassesService(prisma, schedulesService);
+
+      tx.lopHoc.findUnique.mockResolvedValue({
+        id: 12,
+        ma: 'LP00012',
+        trangThai: 'HOC_THU',
+      });
+      tx.buoiHoc.findFirst.mockResolvedValue({
+        id: 201,
+        trangThai: 'DA_DIEN_RA',
+        ketQuaHocThu: null,
+      });
+      tx.nhatKyThayDoi.create
+        .mockResolvedValueOnce({
+          thoiDiem: new Date('2026-12-08T13:00:00.000Z'),
+        })
+        .mockResolvedValueOnce({
+          thoiDiem: new Date('2026-12-08T14:00:00.000Z'),
+        });
+
+      const first = await service.submitTrialFeedback(
+        12,
+        { ketQua: KetQuaHocThu.DAT, ghiChu: '  Bé rất thích  ' },
+        phuHuynhUser,
+      );
+      expect(first).toEqual({
+        ketQua: KetQuaHocThu.DAT,
+        lyDo: null,
+        ghiChu: 'Bé rất thích',
+        thoiDiem: '2026-12-08T13:00:00.000Z',
+      });
+
+      const second = await service.submitTrialFeedback(
+        12,
+        { ketQua: KetQuaHocThu.KHONG_DAT, lyDo: '  Lịch không khớp  ' },
+        phuHuynhUser,
+      );
+      expect(second).toEqual({
+        ketQua: KetQuaHocThu.KHONG_DAT,
+        lyDo: 'Lịch không khớp',
+        ghiChu: null,
+        thoiDiem: '2026-12-08T14:00:00.000Z',
+      });
+      expect(tx.nhatKyThayDoi.create).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('SubmitTrialFeedbackDto validation', () => {
+    it('chặn KHONG_DAT thiếu lyDo hoặc chỉ có khoảng trắng', async () => {
+      const missing = plainToInstance(SubmitTrialFeedbackDto, {
+        ketQua: KetQuaHocThu.KHONG_DAT,
+      });
+      expect((await validate(missing)).length).toBeGreaterThan(0);
+
+      const blank = plainToInstance(SubmitTrialFeedbackDto, {
+        ketQua: KetQuaHocThu.KHONG_DAT,
+        lyDo: '   ',
+      });
+      expect((await validate(blank)).length).toBeGreaterThan(0);
+    });
+
+    it('chặn DAT gửi kèm lyDo và chặn KHONG_DAT gửi kèm ghiChu', async () => {
+      const datWithLyDo = plainToInstance(SubmitTrialFeedbackDto, {
+        ketQua: KetQuaHocThu.DAT,
+        lyDo: 'Không được gửi',
+      });
+      expect((await validate(datWithLyDo)).length).toBeGreaterThan(0);
+
+      const khongDatWithGhiChu = plainToInstance(SubmitTrialFeedbackDto, {
+        ketQua: KetQuaHocThu.KHONG_DAT,
+        lyDo: 'Chưa hợp',
+        ghiChu: 'Không được gửi',
+      });
+      expect((await validate(khongDatWithGhiChu)).length).toBeGreaterThan(0);
+    });
+
+    it('hợp lệ với DAT (có/không ghiChu) và KHONG_DAT có lyDo', async () => {
+      const datNoNote = plainToInstance(SubmitTrialFeedbackDto, {
+        ketQua: KetQuaHocThu.DAT,
+      });
+      expect(await validate(datNoNote)).toHaveLength(0);
+
+      const datWithNote = plainToInstance(SubmitTrialFeedbackDto, {
+        ketQua: KetQuaHocThu.DAT,
+        ghiChu: 'Muốn học thứ 3 và thứ 5',
+      });
+      expect(await validate(datWithNote)).toHaveLength(0);
+
+      const khongDat = plainToInstance(SubmitTrialFeedbackDto, {
+        ketQua: KetQuaHocThu.KHONG_DAT,
+        lyDo: 'Cần gia sư có kinh nghiệm ôn thi vào 10',
+      });
+      expect(await validate(khongDat)).toHaveLength(0);
     });
   });
 });
