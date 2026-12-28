@@ -1,3 +1,4 @@
+import { dangHieuLuc } from '../../common/ngay-gio.js';
 import {
   BadRequestException,
   ConflictException,
@@ -369,7 +370,7 @@ export class ClassesService {
 
           const detail = await tx.lopHoc.findUniqueOrThrow({
             where: { id: lopHoc.id },
-            select: CLASS_DETAIL_SELECT,
+            select: CLASS_DETAIL_SELECT(),
           });
 
           return {
@@ -402,7 +403,9 @@ export class ClassesService {
     // Scope theo vai trò luôn ghép bằng AND để không thể bypass bằng query param
     if (user.vaiTro === VaiTro.GIA_SU) {
       dieuKien.push({
-        phanCong: { some: { giaSu: { taiKhoanId: user.id } } },
+        phanCong: {
+          some: { ...dangHieuLuc(), giaSu: { taiKhoanId: user.id } },
+        },
       });
     } else if (user.vaiTro === VaiTro.PHU_HUYNH) {
       dieuKien.push({
@@ -414,7 +417,9 @@ export class ClassesService {
     if (query.monHocId) dieuKien.push({ monHocId: query.monHocId });
     if (query.yeuCauId) dieuKien.push({ yeuCauId: query.yeuCauId });
     if (query.giaSuId) {
-      dieuKien.push({ phanCong: { some: { giaSuId: query.giaSuId } } });
+      dieuKien.push({
+        phanCong: { some: { ...dangHieuLuc(), giaSuId: query.giaSuId } },
+      });
     }
     if (query.hocVienId) {
       dieuKien.push({ ghiDanh: { some: { hocVienId: query.hocVienId } } });
@@ -428,6 +433,7 @@ export class ClassesService {
           {
             phanCong: {
               some: {
+                ...dangHieuLuc(),
                 giaSu: { hoTen: { contains: tuKhoa, mode: 'insensitive' } },
               },
             },
@@ -455,7 +461,7 @@ export class ClassesService {
         orderBy: [{ id: 'desc' }],
         skip: (page - 1) * pageSize,
         take: pageSize,
-        select: CLASS_SUMMARY_SELECT,
+        select: CLASS_SUMMARY_SELECT(),
       }),
     ]);
 
@@ -470,7 +476,7 @@ export class ClassesService {
   async findOne(id: number, user: AuthUser): Promise<ClassDetailDto> {
     const row = await this.prisma.lopHoc.findUnique({
       where: { id },
-      select: CLASS_DETAIL_SELECT,
+      select: CLASS_DETAIL_SELECT(),
     });
     if (!row) {
       throw new NotFoundException('Không tìm thấy lớp học');

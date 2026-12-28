@@ -1,7 +1,5 @@
-"use client";
+import { DanhGiaNhanDuocView } from "@/components/danh-gia/danh-gia-nhan-duoc-view";
 
-import { DanhGiaVeToiView } from "@/components/gia-su/danh-gia-ve-toi-view";
-
-export default function GiaSuDanhGiaPage() {
-  return <DanhGiaVeToiView />;
+export default function DanhGiaNhanDuocPage() {
+  return <DanhGiaNhanDuocView />;
 }

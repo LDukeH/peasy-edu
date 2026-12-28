@@ -36,7 +36,9 @@ const phuHuynhUser: AuthUser = {
   vaiTro: VaiTro.PHU_HUYNH,
 };
 
-function makeDetailRow(overrides: Partial<ClassDetailRow> = {}): ClassDetailRow {
+function makeDetailRow(
+  overrides: Partial<ClassDetailRow> = {},
+): ClassDetailRow {
   return {
     id: 12,
     ma: 'LP00012',
@@ -351,8 +353,22 @@ describe('ClassesService', () => {
         expect.objectContaining({
           where: {
             AND: [
-              { phanCong: { some: { giaSu: { taiKhoanId: 16 } } } },
-              { phanCong: { some: { giaSuId: 999 } } },
+              {
+                phanCong: {
+                  some: expect.objectContaining({
+                    giaSu: { taiKhoanId: 16 },
+                    hieuLucTuNgay: { lte: expect.any(Date) },
+                  }),
+                },
+              },
+              {
+                phanCong: {
+                  some: expect.objectContaining({
+                    giaSuId: 999,
+                    hieuLucTuNgay: { lte: expect.any(Date) },
+                  }),
+                },
+              },
             ],
           },
         }),
@@ -402,7 +418,11 @@ describe('ClassesService', () => {
       });
 
       await expect(
-        service.recordTrialResult(12, { ketQua: KetQuaHocThu.DAT }, dieuPhoiUser),
+        service.recordTrialResult(
+          12,
+          { ketQua: KetQuaHocThu.DAT },
+          dieuPhoiUser,
+        ),
       ).rejects.toThrow(ConflictException);
       expect(tx.lopHoc.update).not.toHaveBeenCalled();
     });

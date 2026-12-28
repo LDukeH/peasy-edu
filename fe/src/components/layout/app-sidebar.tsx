@@ -89,9 +89,9 @@ const PORTAL_NAV: Record<PortalVariant, PortalNavConfig> = {
         title: "GIA ĐÌNH",
         items: [
           { label: "Yêu cầu tìm gia sư", href: "/gia-dinh/yeu-cau", icon: Inbox },
-          { label: "Chọn gia sư", href: "/gia-dinh/chon-gia-su", icon: Users },
           { label: "Lịch & báo nghỉ", href: "/gia-dinh/bao-nghi", icon: CalendarDays },
           { label: "Học phí", href: "/gia-dinh/hoc-phi", icon: Receipt },
+          { label: "Đánh giá gia sư", href: "/gia-dinh/danh-gia", icon: Star },
         ],
       },
       {
@@ -153,13 +153,14 @@ const PORTAL_NAV: Record<PortalVariant, PortalNavConfig> = {
         title: "CỔNG GIA SƯ",
         items: [
           { label: "Tổng quan", href: "/gia-su", icon: LayoutDashboard, exact: true },
-          { label: "Hồ sơ của tôi", href: "/gia-su/ho-so", icon: User },
           { label: "Lời mời nhận lớp", href: "/gia-su/loi-moi", icon: Briefcase },
+          { label: "Lịch giảng dạy", href: "/gia-su/lich-day", icon: CalendarDays },
           { label: "Buổi học", href: "/gia-su/buoi-hoc", icon: BookOpen },
           { label: "Báo nghỉ & học bù", href: "/gia-su/bao-nghi", icon: CalendarClock },
           { label: "Thù lao", href: "/gia-su/thu-lao", icon: Wallet },
           { label: "Nhận thù lao", href: "/gia-su/nhan-thu-lao", icon: Landmark },
-          { label: "Đánh giá về tôi", href: "/gia-su/danh-gia", icon: Star },
+          { label: "Đánh giá của tôi", href: "/gia-su/danh-gia", icon: Star },
+          { label: "Hồ sơ của tôi", href: "/gia-su/ho-so", icon: User },
         ],
       },
     ],
@@ -275,10 +276,11 @@ function SidebarContent({
       </div>
 
       {/* Navigation body */}
-      <div className="flex flex-1 flex-col gap-4 overflow-hidden px-[14px] pt-5 pb-5">
+      <div className="flex flex-1 flex-col gap-3 overflow-hidden px-[14px] pt-4 pb-4">
         <nav
           aria-label={config.ariaLabel}
-          className="flex flex-1 flex-col gap-[14px] overflow-y-auto"
+          style={{ scrollbarWidth: "none" }}
+          className="no-scrollbar flex flex-1 flex-col gap-3 overflow-y-auto"
         >
           {isManagerViewingCoordinator && (
             <Link
@@ -336,7 +338,7 @@ function SidebarContent({
                             onClick={onNavigate}
                             aria-current={active ? "page" : undefined}
                             className={cn(
-                              "flex h-[42px] items-center gap-3 rounded-[8px] pl-[14px] pr-3 text-sm transition-colors",
+                              "flex h-[38px] items-center gap-3 rounded-[8px] pl-[14px] pr-3 text-sm transition-colors",
                               active
                                 ? "border border-[#8fd9e3]/35 bg-[#77c5cf]/22 font-semibold leading-5 text-white"
                                 : "font-normal leading-[22px] text-white/85 hover:bg-white/10 hover:text-white",

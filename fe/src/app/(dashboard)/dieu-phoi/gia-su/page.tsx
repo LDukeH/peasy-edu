@@ -8,7 +8,10 @@ import {
   ChevronDown,
   MapPin,
 } from "lucide-react";
-import { useTutorsFindAll } from "@/api/generated/peasyApi";
+import {
+  useTutorReviewsFindWarnings,
+  useTutorsFindAll,
+} from "@/api/generated/peasyApi";
 import { TrangThaiGiaSu, type TutorDto } from "@/api/generated/model";
 import { DataTable, type ColumnDef } from "@/components/common/data-table";
 import { LoadingSkeleton } from "@/components/common/loading-skeleton";
@@ -16,8 +19,11 @@ import {
   TableFilterBar,
   type TableFilterTab,
 } from "@/components/common/table-filter-bar";
+import { NhanCanhBao } from "@/components/danh-gia/canh-bao-gia-su";
 import { StatusBadge, type StatusTone } from "@/components/ui/badge";
+import { Notice } from "@/components/ui/notice";
 import { PageHeader } from "@/components/ui/page-header";
+import { isMockingEnabled } from "@/mocks/init";
 import {
   TRANG_THAI_GIA_SU_LABEL,
   formatDateShortVN,
@@ -124,6 +130,15 @@ function CoordinatorTutorsContent() {
     [apiData?.items],
   );
 
+  const { data: warningsData, isError: warningsIsError } =
+    useTutorReviewsFindWarnings(undefined, {
+      query: { enabled: !isMockingEnabled },
+    });
+
+  const warningsMap = useMemo(
+    () => new Map((warningsData?.items ?? []).map((w) => [w.giaSuId, w])),
+    [warningsData],
+  );
   const filteredTutors = useMemo(() => {
     let list = [...allTutors];
 
@@ -223,8 +238,12 @@ function CoordinatorTutorsContent() {
       tutor.id === 35 && tutor.trangThai === TrangThaiGiaSu.CHO_DUYET
         ? "Chờ duyệt · Cần bổ sung"
         : TRANG_THAI_GIA_SU_LABEL[tutor.trangThai];
+    const warning = warningsMap.get(tutor.id);
     return (
-      <StatusBadge tone={TUTOR_STATUS_TONES[tutor.trangThai]} label={label} />
+      <span className="inline-flex flex-wrap items-center gap-1.5">
+        <StatusBadge tone={TUTOR_STATUS_TONES[tutor.trangThai]} label={label} />
+        {warning?.coCanhBao ? <NhanCanhBao canhBao={warning} /> : null}
+      </span>
     );
   };
 
@@ -414,6 +433,13 @@ function CoordinatorTutorsContent() {
         activeFilterCount={activeFilterCount}
         onResetFilters={handleResetFilters}
       />
+
+      {warningsIsError && (
+        <Notice tone="warning" small>
+          Không thể tải dữ liệu cờ cảnh báo gia sư. Cờ sẽ không hiển thị cho đến
+          khi tải lại trang.
+        </Notice>
+      )}
 
       <DataTable
         columns={columns}

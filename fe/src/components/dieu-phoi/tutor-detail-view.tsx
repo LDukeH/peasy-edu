@@ -46,6 +46,7 @@ import {
   formatDateShortVN,
   formatTutorSubjectsSummary,
 } from "@/lib/tutor-helpers";
+import { KhungCanhBao } from "@/components/danh-gia/canh-bao-gia-su";
 import { cn } from "@/lib/utils";
 
 const LOAI_HO_SO_LABEL: Record<string, string> = {
@@ -435,9 +436,11 @@ export default function TutorDetailView() {
           </Notice>
         )}
 
+      {apiTutor?.ma && <KhungCanhBao giaSuId={apiTutor.id} />}
+
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
         {/* Left 2 Columns */}
-          <div className="space-y-6 lg:col-span-2">
+        <div className="space-y-6 lg:col-span-2">
             {/* 1. Candidate Info Card */}
             <div className="space-y-5 rounded-[12px] border border-[#dce4eb] bg-white p-6">
               <div className="flex flex-wrap items-start justify-between gap-4">

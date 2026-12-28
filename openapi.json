@@ -5035,6 +5035,394 @@
         ]
       }
     },
+    "/api/classes/{id}/tutor-change/candidates": {
+      "get": {
+        "operationId": "classTutorChange_candidates",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "ID lớp học",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "ngayCuoi",
+            "required": true,
+            "in": "query",
+            "description": "Ngày cuối gia sư cũ phụ trách, theo giờ Việt Nam",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TutorCandidatesDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Không đủ điều kiện đổi gia sư hoặc dữ liệu đã thay đổi",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Tìm gia sư thay thế, ưu tiên khớp lịch cố định",
+        "tags": [
+          "Class Tutor Change"
+        ]
+      }
+    },
+    "/api/classes/{id}/tutor-change/selection": {
+      "post": {
+        "operationId": "classTutorChange_selection",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "ID lớp học",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordTutorSelectionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TutorSelectionDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Không đủ điều kiện đổi gia sư hoặc dữ liệu đã thay đổi",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Điều phối viên ghi nhận lựa chọn mới nhất của phụ huynh",
+        "tags": [
+          "Class Tutor Change"
+        ]
+      }
+    },
+    "/api/classes/{id}/tutor-change/preview": {
+      "post": {
+        "operationId": "classTutorChange_preview",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "ID lớp học",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewTutorChangeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TutorChangePreviewDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Không đủ điều kiện đổi gia sư hoặc dữ liệu đã thay đổi",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Kiểm tra từng buổi tương lai trước khi đổi gia sư",
+        "tags": [
+          "Class Tutor Change"
+        ]
+      }
+    },
+    "/api/classes/{id}/tutor-change/confirm": {
+      "post": {
+        "operationId": "classTutorChange_confirm",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "ID lớp học",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmTutorChangeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TutorChangeResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Không đủ điều kiện đổi gia sư hoặc dữ liệu đã thay đổi",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Chuyển phân công chính và các buổi chưa diễn ra từ ngày sau ngayCuoi",
+        "tags": [
+          "Class Tutor Change"
+        ]
+      }
+    },
     "/api/sessions": {
       "get": {
         "description": "Phân trang và lọc theo lớp học, gia sư, học viên, khoảng ngày (thoiGianBatDau theo múi giờ Asia/Ho_Chi_Minh), loại buổi, trạng thái buổi, trạng thái xác nhận, từ khóa. QUAN_LY và DIEU_PHOI xem tất cả; GIA_SU chỉ xem buổi mình thực dạy (bỏ qua giaSuId); PHU_HUYNH chỉ xem buổi của lớp có học viên thuộc mình (bỏ qua giaSuId; gửi hocVienId không thuộc mình trả 403; soHocVienCoMat, soHocVienVang, trangThaiXacNhanTongHop chỉ tính trên học viên/người thanh toán của tài khoản đó).",
@@ -8090,6 +8478,541 @@
         "summary": "Số liệu tổng quan cho dashboard",
         "tags": [
           "Reports"
+        ]
+      }
+    },
+    "/api/tutor-reviews/pending": {
+      "get": {
+        "operationId": "tutorReviews_findPending",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PendingTutorReviewListDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Phiên đăng nhập không hợp lệ hoặc đã hết hạn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bạn không có quyền thực hiện thao tác này",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Danh sách lớp học chờ đánh giá gia sư trong kỳ được đánh giá (tháng liền trước)",
+        "tags": [
+          "TutorReviews"
+        ]
+      }
+    },
+    "/api/tutor-reviews": {
+      "post": {
+        "description": "Chỉ được gửi khi có điểm danh CO_MAT trong kỳ cho lớp và gia sư đó. Mỗi tài khoản chỉ gửi được một đánh giá cho mỗi (lớp, gia sư, kỳ).",
+        "operationId": "tutorReviews_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTutorReviewDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TutorReviewDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "kyThang không phải kỳ được đánh giá (tháng liền trước)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Phiên đăng nhập không hợp lệ hoặc đã hết hạn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Không có điểm danh hợp lệ hoặc sai vai trò",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Đánh giá cho cặp (lớp, gia sư, kỳ) này đã tồn tại",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Gửi đánh giá gia sư cho kỳ được đánh giá (tháng liền trước)",
+        "tags": [
+          "TutorReviews"
+        ]
+      }
+    },
+    "/api/tutor-reviews/mine": {
+      "get": {
+        "operationId": "tutorReviews_findMine",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Trang, bắt đầu từ 1",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "example": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "Số bản ghi mỗi trang",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "example": 20,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TutorReviewListDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Phiên đăng nhập không hợp lệ hoặc đã hết hạn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bạn không có quyền thực hiện thao tác này",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Danh sách đánh giá gia sư đã gửi của tôi",
+        "tags": [
+          "TutorReviews"
+        ]
+      }
+    },
+    "/api/tutor-reviews/{id}": {
+      "patch": {
+        "description": "Chỉ được sửa trong vòng danh_gia_han_sua_ngay ngày kể từ lúc gửi (hạn tính inclusive).",
+        "operationId": "tutorReviews_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTutorReviewDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TutorReviewDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu đầu vào không hợp lệ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Phiên đăng nhập không hợp lệ hoặc đã hết hạn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Không phải người gửi hoặc sai vai trò",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy đánh giá",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Đánh giá đã quá hạn chỉnh sửa",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Sửa đánh giá trong hạn",
+        "tags": [
+          "TutorReviews"
+        ]
+      }
+    },
+    "/api/tutor-reviews/received": {
+      "get": {
+        "operationId": "tutorReviews_findReceived",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Trang, bắt đầu từ 1",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "example": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "Số bản ghi mỗi trang",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "example": 20,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TutorReviewListDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Phiên đăng nhập không hợp lệ hoặc đã hết hạn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bạn không có quyền thực hiện thao tác này",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Tài khoản chưa liên kết hồ sơ gia sư",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Danh sách đánh giá gia sư nhận được",
+        "tags": [
+          "TutorReviews"
+        ]
+      }
+    },
+    "/api/tutor-reviews/{id}/response": {
+      "post": {
+        "description": "Chỉ được phản hồi một lần; lần thứ hai trả 409.",
+        "operationId": "tutorReviews_respond",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RespondTutorReviewDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TutorReviewDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu đầu vào không hợp lệ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Phiên đăng nhập không hợp lệ hoặc đã hết hạn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Không phải gia sư của đánh giá này hoặc sai vai trò",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy đánh giá hoặc tài khoản chưa liên kết hồ sơ gia sư",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Đánh giá này đã được phản hồi",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Gia sư phản hồi đánh giá (một lần)",
+        "tags": [
+          "TutorReviews"
+        ]
+      }
+    },
+    "/api/tutor-reviews/warnings": {
+      "get": {
+        "description": "Tính dựa trên các đánh giá trong soThang kỳ gần nhất. giaSuId không bắt buộc.",
+        "operationId": "tutorReviews_findWarnings",
+        "parameters": [
+          {
+            "name": "giaSuId",
+            "required": false,
+            "in": "query",
+            "description": "Lọc theo giaSuId; bỏ trống để lấy tất cả gia sư có đánh giá",
+            "schema": {
+              "minimum": 1,
+              "example": 3,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TutorWarningListDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Phiên đăng nhập không hợp lệ hoặc đã hết hạn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bạn không có quyền thực hiện thao tác này",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Tổng hợp cờ cảnh báo gia sư cho điều phối và quản lý",
+        "tags": [
+          "TutorReviews"
         ]
       }
     }
@@ -13030,6 +13953,16 @@
               }
             ]
           },
+          "phanCongSapToi": {
+            "nullable": true,
+            "description": "Phân công tiếp theo (chỉ điều phối và quản lý)",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ClassAssignmentDto"
+              }
+            ]
+          },
           "ghiDanh": {
             "type": "array",
             "items": {
@@ -13085,6 +14018,7 @@
           "ngayKetThucDuKien",
           "lyDoTamDungHoacHuy",
           "phanCongHienTai",
+          "phanCongSapToi",
           "ghiDanh",
           "lichCoDinhHienTai",
           "buoiHocThu",
@@ -14359,6 +15293,387 @@
           "soBuoiDaHuy",
           "soGhiDanhDaDong",
           "tongHocPhi"
+        ]
+      },
+      "ParentRefDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number"
+          },
+          "hoTen": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "hoTen"
+        ]
+      },
+      "TutorChangeScheduleDto": {
+        "type": "object",
+        "properties": {
+          "thu": {
+            "type": "number"
+          },
+          "gioBatDau": {
+            "type": "string"
+          },
+          "gioKetThuc": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "thu",
+          "gioBatDau",
+          "gioKetThuc"
+        ]
+      },
+      "ReplacementTutorDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 16
+          },
+          "ma": {
+            "type": "string",
+            "example": "GS00016"
+          },
+          "hoTen": {
+            "type": "string",
+            "example": "Vũ Ngọc Hân"
+          },
+          "soLopDangDay": {
+            "type": "number"
+          },
+          "soLopToiDa": {
+            "type": "number"
+          },
+          "khopLich": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "ma",
+          "hoTen",
+          "soLopDangDay",
+          "soLopToiDa",
+          "khopLich"
+        ]
+      },
+      "TutorSelectionDto": {
+        "type": "object",
+        "properties": {
+          "ngayCuoi": {
+            "type": "string",
+            "format": "date",
+            "description": "Ngày cuối gia sư cũ phụ trách, theo giờ Việt Nam"
+          },
+          "phanCongCuId": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "giaSuMoiId": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "phuHuynhId": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "id": {
+            "type": "number"
+          },
+          "tenPhuHuynh": {
+            "type": "string"
+          },
+          "nguoiGhiNhanId": {
+            "type": "number"
+          },
+          "thoiDiem": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "ngayCuoi",
+          "phanCongCuId",
+          "giaSuMoiId",
+          "phuHuynhId",
+          "id",
+          "tenPhuHuynh",
+          "nguoiGhiNhanId",
+          "thoiDiem"
+        ]
+      },
+      "TutorCandidatesDto": {
+        "type": "object",
+        "properties": {
+          "phanCongCuId": {
+            "type": "number"
+          },
+          "giaSuCu": {
+            "$ref": "#/components/schemas/ClassTutorSummaryRefDto"
+          },
+          "ngayHieuLuc": {
+            "type": "string"
+          },
+          "phuHuynh": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ParentRefDto"
+            }
+          },
+          "lichCoDinh": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TutorChangeScheduleDto"
+            }
+          },
+          "ungVien": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReplacementTutorDto"
+            }
+          },
+          "luaChon": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TutorSelectionDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "phanCongCuId",
+          "giaSuCu",
+          "ngayHieuLuc",
+          "phuHuynh",
+          "lichCoDinh",
+          "ungVien",
+          "luaChon"
+        ]
+      },
+      "RecordTutorSelectionDto": {
+        "type": "object",
+        "properties": {
+          "ngayCuoi": {
+            "type": "string",
+            "format": "date",
+            "description": "Ngày cuối gia sư cũ phụ trách, theo giờ Việt Nam"
+          },
+          "phanCongCuId": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "giaSuMoiId": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "phuHuynhId": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 2147483647
+          }
+        },
+        "required": [
+          "ngayCuoi",
+          "phanCongCuId",
+          "giaSuMoiId",
+          "phuHuynhId"
+        ]
+      },
+      "PreviewTutorChangeDto": {
+        "type": "object",
+        "properties": {
+          "ngayCuoi": {
+            "type": "string",
+            "format": "date",
+            "description": "Ngày cuối gia sư cũ phụ trách, theo giờ Việt Nam"
+          },
+          "phanCongCuId": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "giaSuMoiId": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "thuLaoMoiBuoi": {
+            "type": "number",
+            "minimum": 1000,
+            "maximum": 2147483647,
+            "description": "Mức đã thỏa thuận với gia sư mới (VND/buổi)"
+          }
+        },
+        "required": [
+          "ngayCuoi",
+          "phanCongCuId",
+          "giaSuMoiId",
+          "thuLaoMoiBuoi"
+        ]
+      },
+      "TutorChangeSessionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number"
+          },
+          "ma": {
+            "type": "string"
+          },
+          "thoiGianBatDau": {
+            "type": "string"
+          },
+          "thoiGianKetThuc": {
+            "type": "string"
+          },
+          "xungDot": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScheduleConflictItemDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "ma",
+          "thoiGianBatDau",
+          "thoiGianKetThuc",
+          "xungDot"
+        ]
+      },
+      "TutorChangePreviewDto": {
+        "type": "object",
+        "properties": {
+          "ngayHieuLuc": {
+            "type": "string"
+          },
+          "phienBan": {
+            "type": "string"
+          },
+          "coTheXacNhan": {
+            "type": "boolean"
+          },
+          "lyDoChan": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "buoiHoc": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TutorChangeSessionDto"
+            }
+          },
+          "canhBao": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TravelBufferWarningDto"
+            }
+          },
+          "luaChon": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TutorSelectionDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "ngayHieuLuc",
+          "phienBan",
+          "coTheXacNhan",
+          "lyDoChan",
+          "buoiHoc",
+          "canhBao",
+          "luaChon"
+        ]
+      },
+      "ConfirmTutorChangeDto": {
+        "type": "object",
+        "properties": {
+          "ngayCuoi": {
+            "type": "string",
+            "format": "date",
+            "description": "Ngày cuối gia sư cũ phụ trách, theo giờ Việt Nam"
+          },
+          "phanCongCuId": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "giaSuMoiId": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "thuLaoMoiBuoi": {
+            "type": "number",
+            "minimum": 1000,
+            "maximum": 2147483647,
+            "description": "Mức đã thỏa thuận với gia sư mới (VND/buổi)"
+          },
+          "luaChonId": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "phienBan": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "lyDo": {
+            "type": "string",
+            "maxLength": 1000,
+            "pattern": "\\S"
+          }
+        },
+        "required": [
+          "ngayCuoi",
+          "phanCongCuId",
+          "giaSuMoiId",
+          "thuLaoMoiBuoi",
+          "luaChonId",
+          "phienBan",
+          "lyDo"
+        ]
+      },
+      "TutorChangeResultDto": {
+        "type": "object",
+        "properties": {
+          "phanCongCuId": {
+            "type": "number"
+          },
+          "phanCongMoiId": {
+            "type": "number"
+          },
+          "ngayHieuLuc": {
+            "type": "string"
+          },
+          "soBuoiDaChuyen": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "phanCongCuId",
+          "phanCongMoiId",
+          "ngayHieuLuc",
+          "soBuoiDaChuyen"
         ]
       },
       "TrangThaiXacNhanBuoiHoc": {
@@ -17706,6 +19021,386 @@
           "thoiDiemTinh",
           "nghiepVu",
           "taiChinh"
+        ]
+      },
+      "PendingTutorReviewDto": {
+        "type": "object",
+        "properties": {
+          "lopHocId": {
+            "type": "integer",
+            "example": 7
+          },
+          "maLop": {
+            "type": "string",
+            "example": "LP00007"
+          },
+          "tenMon": {
+            "type": "string",
+            "example": "Toán"
+          },
+          "giaSuId": {
+            "type": "integer",
+            "example": 3
+          },
+          "tenGiaSu": {
+            "type": "string",
+            "example": "Vũ Ngọc Hân"
+          },
+          "tenHocVien": {
+            "example": [
+              "Nguyễn Bảo An"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "lopHocId",
+          "maLop",
+          "tenMon",
+          "giaSuId",
+          "tenGiaSu",
+          "tenHocVien"
+        ]
+      },
+      "PendingTutorReviewListDto": {
+        "type": "object",
+        "properties": {
+          "kyThang": {
+            "type": "string",
+            "description": "Kỳ tháng đang được phụ huynh chấm điểm (tháng liền trước)",
+            "example": "2026-11"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PendingTutorReviewDto"
+            }
+          }
+        },
+        "required": [
+          "kyThang",
+          "items"
+        ]
+      },
+      "CreateTutorReviewDto": {
+        "type": "object",
+        "properties": {
+          "diemChuyenMon": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5,
+            "example": 4
+          },
+          "diemPhuongPhap": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5,
+            "example": 4
+          },
+          "diemDungGio": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5,
+            "example": 5
+          },
+          "diemThaiDo": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5,
+            "example": 4
+          },
+          "nhanXet": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "Nhận xét (tối đa 1000 ký tự, khoảng trắng hai đầu tự cắt)",
+            "example": "Gia sư nhiệt tình, kiên nhẫn với học viên."
+          },
+          "lopHocId": {
+            "type": "integer",
+            "minimum": 1,
+            "example": 7
+          },
+          "giaSuId": {
+            "type": "integer",
+            "minimum": 1,
+            "example": 3
+          },
+          "kyThang": {
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+            "description": "Kỳ tháng định dạng YYYY-MM",
+            "example": "2026-11"
+          }
+        },
+        "required": [
+          "diemChuyenMon",
+          "diemPhuongPhap",
+          "diemDungGio",
+          "diemThaiDo",
+          "lopHocId",
+          "giaSuId",
+          "kyThang"
+        ]
+      },
+      "TutorReviewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 1
+          },
+          "ma": {
+            "type": "string",
+            "example": "DG00001"
+          },
+          "lopHocId": {
+            "type": "integer",
+            "example": 7
+          },
+          "maLop": {
+            "type": "string",
+            "example": "LP00007"
+          },
+          "tenMon": {
+            "type": "string",
+            "example": "Toán"
+          },
+          "giaSuId": {
+            "type": "integer",
+            "example": 3
+          },
+          "tenGiaSu": {
+            "type": "string",
+            "example": "Vũ Ngọc Hân"
+          },
+          "kyThang": {
+            "type": "string",
+            "example": "2026-11"
+          },
+          "diemChuyenMon": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5,
+            "example": 4
+          },
+          "diemPhuongPhap": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5,
+            "example": 4
+          },
+          "diemDungGio": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5,
+            "example": 5
+          },
+          "diemThaiDo": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5,
+            "example": 4
+          },
+          "nhanXet": {
+            "type": "string",
+            "nullable": true,
+            "example": "Gia sư nhiệt tình."
+          },
+          "thoiDiemGui": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "hanSua": {
+            "type": "string",
+            "description": "Hạn chỉnh sửa đánh giá (thoiDiemGui + hanSuaNgay ngày)",
+            "format": "date-time"
+          },
+          "phanHoi": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "thoiDiemPhanHoi": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "ma",
+          "lopHocId",
+          "maLop",
+          "tenMon",
+          "giaSuId",
+          "tenGiaSu",
+          "kyThang",
+          "diemChuyenMon",
+          "diemPhuongPhap",
+          "diemDungGio",
+          "diemThaiDo",
+          "nhanXet",
+          "thoiDiemGui",
+          "hanSua",
+          "phanHoi",
+          "thoiDiemPhanHoi"
+        ]
+      },
+      "TutorReviewListDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TutorReviewDto"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "example": 10
+          },
+          "page": {
+            "type": "integer",
+            "example": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "example": 20
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "pageSize"
+        ]
+      },
+      "UpdateTutorReviewDto": {
+        "type": "object",
+        "properties": {
+          "diemChuyenMon": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5,
+            "example": 4
+          },
+          "diemPhuongPhap": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5,
+            "example": 4
+          },
+          "diemDungGio": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5,
+            "example": 5
+          },
+          "diemThaiDo": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5,
+            "example": 4
+          },
+          "nhanXet": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "Nhận xét (tối đa 1000 ký tự, khoảng trắng hai đầu tự cắt)",
+            "example": "Gia sư nhiệt tình, kiên nhẫn với học viên."
+          }
+        },
+        "required": [
+          "diemChuyenMon",
+          "diemPhuongPhap",
+          "diemDungGio",
+          "diemThaiDo"
+        ]
+      },
+      "RespondTutorReviewDto": {
+        "type": "object",
+        "properties": {
+          "phanHoi": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000,
+            "description": "Phản hồi (không rỗng, tối đa 1000 ký tự, khoảng trắng hai đầu tự cắt)",
+            "example": "Cảm ơn phụ huynh đã gửi đánh giá, tôi sẽ tiếp tục cố gắng."
+          }
+        },
+        "required": [
+          "phanHoi"
+        ]
+      },
+      "TutorWarningDto": {
+        "type": "object",
+        "properties": {
+          "giaSuId": {
+            "type": "integer",
+            "example": 3
+          },
+          "soDanhGia": {
+            "type": "integer",
+            "example": 5
+          },
+          "diemTrungBinh": {
+            "type": "number",
+            "example": 2.75
+          },
+          "soDanhGiaKhongTot": {
+            "type": "integer",
+            "example": 2
+          },
+          "coCanhBao": {
+            "type": "boolean",
+            "example": true
+          },
+          "lyDo": {
+            "example": [
+              "Điểm trung bình 2,75, dưới ngưỡng 3"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "giaSuId",
+          "soDanhGia",
+          "diemTrungBinh",
+          "soDanhGiaKhongTot",
+          "coCanhBao",
+          "lyDo"
+        ]
+      },
+      "TutorWarningListDto": {
+        "type": "object",
+        "properties": {
+          "cacKy": {
+            "description": "Các kỳ tháng được xét (mới trước)",
+            "example": [
+              "2026-11",
+              "2026-10",
+              "2026-09"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TutorWarningDto"
+            }
+          }
+        },
+        "required": [
+          "cacKy",
+          "items"
         ]
       }
     }
