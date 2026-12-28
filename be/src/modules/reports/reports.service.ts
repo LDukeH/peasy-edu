@@ -63,6 +63,10 @@ export function danhSachKyThang(kyCuoi: string, soThang: number): string[] {
 
 @Injectable()
 export class ReportsService {
+  private static readonly LAZY_SYNC_TTL_MS = 60_000;
+  private lastLazySyncAt = 0;
+  private lazySyncInFlight: Promise<void> | null = null;
+
   constructor(private readonly prisma: PrismaService) {}
 
   async getDashboard(
@@ -83,11 +87,12 @@ export class ReportsService {
     // Lazy sync trạng thái buổi, phiếu học phí và lời mời kết nối trực tiếp trước khi đếm.
     await this.dongBoTrangThaiTruocKhiDem(bayGio, homNay);
 
-    const nghiepVu = await this.tinhSoLieuNghiepVu(kyThang);
-    const taiChinh =
+    const [nghiepVu, taiChinh] = await Promise.all([
+      this.tinhSoLieuNghiepVu(kyThang),
       user.vaiTro === VaiTro.QUAN_LY
-        ? await this.tinhSoLieuTaiChinh(kyThang, soThang)
-        : null;
+        ? this.tinhSoLieuTaiChinh(kyThang, soThang)
+        : Promise.resolve(null),
+    ]);
 
     return {
       kyThang,
@@ -115,30 +120,52 @@ export class ReportsService {
     bayGio: Date,
     homNay: string,
   ): Promise<void> {
-    const soGio = await this.docHanPhuHuynhXacNhanGio();
-    const moc48Gio = moc48GioTuDongXacNhan(bayGio, soGio);
+    const useThrottle = !process.env.VITEST;
+    if (useThrottle) {
+      if (Date.now() - this.lastLazySyncAt < ReportsService.LAZY_SYNC_TTL_MS) {
+        return;
+      }
+      if (this.lazySyncInFlight) {
+        return this.lazySyncInFlight;
+      }
+    }
 
-    await Promise.all([
-      this.prisma.buoiHoc.updateMany({
-        where: {
-          trangThai: 'CHUA_DIEN_RA',
-          thoiGianKetThuc: { lte: bayGio },
-        },
-        data: { trangThai: 'CHO_XAC_NHAN' },
-      }),
-      this.prisma.xacNhanBuoiHoc.updateMany({
-        where: {
-          trangThai: 'CHUA_XAC_NHAN',
-          buoiHoc: {
-            trangThai: 'DA_DIEN_RA',
-            thoiGianKetThuc: { lte: moc48Gio },
+    const task = (async () => {
+      const soGio = await this.docHanPhuHuynhXacNhanGio();
+      const moc48Gio = moc48GioTuDongXacNhan(bayGio, soGio);
+
+      await Promise.all([
+        this.prisma.buoiHoc.updateMany({
+          where: {
+            trangThai: 'CHUA_DIEN_RA',
+            thoiGianKetThuc: { lte: bayGio },
           },
-        },
-        data: { trangThai: 'TU_DONG_XAC_NHAN', thoiDiemPhanHoi: bayGio },
-      }),
-      capNhatPhieuQuaHan(this.prisma, homNay),
-      capNhatLoiMoiKetNoiHetHan(this.prisma, {}, bayGio),
-    ]);
+          data: { trangThai: 'CHO_XAC_NHAN' },
+        }),
+        this.prisma.xacNhanBuoiHoc.updateMany({
+          where: {
+            trangThai: 'CHUA_XAC_NHAN',
+            buoiHoc: {
+              trangThai: 'DA_DIEN_RA',
+              thoiGianKetThuc: { lte: moc48Gio },
+            },
+          },
+          data: { trangThai: 'TU_DONG_XAC_NHAN', thoiDiemPhanHoi: bayGio },
+        }),
+        capNhatPhieuQuaHan(this.prisma, homNay),
+        capNhatLoiMoiKetNoiHetHan(this.prisma, {}, bayGio),
+      ]);
+      if (useThrottle) {
+        this.lastLazySyncAt = Date.now();
+      }
+    })().finally(() => {
+      this.lazySyncInFlight = null;
+    });
+
+    if (useThrottle) {
+      this.lazySyncInFlight = task;
+    }
+    return task;
   }
 
   private async tinhSoLieuNghiepVu(

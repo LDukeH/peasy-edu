@@ -37,8 +37,13 @@ async function bootstrap() {
     }),
   );
 
-  const document = createSwaggerDocument(app);
-  SwaggerModule.setup('api/docs', app, document);
+  if (
+    process.env.NODE_ENV !== 'production' ||
+    process.env.ENABLE_SWAGGER === 'true'
+  ) {
+    const document = createSwaggerDocument(app);
+    SwaggerModule.setup('api/docs', app, document);
+  }
 
   await app.listen(process.env.PORT ?? 4000);
 }

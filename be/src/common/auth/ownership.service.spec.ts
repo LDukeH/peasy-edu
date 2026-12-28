@@ -68,6 +68,29 @@ describe('OwnershipService', () => {
     expect(JSON.stringify(where)).toContain(`"taiKhoanId":${user.id}`);
   });
 
+  it('LOP_HOC (GIA_SU): cho phép khi có phân công hiện tại/sắp tới hoặc có buổi thực dạy', async () => {
+    await expect(service.laCuaMinh(giaSu, 'LOP_HOC', 9)).resolves.toBe(true);
+
+    const { where } = prisma.lopHoc.count.mock.calls[0][0] as {
+      where: { id: number; OR: unknown[] };
+    };
+    expect(where.id).toBe(9);
+    expect(where.OR).toEqual([
+      {
+        phanCong: {
+          some: {
+            giaSu: { taiKhoanId: giaSu.id },
+            OR: [
+              { hieuLucDenNgay: null },
+              { hieuLucDenNgay: { gt: expect.any(Date) } },
+            ],
+          },
+        },
+      },
+      { buoiHoc: { some: { giaSuThucDay: { taiKhoanId: giaSu.id } } } },
+    ]);
+  });
+
   it('BUOI_HOC (PHU_HUYNH): kiểm 3 nhánh lịch sử diemDanh/xacNhan, HOC_THU và GhiDanh hiệu lực theo ngày VN', async () => {
     await expect(service.laCuaMinh(phuHuynh, 'BUOI_HOC', 9)).resolves.toBe(
       true,
