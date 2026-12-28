@@ -58,6 +58,10 @@ import type {
 } from './dto/create-class.dto.js';
 import type { TravelBufferWarningDto } from './dto/schedule-conflict.dto.js';
 import type {
+  SubmitTrialFeedbackDto,
+  TrialParentFeedbackDto,
+} from './dto/trial-feedback.dto.js';
+import type {
   RecordTrialResultDto,
   TrialResultResponseDto,
 } from './dto/trial-result.dto.js';
@@ -66,9 +70,12 @@ import {
   kiemTraThongSoTaoLop,
 } from './quy-tac-lop-hoc.js';
 import {
+  HANH_DONG_PHAN_HOI_HOC_THU,
   HanhDongVongDoiLop,
   LOAI_DOI_TUONG_LOP_HOC,
+  TRUONG_NHAT_KY_PHAN_HOI_HOC_THU,
   TRUONG_NHAT_KY_TAM_DUNG,
+  docPhanHoiHocThuPhuHuynh,
   docThongTinTamDung,
 } from './quy-tac-vong-doi-lop.js';
 
@@ -497,7 +504,96 @@ export class ClassesService {
         ? docThongTinTamDung(nhatKy.giaTriMoi, nhatKy.lyDo, homNayTaiVietNam())
         : null;
     }
+    if (
+      user.vaiTro !== VaiTro.GIA_SU &&
+      (row.trangThai === TrangThaiLopHoc.HOC_THU || row.buoiHoc.length > 0)
+    ) {
+      const nhatKyPhanHoi = await this.prisma.nhatKyThayDoi.findFirst({
+        where: {
+          loaiDoiTuong: LOAI_DOI_TUONG_LOP_HOC,
+          maBanGhi: row.ma,
+          hanhDong: HANH_DONG_PHAN_HOI_HOC_THU,
+          truong: TRUONG_NHAT_KY_PHAN_HOI_HOC_THU,
+        },
+        orderBy: [{ thoiDiem: 'desc' }, { id: 'desc' }],
+        select: { giaTriMoi: true, lyDo: true, thoiDiem: true },
+      });
+      chiTiet.phanHoiHocThuPhuHuynh = nhatKyPhanHoi
+        ? docPhanHoiHocThuPhuHuynh(
+            nhatKyPhanHoi.giaTriMoi,
+            nhatKyPhanHoi.lyDo,
+            nhatKyPhanHoi.thoiDiem,
+          )
+        : null;
+    }
     return chiTiet;
+  }
+
+  async submitTrialFeedback(
+    id: number,
+    dto: SubmitTrialFeedbackDto,
+    user: AuthUser,
+  ): Promise<TrialParentFeedbackDto> {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "LopHoc" WHERE id = ${id} FOR UPDATE`;
+
+      const lopHoc = await tx.lopHoc.findUnique({
+        where: { id },
+        select: { id: true, ma: true, trangThai: true },
+      });
+      if (!lopHoc) {
+        throw new NotFoundException('Không tìm thấy lớp học');
+      }
+      if (lopHoc.trangThai !== 'HOC_THU') {
+        throw new ConflictException(
+          `Chỉ gửi phản hồi học thử khi lớp ở trạng thái "${nhanTrangThai('HOC_THU')}" (hiện tại: "${nhanTrangThai(lopHoc.trangThai)}")`,
+        );
+      }
+
+      const buoiHocThu = await tx.buoiHoc.findFirst({
+        where: { lopHocId: id, loai: 'HOC_THU' },
+        orderBy: [{ id: 'desc' }],
+        select: { id: true, trangThai: true, ketQuaHocThu: true },
+      });
+      if (!buoiHocThu) {
+        throw new NotFoundException('Không tìm thấy buổi học thử của lớp');
+      }
+      if (buoiHocThu.ketQuaHocThu !== null) {
+        throw new ConflictException(
+          'Buổi học thử đã được điều phối ghi nhận kết quả trước đó',
+        );
+      }
+      if (buoiHocThu.trangThai !== 'DA_DIEN_RA') {
+        throw new ConflictException(
+          `Chỉ có thể gửi phản hồi khi buổi học thử ở trạng thái "${nhanTrangThai('DA_DIEN_RA')}" (hiện tại: "${nhanTrangThai(buoiHocThu.trangThai)}")`,
+        );
+      }
+
+      const laDat = dto.ketQua === KetQuaHocThu.DAT;
+      const lyDo = !laDat && dto.lyDo ? dto.lyDo.trim() : null;
+      const ghiChuRaw = laDat && dto.ghiChu ? dto.ghiChu.trim() : '';
+      const ghiChu = ghiChuRaw.length > 0 ? ghiChuRaw : null;
+
+      const created = await tx.nhatKyThayDoi.create({
+        data: taoBanGhiNhatKy({
+          taiKhoanId: user.id,
+          hanhDong: HANH_DONG_PHAN_HOI_HOC_THU,
+          loaiDoiTuong: LOAI_DOI_TUONG_LOP_HOC,
+          maBanGhi: lopHoc.ma,
+          truong: TRUONG_NHAT_KY_PHAN_HOI_HOC_THU,
+          giaTriMoi: { ketQua: dto.ketQua, ghiChu },
+          lyDo,
+        }),
+        select: { thoiDiem: true },
+      });
+
+      return {
+        ketQua: dto.ketQua,
+        lyDo,
+        ghiChu,
+        thoiDiem: created.thoiDiem.toISOString(),
+      };
+    });
   }
 
   async recordTrialResult(

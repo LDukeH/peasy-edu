@@ -19,6 +19,7 @@ import { HinhThucHoc } from '../../../common/enums/yeu-cau.enum.js';
 import { ClassPauseInfoDto } from './class-lifecycle.dto.js';
 import { ClassSessionSummaryDto } from './class-session-summary.dto.js';
 import { FixedScheduleDto } from './fixed-schedule.dto.js';
+import { TrialParentFeedbackDto } from './trial-feedback.dto.js';
 
 /** Query lọc và phân trang danh sách lớp học (GET /classes). */
 export class ListClassesQueryDto extends PaginationQueryDto {
@@ -430,4 +431,12 @@ export class ClassDetailDto {
       'Đợt tạm dừng đang áp dụng (ngày bắt đầu, ngày dự kiến học lại, quá hạn); null khi lớp không ở TAM_DUNG',
   })
   tamDung: ClassPauseInfoDto | null;
+
+  @ApiProperty({
+    type: TrialParentFeedbackDto,
+    nullable: true,
+    description:
+      'Phản hồi học thử mới nhất của phụ huynh (DAT/KHONG_DAT + ghi chú/lý do); trả null với GIA_SU hoặc khi chưa có phản hồi',
+  })
+  phanHoiHocThuPhuHuynh: TrialParentFeedbackDto | null;
 }

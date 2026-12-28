@@ -3,17 +3,29 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Check, Circle } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  KetQuaHocThu,
+  TrangThaiBuoiHoc,
+  TrangThaiLopHoc,
+} from "@/api/generated/model";
+import {
+  getClassesFindAllQueryKey,
+  getClassesFindOneQueryKey,
+  useClassesSubmitTrialFeedback,
+} from "@/api/generated/peasyApi";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { Notice } from "@/components/ui/notice";
 import { TextareaField } from "@/components/ui/field";
 import { Card, Dong, Fact, KhongTimThay } from "@/components/lop/ui";
 import { QuyTrinhStepper } from "@/components/yeu-cau/quy-trinh-stepper";
+import { extractApiError } from "@/lib/api-error";
 import { DANH_SACH_GIA_SU } from "@/lib/yeu-cau/tutors";
 import { buocHienTai, gopKhungGio, tenDieuPhoiVien } from "@/lib/yeu-cau/data";
 import { useRequestDetailByMa } from "@/lib/yeu-cau/api";
 import { TAI_KHOAN_GIA_DINH, fmtIsoDate, useStoreReady, type YeuCauRecord } from "@/lib/yeu-cau/store";
-import { useClassForRequest, type HocThuApiRecord } from "@/lib/lop/api";
+import { splitIsoDateTimeVN, useClassForRequest, type HocThuApiRecord } from "@/lib/lop/api";
 import { THU_LABEL, formatTien, khungGio, ngayVN, thuCuaNgay, type HocThuRecord } from "@/lib/lop/data";
 import { giaDinhDeNghiDoiLich, giaDinhXacNhanHocThu } from "@/lib/lop/store";
 import { isMockingEnabled } from "@/mocks/init";
@@ -55,15 +67,87 @@ export function XacNhanHocThuTheoMa({ ma }: { ma: string }) {
       />
     );
   }
-  return <NoiDung yc={yc} hocThu={hocThu} demo={isMockingEnabled && yc.phuHuynhMa !== TAI_KHOAN_GIA_DINH.ma} />;
+  return (
+    <NoiDung
+      key={`${yc.ma}-${hocThu.classApiId ?? hocThu.ma}-${hocThu.phanHoiPhuHuynh?.thoiDiem ?? "none"}`}
+      yc={yc}
+      hocThu={hocThu}
+      demo={isMockingEnabled && yc.phuHuynhMa !== TAI_KHOAN_GIA_DINH.ma}
+    />
+  );
 }
 
 function NoiDung({ yc, hocThu, demo }: { yc: YeuCauRecord; hocThu: HocThuApiRecord; demo: boolean }) {
+  const queryClient = useQueryClient();
+  const submitFeedback = useClassesSubmitTrialFeedback();
   const gs = isMockingEnabled ? DANH_SACH_GIA_SU.find((g) => g.id === hocThu.giaSuId) : undefined;
   const tutorName = hocThu.giaSuTen ?? gs?.ten ?? "Gia sư";
   const [mo, setMo] = useState(false);
   const [lyDo, setLyDo] = useState("");
   const [loi, setLoi] = useState("");
+
+  const phanHoiHienTai = hocThu.phanHoiPhuHuynh ?? null;
+  const [ketQuaChon, setKetQuaChon] = useState<KetQuaHocThu>(
+    phanHoiHienTai?.ketQua ?? KetQuaHocThu.DAT,
+  );
+  const [ghiChuDat, setGhiChuDat] = useState(phanHoiHienTai?.ghiChu ?? "");
+  const [lyDoKhongDat, setLyDoKhongDat] = useState(phanHoiHienTai?.lyDo ?? "");
+  const [loiPhanHoi, setLoiPhanHoi] = useState("");
+  const [daGuiPhanHoi, setDaGuiPhanHoi] = useState(false);
+
+  const coTheGuiPhanHoi =
+    !isMockingEnabled &&
+    !!hocThu.classApiId &&
+    hocThu.lopTrangThai === TrangThaiLopHoc.HOC_THU &&
+    hocThu.buoiTrangThai === TrangThaiBuoiHoc.DA_DIEN_RA &&
+    !hocThu.buoiKetQuaHocThu;
+
+  const thoiDiemPhanHoi = phanHoiHienTai
+    ? (() => {
+        const dt = splitIsoDateTimeVN(phanHoiHienTai.thoiDiem);
+        return dt.ngay ? `${ngayVN(dt.ngay)} · ${dt.gio}` : "";
+      })()
+    : "";
+
+  const guiPhanHoi = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!hocThu.classApiId) return;
+    setLoiPhanHoi("");
+    setDaGuiPhanHoi(false);
+
+    const laDat = ketQuaChon === KetQuaHocThu.DAT;
+    const lyDoClean = lyDoKhongDat.trim();
+    const ghiChuClean = ghiChuDat.trim();
+
+    if (!laDat && !lyDoClean) {
+      setLoiPhanHoi("Nhập lý do chưa phù hợp (1–500 ký tự).");
+      return;
+    }
+
+    try {
+      await submitFeedback.mutateAsync({
+        id: hocThu.classApiId,
+        data: laDat
+          ? {
+              ketQua: KetQuaHocThu.DAT,
+              ...(ghiChuClean ? { ghiChu: ghiChuClean } : {}),
+            }
+          : {
+              ketQua: KetQuaHocThu.KHONG_DAT,
+              lyDo: lyDoClean,
+            },
+      });
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: getClassesFindOneQueryKey(hocThu.classApiId),
+        }),
+        queryClient.invalidateQueries({ queryKey: getClassesFindAllQueryKey() }),
+      ]);
+      setDaGuiPhanHoi(true);
+    } catch (error) {
+      setLoiPhanHoi(extractApiError(error, "Không gửi được phản hồi học thử.").message);
+    }
+  };
   const dongModal = () => {
     setMo(false);
     setLyDo("");
@@ -151,6 +235,108 @@ function NoiDung({ yc, hocThu, demo }: { yc: YeuCauRecord; hocThu: HocThuApiReco
               </div>
             )}
           </Card>
+
+          {coTheGuiPhanHoi && (
+            <Card title="Phản hồi sau buổi học thử">
+              {phanHoiHienTai && (
+                <Notice
+                  tone={phanHoiHienTai.ketQua === KetQuaHocThu.DAT ? "success" : "warning"}
+                  small
+                  title={
+                    phanHoiHienTai.ketQua === KetQuaHocThu.DAT
+                      ? "Đã gửi phản hồi: Đồng ý học tiếp"
+                      : "Đã gửi phản hồi: Chưa phù hợp, muốn đổi gia sư"
+                  }
+                >
+                  {phanHoiHienTai.ketQua === KetQuaHocThu.DAT
+                    ? (phanHoiHienTai.ghiChu ?? "Đang chờ điều phối xác nhận mở lớp chính thức.")
+                    : (phanHoiHienTai.lyDo ?? "Đang chờ điều phối xác nhận để tìm gia sư khác.")}
+                  {thoiDiemPhanHoi ? ` (${thoiDiemPhanHoi})` : ""}
+                </Notice>
+              )}
+              <form className="flex flex-col gap-4" onSubmit={guiPhanHoi}>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Kết quả buổi học thử">
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={ketQuaChon === KetQuaHocThu.DAT}
+                    onClick={() => {
+                      setKetQuaChon(KetQuaHocThu.DAT);
+                      setLoiPhanHoi("");
+                      setDaGuiPhanHoi(false);
+                    }}
+                    className={`rounded-[10px] border px-4 py-3 text-left text-sm font-semibold transition cursor-pointer ${
+                      ketQuaChon === KetQuaHocThu.DAT
+                        ? "border-[#116f7c] bg-[#eaf6f8] text-[#116f7c]"
+                        : "border-[#dce4eb] bg-white text-[#172b4d] hover:border-[#9eb1c4]"
+                    }`}
+                  >
+                    Đồng ý học tiếp
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={ketQuaChon === KetQuaHocThu.KHONG_DAT}
+                    onClick={() => {
+                      setKetQuaChon(KetQuaHocThu.KHONG_DAT);
+                      setLoiPhanHoi("");
+                      setDaGuiPhanHoi(false);
+                    }}
+                    className={`rounded-[10px] border px-4 py-3 text-left text-sm font-semibold transition cursor-pointer ${
+                      ketQuaChon === KetQuaHocThu.KHONG_DAT
+                        ? "border-[#b45309] bg-[#fef7ec] text-[#92400e]"
+                        : "border-[#dce4eb] bg-white text-[#172b4d] hover:border-[#9eb1c4]"
+                    }`}
+                  >
+                    Chưa phù hợp, muốn đổi gia sư
+                  </button>
+                </div>
+
+                {ketQuaChon === KetQuaHocThu.DAT ? (
+                  <TextareaField
+                    variant="auth"
+                    label="Ghi chú (không bắt buộc)"
+                    rows={3}
+                    maxLength={500}
+                    placeholder="Lịch học mong muốn hoặc lưu ý thêm cho trung tâm"
+                    value={ghiChuDat}
+                    error={loiPhanHoi}
+                    onChange={(e) => {
+                      setGhiChuDat(e.target.value);
+                      setLoiPhanHoi("");
+                      setDaGuiPhanHoi(false);
+                    }}
+                  />
+                ) : (
+                  <TextareaField
+                    variant="auth"
+                    label="Lý do chưa phù hợp *"
+                    rows={3}
+                    maxLength={500}
+                    placeholder="Ví dụ: Chưa hợp phong cách giảng dạy, cần gia sư có kinh nghiệm ôn thi"
+                    value={lyDoKhongDat}
+                    error={loiPhanHoi}
+                    onChange={(e) => {
+                      setLyDoKhongDat(e.target.value);
+                      setLoiPhanHoi("");
+                      setDaGuiPhanHoi(false);
+                    }}
+                  />
+                )}
+
+                <div className="flex flex-wrap items-center gap-3">
+                  <Button type="submit" isLoading={submitFeedback.isPending}>
+                    {phanHoiHienTai ? "Cập nhật phản hồi" : "Gửi phản hồi"}
+                  </Button>
+                  {daGuiPhanHoi && (
+                    <span role="status" className="flex items-center gap-1 text-xs text-[#166534]">
+                      <Check className="h-3.5 w-3.5" aria-hidden /> Đã gửi phản hồi tới điều phối
+                    </span>
+                  )}
+                </div>
+              </form>
+            </Card>
+          )}
 
           <Card title="Gia đình cần chuẩn bị gì?">
             <div className="flex flex-col gap-3 text-sm leading-6 text-[#33465c]">

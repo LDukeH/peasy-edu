@@ -37,6 +37,7 @@ import {
   extractScheduleConflict,
   formatScheduleConflictMessage,
   saveApiConflictContext,
+  splitIsoDateTimeVN,
   useAcceptedProposalTutors,
   useClassForRequest,
   type AcceptedProposalTutor,
@@ -93,7 +94,7 @@ export function LenLichHocThuTheoMa({ ma }: { ma: string }) {
   }
   return (
     <NoiDung
-      key={`${yc.ma}-${hocThu?.ma ?? "new"}-${apiTutors[0]?.giaSuId ?? "none"}`}
+      key={`${yc.ma}-${hocThu?.ma ?? "new"}-${apiTutors[0]?.giaSuId ?? "none"}-${hocThu?.phanHoiPhuHuynh?.thoiDiem ?? "none"}`}
       yc={yc}
       hocThu={hocThu}
       lopDaTao={lop}
@@ -159,9 +160,15 @@ function NoiDung({
   const [loi, setLoi] = useState<Record<string, string>>({});
   const [daLuu, setDaLuu] = useState(false);
 
-  const [kq, setKq] = useState<"DAT" | "KHONG_DAT">(hocThu?.ketQua?.ketQua ?? "DAT");
+  const phanHoiPH = hocThu?.phanHoiPhuHuynh ?? null;
+  const [kq, setKq] = useState<"DAT" | "KHONG_DAT">(
+    hocThu?.ketQua?.ketQua ?? phanHoiPH?.ketQua ?? "DAT",
+  );
   const [mucPhuHop, setMucPhuHop] = useState(hocThu?.ketQua?.mucPhuHop ?? "");
-  const [nhanXet, setNhanXet] = useState(hocThu?.ketQua?.nhanXet ?? "");
+  const [nhanXet, setNhanXet] = useState(
+    hocThu?.ketQua?.nhanXet ??
+      (phanHoiPH?.ketQua === KetQuaHocThu.KHONG_DAT ? (phanHoiPH.lyDo ?? "") : ""),
+  );
   const [xacNhanPH, setXacNhanPH] = useState(hocThu?.ketQua?.xacNhanPhuHuynh ?? "");
   const [ngayBatDauChinhThuc, setNgayBatDauChinhThuc] = useState("");
   const [loiKq, setLoiKq] = useState<Record<string, string>>({});
@@ -344,6 +351,25 @@ function NoiDung({
         </div>
       </div>
 
+      {phanHoiPH && (
+        <Notice
+          tone={phanHoiPH.ketQua === KetQuaHocThu.DAT ? "success" : "warning"}
+          small
+          title={
+            phanHoiPH.ketQua === KetQuaHocThu.DAT
+              ? "Phụ huynh phản hồi: Đồng ý học tiếp"
+              : "Phụ huynh phản hồi: Chưa phù hợp, muốn đổi gia sư"
+          }
+        >
+          {phanHoiPH.ketQua === KetQuaHocThu.DAT
+            ? (phanHoiPH.ghiChu ?? "Phụ huynh đồng ý chuyển sang lớp chính thức.")
+            : (phanHoiPH.lyDo ?? "Phụ huynh đề nghị đổi gia sư.")}
+          {(() => {
+            const dt = splitIsoDateTimeVN(phanHoiPH.thoiDiem);
+            return dt.ngay ? ` · Gửi lúc ${ngayVN(dt.ngay)} ${dt.gio}` : "";
+          })()}
+        </Notice>
+      )}
       {hocThu?.deNghiDoiLich && (
         <Notice tone="warning" small title="Gia đình đề nghị đổi lịch học thử">
           {hocThu.deNghiDoiLich} — hãy điều chỉnh lịch bên dưới rồi lưu để gia đình xác nhận lại.
