@@ -74,9 +74,9 @@ function SafeAvatar({ src, name }: { src?: string | null; name: string }) {
   );
 }
 
-export function ChonGiaSuWorkspace() {
+export function ChonGiaSuWorkspace({ ma }: { ma?: string } = {}) {
   const searchParams = useSearchParams();
-  const maParam = searchParams.get("ma") ?? "";
+  const maParam = ma ?? searchParams.get("ma") ?? "";
 
   if (isMockingEnabled) {
     return <MockFamilyCompareLoader maParam={maParam} />;
@@ -142,7 +142,7 @@ function ApiFamilyCompareLoader({ maParam }: { maParam: string }) {
           {candidateRequests.map((req) => (
             <Link
               key={req.id}
-              href={`/gia-dinh/chon-gia-su?ma=${req.ma}`}
+              href={`/gia-dinh/yeu-cau/${req.ma}/chon-gia-su`}
               className={cn(
                 "rounded-full border px-3 py-1 text-xs font-medium transition-colors",
                 req.id === activeRequest.id
@@ -862,7 +862,7 @@ function MockFamilyCompareLoader({ maParam }: { maParam: string }) {
           {familyRequests.map((req) => (
             <Link
               key={req.ma}
-              href={`/gia-dinh/chon-gia-su?ma=${req.ma}`}
+              href={`/gia-dinh/yeu-cau/${req.ma}/chon-gia-su`}
               className={cn(
                 "rounded-full border px-3 py-1 text-xs font-medium transition-colors",
                 req.ma === activeRec.ma

@@ -299,7 +299,7 @@ export function useSubjectsCatalog() {
   const enabled = !isMockingEnabled;
   const query = useSubjectsFindAll(
     { trangThai: TrangThaiMonHoc.DANG_SU_DUNG },
-    { query: { enabled } },
+    { query: { enabled, staleTime: 10 * 60_000 } },
   );
   return {
     subjects: query.data ?? [],

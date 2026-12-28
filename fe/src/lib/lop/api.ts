@@ -18,7 +18,6 @@ import {
 import {
   useClassesFindAll,
   useClassesFindOne,
-  useClassSchedulesFindSchedules,
   useMatchingFindRequestProposals,
   useSessionsFindAll,
 } from "@/api/generated/peasyApi";
@@ -327,7 +326,7 @@ export function useLopDetailByMa(ma: string) {
   const mockLop = useLop(ma);
   const enabled = !isMockingEnabled;
 
-  const searchQ = useClassesFindAll({ search: ma, page: 1, pageSize: 20 }, { query: { enabled } });
+  const searchQ = useClassesFindAll({ search: ma, page: 1, pageSize: 5 }, { query: { enabled } });
   const matched = useMemo(
     () => (searchQ.data?.items ?? []).find((c) => c.ma.toUpperCase() === ma.toUpperCase()) ?? null,
     [searchQ.data, ma],
@@ -335,21 +334,12 @@ export function useLopDetailByMa(ma: string) {
   const classId = matched?.id ?? 0;
 
   const detailQ = useClassesFindOne(classId, { query: { enabled: enabled && classId > 0 } });
-  const schedulesQ = useClassSchedulesFindSchedules(classId, undefined, {
-    query: { enabled: enabled && classId > 0 },
-  });
 
   const lop = useMemo<LopApiRecord | null>(() => {
     if (!enabled) return mockLop ?? null;
     if (!detailQ.data) return null;
-    const mapped = mapClassDetailToLop(detailQ.data);
-    if (schedulesQ.data?.lichCoDinh) {
-      mapped.lich = schedulesQ.data.lichCoDinh
-        .filter((l) => l.hieuLucDenNgay === null)
-        .map((l) => ({ thu: l.thu, gioBd: l.gioBatDau, gioKt: l.gioKetThuc }));
-    }
-    return mapped;
-  }, [enabled, mockLop, detailQ.data, schedulesQ.data]);
+    return mapClassDetailToLop(detailQ.data);
+  }, [enabled, mockLop, detailQ.data]);
 
   const trialSession = useMemo<BuoiHoc | null>(() => {
     if (!enabled || !detailQ.data) return null;
@@ -371,7 +361,11 @@ export function useClassForRequest(yeuCauMa: string, yeuCauId?: number) {
   const mockHocThu = useHocThu(yeuCauMa);
   const enabled = !isMockingEnabled;
 
-  const listQ = useClassesFindAll({ page: 1, pageSize: 100 }, { query: { enabled } });
+  const listParams =
+    typeof yeuCauId === "number" && yeuCauId > 0
+      ? { yeuCauId, page: 1, pageSize: 5 }
+      : { search: yeuCauMa, page: 1, pageSize: 5 };
+  const listQ = useClassesFindAll(listParams, { query: { enabled } });
   const matchedSummary = useMemo(() => {
     if (!enabled) return null;
     const items = listQ.data?.items ?? [];

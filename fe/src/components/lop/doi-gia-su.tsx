@@ -142,19 +142,37 @@ function DuLieuLop({ ma }: { ma: string }) {
         lyDo={`Đã lên lịch chuyển lớp cho ${next.giaSu.hoTen} từ ${ngayVN(next.hieuLucTuNgay)}.`}
       />
     );
+  const ghiDanhDangHoc = rawDetail.ghiDanh.filter(
+    (g) => g.trangThai === "DANG_HOC",
+  );
+  const lichConHieuLuc = rawDetail.lichCoDinhHienTai.filter(
+    (l) => !l.hieuLucDenNgay || l.hieuLucDenNgay > today.data,
+  );
+  if (!lichConHieuLuc.length || !ghiDanhDangHoc.length)
+    return (
+      <KhongTheDoi
+        ma={ma}
+        lyDo="Lớp chưa có lịch học cố định hoặc học viên đang ghi danh. Hãy thiết lập lịch cố định trước khi đổi gia sư."
+      />
+    );
+  const minLichTuNgay = lichConHieuLuc.reduce(
+    (earliest, l) => (l.hieuLucTuNgay < earliest ? l.hieuLucTuNgay : earliest),
+    lichConHieuLuc[0].hieuLucTuNgay,
+  );
+  const ngayCuoiToiThieu =
+    minLichTuNgay > themNgay(today.data, 1)
+      ? themNgay(minLichTuNgay, -1)
+      : today.data;
   return (
     <Form
       lop={{
         ...lop,
         id: rawDetail.id,
         diaDiem: lop.khuVuc,
-        hocVienTen: rawDetail.ghiDanh
-          .filter((g) => g.trangThai === "DANG_HOC")
-          .map((g) => g.hocVien.hoTen)
-          .join(", "),
+        hocVienTen: ghiDanhDangHoc.map((g) => g.hocVien.hoTen).join(", "),
       }}
       api={apiDoiGiaSu(rawDetail.id)}
-      min={today.data}
+      min={ngayCuoiToiThieu}
     />
   );
 }

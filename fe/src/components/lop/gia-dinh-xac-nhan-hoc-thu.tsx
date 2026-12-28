@@ -13,7 +13,7 @@ import { DANH_SACH_GIA_SU } from "@/lib/yeu-cau/tutors";
 import { buocHienTai, gopKhungGio, tenDieuPhoiVien } from "@/lib/yeu-cau/data";
 import { useRequestDetailByMa } from "@/lib/yeu-cau/api";
 import { TAI_KHOAN_GIA_DINH, fmtIsoDate, useStoreReady, type YeuCauRecord } from "@/lib/yeu-cau/store";
-import { useClassForRequest } from "@/lib/lop/api";
+import { useClassForRequest, type HocThuApiRecord } from "@/lib/lop/api";
 import { THU_LABEL, formatTien, khungGio, ngayVN, thuCuaNgay, type HocThuRecord } from "@/lib/lop/data";
 import { giaDinhDeNghiDoiLich, giaDinhXacNhanHocThu } from "@/lib/lop/store";
 import { isMockingEnabled } from "@/mocks/init";
@@ -49,7 +49,7 @@ export function XacNhanHocThuTheoMa({ ma }: { ma: string }) {
     return (
       <KhongTimThay
         tieuDe="Trung tâm đang xếp lịch học thử"
-        moTa={`Khi điều phối viên chốt lịch, bạn sẽ thấy tại đây để xác nhận. Cần hỗ trợ gọi ${SDT_TRUNG_TAM}.`}
+        moTa={`Khi điều phối viên chốt lịch, thông tin buổi học thử sẽ hiển thị tại đây. Cần hỗ trợ gọi ${SDT_TRUNG_TAM}.`}
         href={`/gia-dinh/yeu-cau/${yc.ma}`}
         nhanLienKet="Về yêu cầu của tôi"
       />
@@ -58,8 +58,9 @@ export function XacNhanHocThuTheoMa({ ma }: { ma: string }) {
   return <NoiDung yc={yc} hocThu={hocThu} demo={isMockingEnabled && yc.phuHuynhMa !== TAI_KHOAN_GIA_DINH.ma} />;
 }
 
-function NoiDung({ yc, hocThu, demo }: { yc: YeuCauRecord; hocThu: HocThuRecord; demo: boolean }) {
-  const gs = DANH_SACH_GIA_SU.find((g) => g.id === hocThu.giaSuId);
+function NoiDung({ yc, hocThu, demo }: { yc: YeuCauRecord; hocThu: HocThuApiRecord; demo: boolean }) {
+  const gs = isMockingEnabled ? DANH_SACH_GIA_SU.find((g) => g.id === hocThu.giaSuId) : undefined;
+  const tutorName = hocThu.giaSuTen ?? gs?.ten ?? "Gia sư";
   const [mo, setMo] = useState(false);
   const [lyDo, setLyDo] = useState("");
   const [loi, setLoi] = useState("");
@@ -89,7 +90,11 @@ function NoiDung({ yc, hocThu, demo }: { yc: YeuCauRecord; hocThu: HocThuRecord;
         </Notice>
       )}
       <h1 className="text-[32px] font-semibold leading-[44px] text-[#172b4d]">
-        {daXacNhan ? `Đã chốt lịch học thử cho ${hocVienTen}` : `Xác nhận lịch học thử cho ${hocVienTen}`}
+        {!isMockingEnabled
+          ? `Lịch học thử cho ${hocVienTen}`
+          : daXacNhan
+            ? `Đã chốt lịch học thử cho ${hocVienTen}`
+            : `Xác nhận lịch học thử cho ${hocVienTen}`}
       </h1>
 
       {choDoiLich ? (
@@ -98,13 +103,13 @@ function NoiDung({ yc, hocThu, demo }: { yc: YeuCauRecord; hocThu: HocThuRecord;
         </Notice>
       ) : daXacNhan ? (
         <Notice tone="success" small title="Đã xác nhận lịch học thử">
-          {thuNgayGio(hocThu)}. Trung tâm đã thông báo lịch cho gia sư {gs?.ten ?? ""}.
+          {thuNgayGio(hocThu)}. Trung tâm đã thông báo lịch cho gia sư {tutorName}.
         </Notice>
       ) : (
         <Notice tone="brand" small title="Trung tâm đã xếp lịch học thử">
           {isMockingEnabled
             ? "Vui lòng xác nhận lịch bên dưới hoặc đề nghị đổi lịch nếu chưa phù hợp."
-            : `Để xác nhận hoặc đổi lịch học thử, vui lòng liên hệ trung tâm qua số ${SDT_TRUNG_TAM}.`}
+            : `${thuNgayGio(hocThu)}. Nếu cần đổi lịch, liên hệ trung tâm qua số ${SDT_TRUNG_TAM}.`}
         </Notice>
       )}
 
@@ -114,13 +119,17 @@ function NoiDung({ yc, hocThu, demo }: { yc: YeuCauRecord; hocThu: HocThuRecord;
         <div className="flex min-w-0 flex-col gap-5">
           <Card title="Gia sư gia đình đã chọn">
             <div className="flex flex-col gap-0.5">
-              <p className="text-sm font-semibold text-[#172b4d]">{gs?.ten ?? "Gia sư"}</p>
-              <p className="text-xs text-[#52677d]">Gia sư {gs?.mon[0] ?? yc.mon} · Đã xác minh</p>
+              <p className="text-sm font-semibold text-[#172b4d]">{tutorName}</p>
+              <p className="text-xs text-[#52677d]">
+                {hocThu.giaSuMa ? `${hocThu.giaSuMa} · ` : ""}Gia sư {gs?.mon[0] ?? yc.mon} · Đã xác minh
+              </p>
             </div>
-            <dl className="flex flex-col gap-4">
-              <Dong nhan="Học vấn" giaTri={gs?.bangCap ?? "—"} />
-              <Dong nhan="Kinh nghiệm & đánh giá" giaTri={gs ? `${gs.kinhNghiemNam} năm · ${gs.diemDanhGia.toString().replace(".", ",")} / 5 từ ${gs.soDanhGia} gia đình` : "—"} />
-            </dl>
+            {gs && (
+              <dl className="flex flex-col gap-4">
+                <Dong nhan="Học vấn" giaTri={gs.bangCap} />
+                <Dong nhan="Kinh nghiệm & đánh giá" giaTri={`${gs.kinhNghiemNam} năm · ${gs.diemDanhGia.toString().replace(".", ",")} / 5 từ ${gs.soDanhGia} gia đình`} />
+              </dl>
+            )}
           </Card>
 
           <Card title="Chi tiết buổi học thử">
@@ -130,20 +139,16 @@ function NoiDung({ yc, hocThu, demo }: { yc: YeuCauRecord; hocThu: HocThuRecord;
             </dl>
             <dl className="flex flex-col gap-4">
               <Dong nhan="Địa điểm" giaTri={hocThu.diaDiem} />
-              <Dong nhan="Phí buổi học thử" giaTri={`${formatTien(hocThu.phi)} / 90 phút · Đã thống nhất`} />
+              <Dong nhan="Phí buổi học thử" giaTri={`${formatTien(hocThu.phi)} / buổi · Đã thống nhất`} />
               {hocThu.noiDung && <Dong nhan="Nội dung" giaTri={hocThu.noiDung} />}
             </dl>
-            {isMockingEnabled ? (
+            {isMockingEnabled && (
               <div className="flex flex-wrap gap-3">
                 <Button disabled={daXacNhan} onClick={() => giaDinhXacNhanHocThu(yc.ma)}>
                   {daXacNhan ? <><Check className="mr-1.5 h-4 w-4" aria-hidden /> Gia đình đã xác nhận</> : "Xác nhận lịch học thử"}
                 </Button>
                 <Button variant="outline" onClick={() => setMo(true)}>Đề nghị đổi lịch</Button>
               </div>
-            ) : (
-              <Notice tone="info" small title="Liên hệ trung tâm để xác nhận hoặc đổi lịch">
-                Để xác nhận hoặc đề nghị đổi lịch buổi học thử, vui lòng liên hệ trung tâm qua số {SDT_TRUNG_TAM}.
-              </Notice>
             )}
           </Card>
 

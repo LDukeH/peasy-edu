@@ -840,7 +840,7 @@ function MockMatchingView({ rec }: { rec: YeuCauRecord }) {
               </Button>
             )}
             {rec.trangThai === "DA_DE_XUAT" && rec.phuHuynhMa === "PH00042" && (
-              <Link href={`/gia-dinh/chon-gia-su?ma=${rec.ma}`} className={buttonClasses("secondary")}>
+              <Link href={`/gia-dinh/yeu-cau/${rec.ma}/chon-gia-su`} className={buttonClasses("secondary")}>
                 Xem góc nhìn gia đình
               </Link>
             )}
